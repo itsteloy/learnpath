@@ -1,0 +1,54 @@
+{# Shared Create Subject UI for faculty curriculum subject lists. #}
+{# Expects: selected_grade, selected_quarter, and optional next_path (current page path+query). #}
+<div class="d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center justify-content-between gap-2 mb-3">
+  <p class="text-muted small mb-0">
+    Subjects you create here also appear under Lessons, Quizzes, Activities, and Submissions.
+  </p>
+  <button type="button"
+          class="btn btn-faculty rounded-pill fw-bold px-4"
+          data-bs-toggle="modal"
+          data-bs-target="#createSubjectModal">
+    <i class="bi bi-plus-lg me-1"></i> Create Subject
+  </button>
+</div>
+
+<div class="modal fade" id="createSubjectModal" tabindex="-1" aria-labelledby="createSubjectModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow rounded-4">
+      <form method="POST" action="{% url 'faculty_create_subject' %}">
+        {% csrf_token %}
+        <input type="hidden" name="year_level" value="{{ selected_grade }}">
+        <input type="hidden" name="quarter" value="{{ selected_quarter }}">
+        {% if next_path %}
+        <input type="hidden" name="next" value="{{ next_path }}">
+        {% endif %}
+        <div class="modal-header border-0 pb-0">
+          <h5 class="modal-title fw-bold" id="createSubjectModalLabel">Create Subject</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-muted mb-3">
+            {{ working_strand|default:"HUMSS" }} · Grade {{ selected_grade }} ·
+            {% if selected_quarter == "FIRST" %}1st Quarter
+            {% elif selected_quarter == "SECOND" %}2nd Quarter
+            {% elif selected_quarter == "THIRD" %}3rd Quarter
+            {% else %}4th Quarter{% endif %}
+          </p>
+          <label for="create-subject-name" class="form-label small fw-bold text-muted">SUBJECT NAME</label>
+          <input type="text"
+                 class="form-control form-control-lg rounded-3"
+                 id="create-subject-name"
+                 name="name"
+                 maxlength="200"
+                 placeholder="e.g. Oral Communication in Context"
+                 required
+                 autofocus>
+        </div>
+        <div class="modal-footer border-0 pt-0">
+          <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-faculty rounded-pill px-4 fw-bold">Save Subject</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

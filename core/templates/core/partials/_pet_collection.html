@@ -1,0 +1,27 @@
+{% load static %}
+{% comment %}
+  Small strip showing every companion tier (locked/unlocked) as thumbnails.
+  Expects in context: student_pet_tiers (list of dicts), student_xp.
+  Usage: {% include 'core/partials/_pet_collection.html' %}
+{% endcomment %}
+<div class="pet-collection-strip">
+    {% for tier in student_pet_tiers %}
+    {% if student_xp|default:0 >= tier.xp_required %}
+    <div class="pet-collection-item is-unlocked" title="{{ tier.name }} the {{ tier.species }} ({{ tier.rarity }})">
+        <div class="pet-collection-thumb">
+            <img src="{% static tier.image %}" alt="{{ tier.name }} the {{ tier.species }}">
+        </div>
+        <div class="pet-collection-label">{{ tier.name }}</div>
+        <div class="pet-collection-sub">{{ tier.rarity }}</div>
+    </div>
+    {% else %}
+    <div class="pet-collection-item is-locked" title="Locked &bull; reach {{ tier.xp_required }} XP">
+        <div class="pet-collection-thumb">
+            <i class="bi bi-lock-fill"></i>
+        </div>
+        <div class="pet-collection-label">???</div>
+        <div class="pet-collection-sub">{{ tier.xp_required }} XP</div>
+    </div>
+    {% endif %}
+    {% endfor %}
+</div>

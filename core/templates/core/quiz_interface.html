@@ -1,0 +1,2535 @@
+{% extends 'core/base_student.html' %}
+{% load static %}
+
+{% block title %}Quest in Progress | LDM Quest Hub{% endblock %}
+{% block meta_description %}Timed live quiz - answer before the clock runs out.{% endblock %}
+
+{% block nav_quizzes %}active{% endblock %}
+{% block page_heading %}LIVE QUEST{% endblock %}
+{% block page_subheading %}{{ quiz.title }}{% endblock %}
+
+{% block extra_css %}
+<style>
+  .quest-arena {
+    --arena-pink: #b5722f;
+    --arena-dark: #8a5423;
+    --arena-purple: #4c7a3a;
+    --arena-gold: #d99a3d;
+    --arena-ink: #3a2a1d;
+    --arena-muted: #7c6a55;
+    --wood-tex: url("{% static 'core/img/quiz-wood/wood_grain.jpg' %}");
+    --rope-tex: url("{% static 'core/img/quiz-wood/rope_texture.jpg' %}");
+    --wood-edge: #5b3a22;
+    --wood-base: #c8895a;
+    --parchment: #fbf3e2;
+    position: relative;
+    padding: 1rem;
+    border-radius: 18px;
+    background:
+      radial-gradient(circle at 12% 0%, rgba(255,255,255,.35), transparent 45%),
+      linear-gradient(180deg, #dff0da 0%, #eef2d9 38%, #f5e9c9 100%);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .quest-arena * {
+      animation-duration: .001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .001ms !important;
+    }
+  }
+
+  .ambient-leaves {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: -1;
+  }
+
+  .ambient-leaf {
+    position: absolute;
+    top: -8%;
+    left: var(--leaf-left, 10%);
+    font-size: var(--leaf-size, 1.1rem);
+    opacity: 0;
+    animation: leafDrift var(--leaf-duration, 14s) linear infinite;
+    animation-delay: var(--leaf-delay, 0s);
+    filter: drop-shadow(0 2px 2px rgba(58,42,29,.15));
+  }
+
+  .ambient-leaf:nth-child(1) { --leaf-left: 6%;  --leaf-size: 1rem;   --leaf-duration: 16s; --leaf-delay: 0s;  }
+  .ambient-leaf:nth-child(2) { --leaf-left: 18%; --leaf-size: .85rem; --leaf-duration: 12s; --leaf-delay: 2s;  }
+  .ambient-leaf:nth-child(3) { --leaf-left: 32%; --leaf-size: 1.2rem; --leaf-duration: 18s; --leaf-delay: 4s;  }
+  .ambient-leaf:nth-child(4) { --leaf-left: 48%; --leaf-size: .95rem; --leaf-duration: 14s; --leaf-delay: 1s;  }
+  .ambient-leaf:nth-child(5) { --leaf-left: 63%; --leaf-size: 1.05rem;--leaf-duration: 17s; --leaf-delay: 6s;  }
+  .ambient-leaf:nth-child(6) { --leaf-left: 76%; --leaf-size: .9rem;  --leaf-duration: 13s; --leaf-delay: 3s;  }
+  .ambient-leaf:nth-child(7) { --leaf-left: 88%; --leaf-size: 1.15rem;--leaf-duration: 19s; --leaf-delay: 5s;  }
+  .ambient-leaf:nth-child(8) { --leaf-left: 96%; --leaf-size: .8rem;  --leaf-duration: 15s; --leaf-delay: 7s;  }
+
+  @keyframes leafDrift {
+    0%   { transform: translate(0, -10vh) rotate(0deg); opacity: 0; }
+    8%   { opacity: .55; }
+    92%  { opacity: .45; }
+    100% { transform: translate(24px, 108vh) rotate(200deg); opacity: 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ambient-leaves { display: none; }
+  }
+
+  .quest-command {
+    background:
+      linear-gradient(135deg, rgba(90,58,34,.92), rgba(76,122,58,.85)),
+      var(--wood-tex);
+    background-size: cover, 320px 320px;
+    background-blend-mode: normal, multiply;
+    border: 4px solid var(--wood-edge);
+    border-radius: 16px;
+    color: #fff;
+    padding: 1.25rem;
+    box-shadow: 0 18px 34px rgba(58,42,29,.28), inset 0 0 0 3px rgba(255,255,255,.1);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .quest-command::after {
+    content: "";
+    position: absolute;
+    inset: auto -12% -45% auto;
+    width: 280px;
+    height: 280px;
+    border: 34px solid rgba(255,255,255,.1);
+    border-radius: 50%;
+  }
+
+  .quest-command.is-boss-quest {
+    background:
+      linear-gradient(135deg, rgba(139,42,42,.92), rgba(90,58,34,.9)),
+      var(--wood-tex);
+    background-size: cover, 320px 320px;
+    background-blend-mode: normal, multiply;
+    box-shadow: 0 18px 34px rgba(139,42,42,.28), inset 0 0 0 3px rgba(255,255,255,.1);
+  }
+
+  .boss-quest-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    background: rgba(255,255,255,.18);
+    border: 1px solid rgba(255,255,255,.35);
+    border-radius: 999px;
+    padding: .25rem .65rem;
+    font-size: .65rem;
+    font-weight: 900;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    margin-bottom: .35rem;
+  }
+
+  .mission-status-line {
+    font-size: .78rem;
+    font-weight: 800;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: rgba(255,255,255,.85);
+    min-height: 1.1rem;
+    margin-top: .5rem;
+  }
+
+  .quest-kicker,
+  .quest-stat-label,
+  .question-badge,
+  .question-state,
+  .answer-key {
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+
+  .quest-kicker {
+    font-size: .72rem;
+    font-weight: 800;
+    color: rgba(255,255,255,.76);
+  }
+
+  .quest-title {
+    font-family: 'Bungee', cursive;
+    font-size: clamp(1.35rem, 4vw, 2.15rem);
+    line-height: 1.1;
+    margin: .25rem 0 0;
+    letter-spacing: 0;
+  }
+
+  .quest-hud-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 1.25rem;
+    align-items: start;
+  }
+
+  .quiz-timer-wrap {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background:
+      linear-gradient(180deg, rgba(255,255,255,.5), rgba(255,255,255,0)),
+      var(--parchment);
+    border-radius: 16px;
+    padding: 1rem 1.1rem;
+    border: 3px solid var(--wood-edge);
+    box-shadow: 0 14px 28px rgba(58,42,29,.16);
+    margin-top: 2.6rem;
+    transform-origin: top center;
+    animation: timerIdleSway 5s ease-in-out infinite;
+  }
+
+  .quiz-timer-wrap::before,
+  .quiz-timer-wrap::after {
+    content: "";
+    position: absolute;
+    top: -42px;
+    width: 8px;
+    height: 42px;
+    border-radius: 999px;
+    background: var(--rope-tex) repeat-y;
+    background-size: 8px 26px;
+    box-shadow: 0 0 0 1px rgba(0,0,0,.12);
+  }
+
+  .quiz-timer-wrap::before { left: 34px; }
+  .quiz-timer-wrap::after { right: 34px; }
+
+  .quiz-timer-wrap.timer-bounce {
+    animation: timerBounce .6s ease-out;
+  }
+
+  @keyframes timerIdleSway {
+    0%, 100% { transform: rotate(-.8deg); }
+    50% { transform: rotate(.8deg); }
+  }
+
+  @keyframes timerBounce {
+    0%   { transform: translateY(0) rotate(0deg); }
+    30%  { transform: translateY(-10px) rotate(-4deg); }
+    55%  { transform: translateY(2px) rotate(3deg); }
+    78%  { transform: translateY(-3px) rotate(-1.5deg); }
+    100% { transform: translateY(0) rotate(0deg); }
+  }
+
+  .timer-face {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    gap: .85rem;
+    align-items: center;
+  }
+
+  .timer-icon-shell {
+    width: 52px;
+    height: 52px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    background: #fff3e2;
+    color: var(--arena-pink);
+    font-size: 1.45rem;
+    border: 2px solid rgba(90,58,34,.18);
+  }
+
+  .health-panel {
+    background: var(--parchment);
+    border: 3px solid var(--wood-edge);
+    border-radius: 16px;
+    padding: 1rem;
+    box-shadow: 0 12px 26px rgba(58,42,29,.12);
+  }
+
+  .health-title {
+    color: #dc3545;
+    font-size: .72rem;
+    font-weight: 900;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+
+  .health-hearts {
+    display: flex;
+    gap: .35rem;
+    color: #dc3545;
+    font-size: 1.25rem;
+  }
+
+  .health-hearts .is-empty {
+    color: #d9e2ec;
+  }
+
+  .health-track {
+    height: 14px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: #eef0f4;
+    box-shadow: inset 0 1px 2px rgba(0,0,0,.08);
+  }
+
+  .health-fill {
+    height: 100%;
+    width: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #dc3545, #ff7b7b);
+    transition: width .28s ease;
+  }
+
+  .health-panel.health-hit {
+    animation: health-hit .42s ease;
+  }
+
+  @keyframes health-hit {
+    20% { transform: translateX(-5px); }
+    45% { transform: translateX(5px); }
+    70% { transform: translateX(-3px); }
+  }
+
+  .quiz-timer-display {
+    font-family: 'Bungee', cursive;
+    font-size: clamp(1.65rem, 4vw, 2.45rem);
+    color: var(--arena-dark);
+    line-height: 1;
+    letter-spacing: 0;
+  }
+
+  .quiz-timer-display.timer-warn {
+    color: #fd7e14;
+    animation: pulse-timer .8s ease-in-out infinite;
+  }
+
+  .quiz-timer-display.timer-critical {
+    color: #dc3545;
+    animation: pulse-timer .5s ease-in-out infinite;
+  }
+
+  @keyframes pulse-timer {
+    50% { opacity: .72; transform: scale(1.02); }
+  }
+
+  .timer-progress {
+    height: 12px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: #eef0f4;
+    box-shadow: inset 0 1px 2px rgba(0,0,0,.08);
+  }
+
+  .timer-progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--arena-pink), #e0b479);
+    border-radius: inherit;
+    transition: width .3s ease, background .3s ease;
+  }
+
+  .timer-progress-bar.timer-warn { background: linear-gradient(90deg, #fd7e14, #ffc107); }
+  .timer-progress-bar.timer-critical { background: linear-gradient(90deg, #dc3545, #ff6b6b); }
+
+  .quest-stat-panel,
+  .question-map,
+  .empty-quest-panel {
+    background: var(--parchment);
+    border: 3px solid var(--wood-edge);
+    border-radius: 16px;
+    box-shadow: 0 12px 26px rgba(58,42,29,.12);
+  }
+
+  .quest-stat-panel {
+    padding: 1rem;
+  }
+
+  .quest-stat-label {
+    color: var(--arena-muted);
+    font-size: .68rem;
+    font-weight: 800;
+  }
+
+  .quest-stat-value {
+    font-family: 'Bungee', cursive;
+    color: var(--arena-ink);
+    font-size: 1.35rem;
+    line-height: 1;
+  }
+
+  .quest-stat-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    background: #fff3e2;
+    color: var(--arena-gold);
+    font-size: 1.25rem;
+    border: 2px solid rgba(90,58,34,.18);
+  }
+
+  .question-map {
+    position: sticky;
+    top: 132px;
+    padding: 1rem;
+  }
+
+  .question-map-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: .5rem;
+  }
+
+  .question-jump {
+    aspect-ratio: 1;
+    border-radius: 10px;
+    border: 2px solid #e4d2b0;
+    color: var(--arena-muted);
+    background: #fff8ec;
+    display: grid;
+    place-items: center;
+    text-decoration: none;
+    font-weight: 800;
+    transition: .2s ease;
+  }
+
+  .question-jump:hover,
+  .question-jump.is-answered {
+    background: var(--arena-pink);
+    border-color: var(--arena-pink);
+    color: #fff;
+    transform: translateY(-2px);
+  }
+
+  .question-jump.is-current {
+    background: var(--arena-purple);
+    border-color: var(--arena-purple);
+    color: #fff;
+    box-shadow: 0 0 0 4px rgba(76,122,58,.16);
+    animation: mapPulse 1.8s ease-in-out infinite;
+  }
+
+  .question-jump.is-correct {
+    background: #198754;
+    border-color: #198754;
+    color: #fff;
+  }
+
+  .question-jump.is-wrong {
+    background: #dc3545;
+    border-color: #dc3545;
+    color: #fff;
+  }
+
+  @keyframes mapPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.06); }
+  }
+
+  .quest-map-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-top: .85rem;
+  }
+
+  .map-legend-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    font-size: .62rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--arena-muted);
+  }
+
+  .map-legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background: #f8f9ff;
+    border: 2px solid #eceef3;
+  }
+
+  .map-legend-dot.current { background: var(--arena-purple); border-color: var(--arena-purple); }
+  .map-legend-dot.correct { background: #198754; border-color: #198754; }
+  .map-legend-dot.wrong { background: #dc3545; border-color: #dc3545; }
+
+  .streak-panel {
+    background: linear-gradient(135deg, #fff8e1 0%, #fff 100%);
+    border: 2px solid rgba(255, 179, 0, .35);
+    border-radius: 8px;
+    padding: 1rem;
+    box-shadow: 0 12px 26px rgba(255, 179, 0, .08);
+  }
+
+  .streak-value {
+    font-family: 'Bungee', cursive;
+    font-size: 1.65rem;
+    line-height: 1;
+    color: #b8860b;
+  }
+
+  .streak-panel.is-hot {
+    animation: streakGlow .85s ease;
+    border-color: #ffb300;
+  }
+
+  @keyframes streakGlow {
+    0% { box-shadow: 0 0 0 0 rgba(255, 179, 0, .45); }
+    100% { box-shadow: 0 12px 26px rgba(255, 179, 0, .08); }
+  }
+
+  .question-card {
+    display: none;
+    padding: 1.5rem 1.5rem 1.25rem;
+    margin: 4.5rem 0 1.5rem;
+    position: relative;
+    transform-origin: top center;
+    border: 6px solid var(--wood-edge);
+    border-radius: 22px;
+    background:
+      linear-gradient(180deg, rgba(255,255,255,.12), rgba(0,0,0,.16)),
+      var(--wood-tex);
+    background-size: cover, 340px 340px;
+    background-blend-mode: normal, multiply;
+    background-color: var(--wood-base);
+    box-shadow: 0 24px 44px rgba(58,42,29,.35), inset 0 0 0 3px rgba(255,255,255,.12);
+  }
+
+  .question-card.is-active {
+    display: block;
+    animation: boardIdleSway 4.6s ease-in-out infinite;
+  }
+
+  .question-card.board-enter {
+    animation: boardDropIn 1.15s cubic-bezier(.24,.74,.28,1) both !important;
+  }
+
+  .question-card.board-exit {
+    animation: boardDropOut .45s cubic-bezier(.5,0,.85,.4) both !important;
+  }
+
+  .question-card::before,
+  .question-card::after {
+    content: "";
+    position: absolute;
+    top: -64px;
+    width: 10px;
+    height: 64px;
+    border-radius: 999px;
+    background: var(--rope-tex) repeat-y;
+    background-size: 10px 30px;
+    box-shadow: 0 0 0 1px rgba(0,0,0,.15);
+  }
+
+  .question-card::before { left: 46px; }
+  .question-card::after { right: 46px; }
+
+  .hanging-pin {
+    position: absolute;
+    top: -76px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #f0c877, #b8860b 70%, #7a5a17);
+    box-shadow: inset 0 -3px 0 rgba(0,0,0,.25), 0 3px 6px rgba(0,0,0,.25);
+  }
+
+  .hanging-pin.pin-left { left: 37px; }
+  .hanging-pin.pin-right { right: 37px; }
+
+  @keyframes boardIdleSway {
+    0%, 100% { transform: rotate(-1deg) translateY(0); }
+    50% { transform: rotate(1deg) translateY(-3px); }
+  }
+
+  @keyframes boardDropIn {
+    0%   { transform: translateY(-160%) rotate(0deg); opacity: 0; }
+    10%  { opacity: 1; }
+    42%  { transform: translateY(4%) rotate(-11deg); }
+    56%  { transform: translateY(-1.5%) rotate(8deg); }
+    68%  { transform: translateY(.5%) rotate(-5deg); }
+    80%  { transform: translateY(0) rotate(3deg); }
+    90%  { transform: translateY(0) rotate(-1.5deg); }
+    100% { transform: translateY(0) rotate(0deg); opacity: 1; }
+  }
+
+  @keyframes boardDropOut {
+    0%   { transform: translateY(0) rotate(0deg); opacity: 1; }
+    25%  { transform: translateY(3%) rotate(7deg); opacity: 1; }
+    100% { transform: translateY(-170%) rotate(-10deg); opacity: 0; }
+  }
+
+  .question-card.is-answered {
+    box-shadow: 0 24px 44px rgba(32,95,60,.3), inset 0 0 0 3px rgba(255,255,255,.12);
+  }
+
+  .question-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    border-radius: 999px;
+    background: rgba(255,255,255,.88);
+    color: var(--arena-dark);
+    font-size: .72rem;
+    font-weight: 900;
+    padding: .45rem .75rem;
+    box-shadow: 0 4px 10px rgba(58,42,29,.2);
+  }
+
+  .question-state {
+    color: #fff;
+    background: rgba(58,42,29,.4);
+    border-radius: 999px;
+    padding: .25rem .65rem;
+    font-size: .7rem;
+    font-weight: 800;
+  }
+
+  .question-card.is-answered .question-state {
+    background: rgba(25,135,84,.85);
+  }
+
+  .question-text {
+    color: #fff;
+    text-shadow: 0 2px 3px rgba(0,0,0,.35);
+    font-size: clamp(1.05rem, 2vw, 1.35rem);
+    line-height: 1.35;
+  }
+
+  .option-check {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .choice-wrap {
+    position: relative;
+    animation: choiceIdleSway 4.2s ease-in-out infinite;
+  }
+
+  .row.g-3 > .choice-wrap {
+    margin-top: 2.5rem;
+  }
+
+  .choice-wrap:nth-of-type(1) { animation-duration: 4s;   animation-delay: 0s; }
+  .choice-wrap:nth-of-type(2) { animation-duration: 4.6s; animation-delay: .3s; }
+  .choice-wrap:nth-of-type(3) { animation-duration: 4.3s; animation-delay: .15s; }
+  .choice-wrap:nth-of-type(4) { animation-duration: 4.8s; animation-delay: .45s; }
+
+  .choice-wrap::before,
+  .choice-wrap::after {
+    content: "";
+    position: absolute;
+    top: -34px;
+    width: 6px;
+    height: 34px;
+    border-radius: 999px;
+    background: var(--rope-tex) repeat-y;
+    background-size: 6px 22px;
+    box-shadow: 0 0 0 1px rgba(0,0,0,.14);
+  }
+
+  .choice-wrap::before { left: 22px; }
+  .choice-wrap::after { right: 22px; }
+
+  .choice-wrap:hover {
+    animation: none;
+    transform: translateY(-6px) rotate(-2.5deg);
+  }
+
+  .choice-wrap.choice-hidden {
+    animation: none !important;
+    opacity: 0;
+    transform: translateY(-220%) rotate(-6deg);
+    pointer-events: none;
+  }
+
+  .choice-wrap.choice-enter {
+    animation: choiceDropIn .78s cubic-bezier(.24,.74,.28,1) both !important;
+  }
+
+  .choice-wrap.wood-correct-bounce {
+    animation: woodCorrectBounce .65s ease !important;
+  }
+
+  .choice-wrap.wood-incorrect-shake {
+    animation: woodIncorrectShake .5s ease !important;
+  }
+
+  @keyframes choiceIdleSway {
+    0%, 100% { transform: rotate(-1.3deg) translateY(0); }
+    50% { transform: rotate(1.3deg) translateY(-2px); }
+  }
+
+  @keyframes choiceDropIn {
+    0%   { transform: translateY(-260%) rotate(-4deg); opacity: 0; }
+    14%  { opacity: 1; }
+    46%  { transform: translateY(5%) rotate(8deg); }
+    64%  { transform: translateY(-1%) rotate(-5deg); }
+    80%  { transform: translateY(0) rotate(2.5deg); }
+    92%  { transform: translateY(0) rotate(-1deg); }
+    100% { transform: translateY(0) rotate(0deg); opacity: 1; }
+  }
+
+  @keyframes woodCorrectBounce {
+    0%   { transform: translateY(0) rotate(0deg) scale(1); }
+    25%  { transform: translateY(-12px) rotate(-3deg) scale(1.03); }
+    50%  { transform: translateY(2px) rotate(2deg) scale(.99); }
+    75%  { transform: translateY(-4px) rotate(-1deg) scale(1.01); }
+    100% { transform: translateY(0) rotate(0deg) scale(1); }
+  }
+
+  @keyframes woodIncorrectShake {
+    0%, 100% { transform: translateX(0) rotate(0deg); }
+    20% { transform: translateX(-8px) rotate(-2deg); }
+    40% { transform: translateX(7px) rotate(2deg); }
+    60% { transform: translateX(-5px) rotate(-1.5deg); }
+    80% { transform: translateX(4px) rotate(1deg); }
+  }
+
+  .option-card {
+    cursor: pointer;
+    border: 3px solid var(--wood-edge);
+    border-radius: 14px;
+    background:
+      linear-gradient(180deg, rgba(255,255,255,.35), rgba(0,0,0,.1)),
+      var(--wood-tex);
+    background-size: cover, 200px 200px;
+    background-blend-mode: normal, multiply;
+    background-color: #e0a86a;
+    min-height: 74px;
+    transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease, background .18s ease;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 10px 20px rgba(58,42,29,.26);
+  }
+
+  .option-card:hover {
+    border-color: var(--arena-dark);
+    box-shadow: 0 14px 26px rgba(58,42,29,.34);
+    cursor: pointer;
+  }
+
+  .option-card .option-ripple {
+    position: absolute;
+    border-radius: 50%;
+    transform: scale(0);
+    background: rgba(255, 255, 255, .4);
+    animation: optionRipple .55s ease-out;
+    pointer-events: none;
+  }
+
+  @keyframes optionRipple {
+    to { transform: scale(3.5); opacity: 0; }
+  }
+
+  .option-card.option-pop {
+    animation: optionPop .35s ease;
+  }
+
+  @keyframes optionPop {
+    0% { transform: scale(1, 1); }
+    45% { transform: scale(1.05, .95); }
+    100% { transform: scale(1, 1); }
+  }
+
+  .answer-key {
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    background: rgba(255,255,255,.88);
+    color: var(--arena-dark);
+    font-family: 'Bungee', cursive;
+    font-size: 1rem;
+    letter-spacing: 0;
+    box-shadow: 0 2px 4px rgba(0,0,0,.2);
+  }
+
+  .answer-copy {
+    min-width: 0;
+    color: #fff;
+    font-weight: 600;
+    text-shadow: 0 1px 2px rgba(0,0,0,.35);
+  }
+
+  .option-check:focus-visible + .option-card {
+    outline: 3px solid rgba(217,154,61,.6);
+    outline-offset: 2px;
+  }
+
+  .option-check:checked + .option-card {
+    border-color: var(--arena-gold);
+    box-shadow: 0 0 0 4px rgba(217,154,61,.4), 0 10px 24px rgba(58,42,29,.3);
+  }
+
+  .option-check:checked + .option-card .answer-key {
+    background: var(--arena-gold);
+    color: #fff;
+  }
+
+  .option-check:checked + .option-card .answer-copy {
+    font-weight: 800;
+  }
+
+  .option-card.option-incorrect {
+    border-color: #dc3545 !important;
+    box-shadow: 0 10px 24px rgba(220,53,69,.4) !important;
+  }
+
+  .option-card.option-incorrect .answer-key {
+    background: #dc3545 !important;
+    color: #fff !important;
+  }
+
+  .option-card.option-correct {
+    border-color: #198754 !important;
+    box-shadow: 0 10px 24px rgba(25,135,84,.4) !important;
+  }
+
+  .option-card.option-correct .answer-key {
+    background: #198754 !important;
+    color: #fff !important;
+  }
+
+  .option-card.option-correct-reveal {
+    border-color: #198754 !important;
+    box-shadow: 0 0 0 3px rgba(25,135,84,.3) !important;
+  }
+
+  .option-card.option-correct-reveal .answer-key {
+    background: #198754 !important;
+    color: #fff !important;
+  }
+
+  .option-card.wood-glow-correct {
+    animation: woodGlowCorrect .7s ease;
+  }
+
+  .option-card.wood-flash-incorrect {
+    animation: woodFlashIncorrect .5s ease;
+  }
+
+  @keyframes woodGlowCorrect {
+    0%   { box-shadow: 0 10px 24px rgba(25,135,84,.4); }
+    40%  { box-shadow: 0 0 0 8px rgba(217,154,61,.55), 0 10px 28px rgba(217,154,61,.45); }
+    100% { box-shadow: 0 10px 24px rgba(25,135,84,.4); }
+  }
+
+  @keyframes woodFlashIncorrect {
+    0%   { box-shadow: 0 10px 24px rgba(220,53,69,.4); }
+    35%  { box-shadow: 0 0 0 8px rgba(220,53,69,.6), 0 10px 28px rgba(220,53,69,.55); }
+    100% { box-shadow: 0 10px 24px rgba(220,53,69,.4); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .question-card,
+    .question-card.is-active,
+    .choice-wrap,
+    .quiz-timer-wrap {
+      animation: none !important;
+    }
+    .choice-wrap.choice-hidden {
+      opacity: 1;
+      transform: none;
+      pointer-events: auto;
+    }
+  }
+
+  .question-feedback {
+    border-radius: 14px;
+    font-size: .92rem;
+    font-weight: 700;
+    margin-top: 1rem;
+    padding: .95rem 1rem;
+    animation: feedback-pop .35s ease-out both;
+  }
+
+  .feedback-bubble {
+    align-items: flex-start;
+    display: flex;
+    gap: .85rem;
+  }
+
+  .feedback-icon-wrap {
+    align-items: center;
+    border-radius: 14px;
+    display: grid;
+    flex: 0 0 44px;
+    font-size: 1.35rem;
+    height: 44px;
+    place-items: center;
+    width: 44px;
+  }
+
+  .question-feedback.is-correct .feedback-icon-wrap {
+    animation: feedback-sparkle 1.1s ease-in-out infinite;
+    background: #198754;
+    box-shadow: 0 8px 18px rgba(25, 135, 84, .28);
+    color: #fff;
+  }
+
+  .question-feedback.is-incorrect .feedback-icon-wrap {
+    animation: feedback-shake .55s ease-in-out both;
+    background: #dc3545;
+    box-shadow: 0 8px 18px rgba(220, 53, 69, .24);
+    color: #fff;
+  }
+
+  .feedback-title {
+    font-family: 'Bungee', cursive;
+    font-size: .95rem;
+    letter-spacing: 0;
+    line-height: 1.2;
+    margin-bottom: .25rem;
+  }
+
+  .feedback-copy {
+    font-size: .86rem;
+    font-weight: 600;
+    line-height: 1.45;
+    opacity: .95;
+  }
+
+  .feedback-chip {
+    background: rgba(255, 255, 255, .55);
+    border-radius: 999px;
+    display: inline-block;
+    font-size: .72rem;
+    font-weight: 800;
+    letter-spacing: .06em;
+    margin-top: .55rem;
+    padding: .28rem .65rem;
+    text-transform: uppercase;
+  }
+
+  .question-feedback.is-correct {
+    background: linear-gradient(135deg, #eefbf3 0%, #dff7e8 100%);
+    border: 2px solid #198754;
+    box-shadow: 0 12px 24px rgba(25, 135, 84, .12);
+    color: #146c43;
+  }
+
+  .question-feedback.is-incorrect {
+    background: linear-gradient(135deg, #fff4f1 0%, #ffe4dc 100%);
+    border: 2px solid #dc3545;
+    box-shadow: 0 12px 24px rgba(220, 53, 69, .1);
+    color: #b02a37;
+  }
+
+  .question-card.is-feedback-correct {
+    box-shadow: 0 24px 44px rgba(25,135,84,.4), inset 0 0 0 3px rgba(255,255,255,.12);
+  }
+
+  .question-card.is-feedback-incorrect {
+    box-shadow: 0 24px 44px rgba(220,53,69,.4), inset 0 0 0 3px rgba(255,255,255,.12);
+  }
+
+  .question-card.is-feedback-correct .question-state,
+  .question-card.is-feedback-incorrect .question-state {
+    font-weight: 900;
+  }
+
+  .question-card.is-feedback-correct .question-state {
+    background: rgba(25,135,84,.9);
+  }
+
+  .question-card.is-feedback-incorrect .question-state {
+    background: rgba(220,53,69,.9);
+  }
+
+  @keyframes feedback-pop {
+    0% { opacity: 0; transform: translateY(8px) scale(.98); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  @keyframes feedback-sparkle {
+    0%, 100% { transform: scale(1) rotate(0deg); }
+    50% { transform: scale(1.08) rotate(-4deg); }
+  }
+
+  @keyframes feedback-shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-4px); }
+    40% { transform: translateX(4px); }
+    60% { transform: translateX(-3px); }
+    80% { transform: translateX(3px); }
+  }
+
+  .question-card.is-locked .option-card {
+    cursor: not-allowed;
+  }
+
+  .question-card.is-locked .option-check:not(:checked) + .option-card {
+    opacity: .58;
+  }
+
+  .quiz-form-disabled .option-card {
+    pointer-events: none;
+    opacity: .65;
+  }
+
+  .quest-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 15;
+    background: rgba(251,243,226,.94);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid rgba(90,58,34,.16);
+    padding: 1rem 0;
+  }
+
+  .quest-arena .btn-pink {
+    background: linear-gradient(180deg, #c67c33, #96602f);
+    box-shadow: 0 10px 20px rgba(90,58,34,.3);
+  }
+
+  .quest-arena .btn-pink:hover {
+    background: linear-gradient(180deg, #b06d2b, #7f5228);
+  }
+
+  .quest-arena .btn-light {
+    background: #fff8ec;
+    border: 2px solid #e4d2b0;
+    color: #5b3a22;
+  }
+
+  .quest-arena .bg-soft-pink {
+    background-color: #fff3e2 !important;
+    color: #8a5423 !important;
+  }
+
+  .empty-quest-panel {
+    padding: 3rem 1.5rem;
+    text-align: center;
+  }
+
+  .xp-float {
+    position: fixed;
+    z-index: 9999;
+    pointer-events: none;
+    font-family: 'Bungee', cursive;
+    font-size: 1.1rem;
+    color: #198754;
+    text-shadow: 0 2px 0 rgba(255,255,255,.8);
+    animation: xpFloat 1.1s ease-out forwards;
+  }
+
+  @keyframes xpFloat {
+    0% { opacity: 0; transform: translateY(0) scale(.85); }
+    20% { opacity: 1; transform: translateY(-8px) scale(1); }
+    100% { opacity: 0; transform: translateY(-48px) scale(1.05); }
+  }
+
+  .quest-arena.health-low::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    box-shadow: inset 0 0 120px rgba(220, 53, 69, .18);
+    z-index: 5;
+    animation: healthVignette 1.2s ease;
+  }
+
+  @keyframes healthVignette {
+    0%, 100% { opacity: .35; }
+    50% { opacity: 1; }
+  }
+
+  .quest-arena {
+    position: relative;
+  }
+
+  .quest-arena.screen-shake {
+    animation: screenShake .42s ease;
+  }
+
+  @keyframes screenShake {
+    20% { transform: translateX(-4px); }
+    40% { transform: translateX(4px); }
+    60% { transform: translateX(-3px); }
+    80% { transform: translateX(3px); }
+  }
+
+  .confetti-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9998;
+    overflow: hidden;
+  }
+
+  .confetti-piece {
+    position: absolute;
+    top: -12px;
+    width: 8px;
+    height: 12px;
+    opacity: .9;
+    animation: confettiFall 1.4s ease-out forwards;
+  }
+
+  @keyframes confettiFall {
+    to {
+      transform: translateY(110vh) rotate(720deg);
+      opacity: 0;
+    }
+  }
+
+  .wood-sparkle-piece {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    background: radial-gradient(circle, #fff3c4, #d99a3d 70%);
+    border-radius: 2px;
+    transform: rotate(45deg);
+    animation: sparklePop .8s ease-out forwards;
+  }
+
+  .wood-dust-piece {
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    background: #8a5423;
+    border-radius: 50%;
+    opacity: .8;
+    animation: dustPuff .7s ease-out forwards;
+  }
+
+  @keyframes sparklePop {
+    0%   { transform: translate(0, 0) scale(.3) rotate(0deg); opacity: 0; }
+    30%  { opacity: 1; transform: translate(0, 0) scale(1) rotate(70deg); }
+    100% { transform: translate(var(--dx, 0), var(--dy, -40px)) scale(.3) rotate(200deg); opacity: 0; }
+  }
+
+  @keyframes dustPuff {
+    0%   { transform: translate(0, 0) scale(.4); opacity: 0; }
+    25%  { opacity: .85; }
+    100% { transform: translate(var(--dx, 0), var(--dy, 18px)) scale(1); opacity: 0; }
+  }
+
+  .lock-modal-icon {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    margin: 0 auto 1rem;
+    background: linear-gradient(135deg, #fff3e2, #fff);
+    color: #b5722f;
+    font-size: 2rem;
+    box-shadow: 0 10px 24px rgba(181, 114, 47, .22);
+  }
+
+  .keyboard-hint {
+    font-size: .68rem;
+    font-weight: 800;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: #7c6a55;
+  }
+
+  .keyboard-hint kbd {
+    background: #f3f4f8;
+    border: 1px solid #dfe3ea;
+    border-radius: 6px;
+    padding: .12rem .35rem;
+    font-size: .62rem;
+  }
+
+  .submit-ritual-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(40, 49, 59, .78);
+    color: #fff;
+    text-align: center;
+  }
+
+  .submit-ritual-overlay.is-visible {
+    display: flex;
+  }
+
+  .submit-ritual-icon {
+    width: 88px;
+    height: 88px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    margin: 0 auto 1rem;
+    background: linear-gradient(135deg, #b5722f, #4c7a3a);
+    font-size: 2.4rem;
+    animation: ritualLaunch 1s ease-in-out infinite;
+  }
+
+  @keyframes ritualLaunch {
+    0%, 100% { transform: translateY(0) rotate(-8deg); }
+    50% { transform: translateY(-10px) rotate(8deg); }
+  }
+
+  .submit-ritual-title {
+    font-family: 'Bungee', cursive;
+    font-size: 1.3rem;
+  }
+
+  @media (max-width: 1199px) {
+    .quest-hud-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .question-map {
+      position: static;
+    }
+  }
+
+  @media (max-width: 767px) {
+    .quest-command {
+      padding: 1rem;
+    }
+
+    .quiz-timer-wrap {
+      position: static;
+      margin-top: 1.9rem;
+    }
+
+    .quiz-timer-wrap::before,
+    .quiz-timer-wrap::after {
+      top: -28px;
+      height: 28px;
+    }
+
+    .question-map-grid {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    .question-card {
+      padding: 1rem;
+      margin: 3.2rem 0 1.25rem;
+    }
+
+    .question-card::before,
+    .question-card::after {
+      top: -46px;
+      height: 46px;
+    }
+
+    .hanging-pin {
+      top: -56px;
+      width: 18px;
+      height: 18px;
+    }
+
+    .row.g-3 > .choice-wrap {
+      margin-top: 1.9rem;
+    }
+
+    .choice-wrap::before,
+    .choice-wrap::after {
+      top: -26px;
+      height: 26px;
+    }
+
+    .ambient-leaf {
+      font-size: .8rem;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block page_content %}
+{{ saved_answers|json_script:"quiz-saved-answers" }}
+{{ quiz_wrong_qids|json_script:"quiz-wrong-qids" }}
+{{ quiz_wrong_options|json_script:"quiz-wrong-options" }}
+{{ quiz_answer_feedback|json_script:"quiz-answer-feedback" }}
+<script type="application/json" id="quiz-config">
+{
+  "publicId": "{{ quiz_session.public_id }}",
+  "quizId": {{ quiz.id }},
+  "syncUrl": "{% url 'quiz_session_sync' quiz.id %}",
+  "saveUrl": "{% url 'quiz_session_save' quiz.id %}",
+  "checkUrl": "{% url 'quiz_session_check_answer' quiz.id %}",
+  "submitUrl": "{% url 'quiz_submit' quiz.id %}",
+  "csrfToken": "{{ csrf_token|escapejs }}",
+  "initialRemaining": {{ quiz_session.remaining_seconds }},
+  "totalSeconds": {{ quiz_time_limit_seconds }},
+  "initialWrongCount": {{ quiz_wrong_count|default:0 }},
+  "maxMistakes": {{ quiz_max_mistakes|default:5 }}
+}
+</script>
+
+<div class="quest-arena">
+  <div class="ambient-leaves" aria-hidden="true">
+    <span class="ambient-leaf">🍃</span>
+    <span class="ambient-leaf">🍂</span>
+    <span class="ambient-leaf">🍃</span>
+    <span class="ambient-leaf">🍂</span>
+    <span class="ambient-leaf">🍃</span>
+    <span class="ambient-leaf">🍂</span>
+    <span class="ambient-leaf">🍃</span>
+    <span class="ambient-leaf">🍂</span>
+  </div>
+  <section class="quest-command mb-4 {% if quiz.difficulty == 'HARD' %}is-boss-quest{% endif %}">
+    <div class="position-relative">
+      {% if quiz.difficulty == 'HARD' %}
+      <div class="boss-quest-badge"><i class="bi bi-fire me-1"></i>Boss Quest</div>
+      {% endif %}
+      <div class="quest-kicker">Mission Control</div>
+      <div class="d-flex justify-content-between align-items-end flex-wrap gap-3">
+        <div>
+          <h2 class="quest-title">{{ quiz.title }}</h2>
+          <div class="small opacity-75 mt-2">
+            <i class="bi bi-shield-check me-1"></i>Choose one answer per question. Lock it in to earn streak bonuses.
+          </div>
+          <div class="mission-status-line" id="mission-status-line">Mission phase: reconnaissance</div>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+          <span class="badge rounded-pill bg-light text-dark px-3 py-2">
+            <i class="bi bi-patch-question-fill text-pink me-1"></i>{{ questions|length }} Questions
+          </span>
+          <span class="badge rounded-pill bg-warning text-dark px-3 py-2">
+            <i class="bi bi-lightning-charge-fill me-1"></i>{{ quiz.xp_reward|default:0 }} XP
+          </span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="quest-hud-grid">
+    <div>
+      <div class="quiz-timer-wrap mb-4" id="quiz-timer-wrap">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+          <div class="timer-face">
+            <div class="timer-icon-shell"><i class="bi bi-stopwatch-fill"></i></div>
+            <div>
+              <span class="badge bg-danger mb-1" id="timer-status-badge">QUEST ACTIVE</span>
+              <div class="small text-muted fw-bold text-uppercase" style="letter-spacing:.08em;">Server-synced timer</div>
+            </div>
+          </div>
+          <div class="text-end">
+            <div class="quiz-timer-display" id="quiz-timer-display">--:--</div>
+            <div class="small text-muted" id="timer-subline">Syncing...</div>
+          </div>
+        </div>
+        <div class="timer-progress mb-2"><div class="timer-progress-bar" id="timer-progress-bar" style="width:100%"></div></div>
+        <div class="alert alert-warning py-2 px-3 mb-0 d-none small" id="timer-warning-banner">
+          <i class="bi bi-exclamation-triangle-fill me-1"></i> Final stretch - lock in your answers!
+        </div>
+      </div>
+
+      <div class="health-panel mb-4" id="health-panel">
+        <div class="d-flex justify-content-between align-items-center gap-3 mb-2">
+          <div>
+            <div class="health-title">Health Bar</div>
+            <div class="small text-muted fw-bold">Each wrong pick costs health. Find the correct choice to continue. 0 health ends the session.</div>
+          </div>
+          <div class="health-hearts" id="health-hearts" aria-hidden="true"></div>
+        </div>
+        <div class="health-track">
+          <div class="health-fill" id="health-fill"></div>
+        </div>
+        <div class="small text-muted mt-2" id="health-subline">Health: 5/5</div>
+      </div>
+
+      <form method="POST" action="{% url 'quiz_submit' quiz.id %}" id="quiz-answer-form">
+        {% csrf_token %}
+        <input type="hidden" name="session_public_id" value="{{ quiz_session.public_id }}">
+        <input type="hidden" name="timed_out" id="timed-out-field" value="0">
+
+        {% for q in questions %}
+        <section class="question-card {% if forloop.first %}is-active{% endif %}" id="question-{{ q.id }}" data-question-card data-qid="{{ q.id }}" data-question-index="{{ forloop.counter0 }}">
+          <span class="hanging-pin pin-left"></span>
+          <span class="hanging-pin pin-right"></span>
+          <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
+            <span class="question-badge">
+              <i class="bi bi-gem"></i> Question {{ forloop.counter }}
+            </span>
+            <span class="question-state" data-question-state="{{ q.id }}">Unanswered</span>
+          </div>
+
+          <h3 class="question-text fw-bold mb-4">{{ q.text }}</h3>
+
+          <div class="row g-3">
+            <div class="col-12 choice-wrap">
+              <input type="radio" name="q_{{ q.id }}" id="q{{ q.id }}_A" class="option-check" value="A" data-qid="{{ q.id }}">
+              <label for="q{{ q.id }}_A" class="option-card p-3 d-flex align-items-center w-100 gap-3">
+                <span class="answer-key">A</span>
+                <span class="answer-copy">{{ q.option_a }}</span>
+              </label>
+            </div>
+            <div class="col-12 choice-wrap">
+              <input type="radio" name="q_{{ q.id }}" id="q{{ q.id }}_B" class="option-check" value="B" data-qid="{{ q.id }}">
+              <label for="q{{ q.id }}_B" class="option-card p-3 d-flex align-items-center w-100 gap-3">
+                <span class="answer-key">B</span>
+                <span class="answer-copy">{{ q.option_b }}</span>
+              </label>
+            </div>
+            {% if q.option_c %}
+            <div class="col-12 choice-wrap">
+              <input type="radio" name="q_{{ q.id }}" id="q{{ q.id }}_C" class="option-check" value="C" data-qid="{{ q.id }}">
+              <label for="q{{ q.id }}_C" class="option-card p-3 d-flex align-items-center w-100 gap-3">
+                <span class="answer-key">C</span>
+                <span class="answer-copy">{{ q.option_c }}</span>
+              </label>
+            </div>
+            {% endif %}
+            {% if q.option_d %}
+            <div class="col-12 choice-wrap">
+              <input type="radio" name="q_{{ q.id }}" id="q{{ q.id }}_D" class="option-check" value="D" data-qid="{{ q.id }}">
+              <label for="q{{ q.id }}_D" class="option-card p-3 d-flex align-items-center w-100 gap-3">
+                <span class="answer-key">D</span>
+                <span class="answer-copy">{{ q.option_d }}</span>
+              </label>
+            </div>
+            {% endif %}
+          </div>
+
+          <div class="question-feedback d-none" data-question-feedback="{{ q.id }}" role="status" aria-live="polite"></div>
+        </section>
+        {% empty %}
+        <div class="empty-quest-panel mb-4">
+          <i class="bi bi-journal-x display-2 text-muted opacity-25"></i>
+          <h4 class="fw-bold text-muted mt-3">No Questions Available</h4>
+          <p class="text-muted mb-0">This quiz has not been configured yet.</p>
+        </div>
+        {% endfor %}
+
+        <div class="quest-actions">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <a href="{% if quiz_return_url %}{{ quiz_return_url }}{% else %}{% url 'student_quizzes' %}{% endif %}" class="btn btn-light rounded-pill px-4 fw-bold">
+              <i class="bi bi-arrow-left me-2"></i>Quest Log
+            </a>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <button type="button" class="btn btn-light rounded-pill px-4 fw-bold" id="btn-prev-question">
+                <i class="bi bi-chevron-left me-1"></i>Prev
+              </button>
+              <span class="small fw-bold text-muted px-2" id="question-position-label">1/{{ questions|length }}</span>
+              <button type="button" class="btn btn-light rounded-pill px-4 fw-bold" id="btn-next-question">
+                Next<i class="bi bi-chevron-right ms-1"></i>
+              </button>
+              <button type="submit" class="btn btn-pink rounded-pill px-5 py-2 fw-bold shadow {% if not questions %}disabled{% endif %}" id="btn-submit-quest">
+                Submit Quest <i class="bi bi-rocket-takeoff-fill ms-2"></i>
+              </button>
+            </div>
+          </div>
+          <div class="keyboard-hint mt-2 text-center w-100">
+            Shortcuts: <kbd>1</kbd>&ndash;<kbd>4</kbd> pick &middot; <kbd>&larr;</kbd><kbd>&rarr;</kbd> navigate &middot; <kbd>Enter</kbd> lock answer
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <aside>
+      <div class="streak-panel mb-3" id="streak-panel">
+        <div class="d-flex align-items-center justify-content-between gap-3">
+          <div>
+            <div class="quest-stat-label">Correct Streak</div>
+            <div class="streak-value"><span id="streak-count">0</span><span class="fs-6">x</span></div>
+          </div>
+          <div class="quest-stat-icon"><i class="bi bi-fire"></i></div>
+        </div>
+        <div class="small text-muted mt-2" id="streak-subline">Chain correct answers to boost your quest rank.</div>
+      </div>
+
+      <div class="quest-stat-panel mb-3">
+        <div class="d-flex align-items-center justify-content-between gap-3">
+          <div>
+            <div class="quest-stat-label">Answered</div>
+            <div class="quest-stat-value"><span id="answered-count">0</span>/<span id="question-total">{{ questions|length }}</span></div>
+          </div>
+          <div class="quest-stat-icon"><i class="bi bi-stars"></i></div>
+        </div>
+        <div class="progress mt-3" style="height:10px;">
+          <div class="progress-bar bg-success" id="answered-progress-bar" style="width:0%"></div>
+        </div>
+      </div>
+
+      <div class="question-map">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+          <h3 class="h6 fw-bold mb-0">Quest Map</h3>
+          <span class="badge bg-soft-pink">{{ questions|length }} nodes</span>
+        </div>
+        <div class="question-map-grid">
+          {% for q in questions %}
+          <a href="#question-{{ q.id }}" class="question-jump {% if forloop.first %}is-current{% endif %}" data-question-jump="{{ q.id }}" data-question-index="{{ forloop.counter0 }}" aria-label="Go to question {{ forloop.counter }}">{{ forloop.counter }}</a>
+          {% empty %}
+          <span class="small text-muted">No nodes</span>
+          {% endfor %}
+        </div>
+        <div class="quest-map-legend">
+          <span class="map-legend-chip"><span class="map-legend-dot current"></span>Current</span>
+          <span class="map-legend-chip"><span class="map-legend-dot correct"></span>Correct</span>
+          <span class="map-legend-chip"><span class="map-legend-dot wrong"></span>Miss</span>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div class="confetti-layer" id="confetti-layer" aria-hidden="true"></div>
+
+<div class="submit-ritual-overlay" id="submit-ritual-overlay" aria-hidden="true">
+  <div>
+    <div class="submit-ritual-icon"><i class="bi bi-rocket-takeoff-fill"></i></div>
+    <div class="submit-ritual-title">Launching quest results&hellip;</div>
+  </div>
+</div>
+
+<!-- Lock answer modal -->
+<div class="modal fade" id="lockAnswerModal" tabindex="-1" aria-labelledby="lockAnswerModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg" style="border-radius:12px;">
+      <div class="modal-body text-center p-4 p-md-5">
+        <div class="lock-modal-icon"><i class="bi bi-shield-lock-fill"></i></div>
+        <h3 class="fw-bold auth-title text-pink mb-2" id="lockAnswerModalLabel">Lock This Answer?</h3>
+        <p class="text-muted mb-1">You chose <strong id="lock-answer-choice">&mdash;</strong> for this quest node.</p>
+        <p class="small text-muted mb-4">Wrong picks cost health and stay disabled. Keep trying until you find the correct choice.</p>
+        <div class="d-flex flex-wrap justify-content-center gap-2">
+          <button type="button" class="btn btn-light rounded-pill px-4 fw-bold" data-bs-dismiss="modal">Reconsider</button>
+          <button type="button" class="btn btn-pink rounded-pill px-4 fw-bold" id="btn-confirm-lock">Confirm Choice</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Health depleted modal -->
+<div class="modal fade" id="healthDepletedModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg" style="border-radius:8px;">
+      <div class="modal-body text-center p-5">
+        <div class="display-1 text-danger mb-3"><i class="bi bi-heartbreak-fill"></i></div>
+        <h3 class="fw-bold auth-title text-pink mb-2">Health Depleted!</h3>
+        <p class="text-muted mb-0">Your session ended. Recording your current progress...</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Time's up modal -->
+<div class="modal fade" id="timesUpModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg" style="border-radius:8px;">
+      <div class="modal-body text-center p-5">
+        <div class="display-1 text-danger mb-3"><i class="bi bi-hourglass-bottom"></i></div>
+        <h3 class="fw-bold auth-title text-pink mb-2">Time's Up!</h3>
+        <p class="text-muted mb-0">Submitting your quest with saved answers...</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const cfg = JSON.parse(document.getElementById('quiz-config').textContent);
+  const form = document.getElementById('quiz-answer-form');
+  const display = document.getElementById('quiz-timer-display');
+  const subline = document.getElementById('timer-subline');
+  const bar = document.getElementById('timer-progress-bar');
+  const warnBanner = document.getElementById('timer-warning-banner');
+  const badge = document.getElementById('timer-status-badge');
+  const timedOutField = document.getElementById('timed-out-field');
+  const answeredCount = document.getElementById('answered-count');
+  const questionTotal = document.getElementById('question-total');
+  const answeredProgressBar = document.getElementById('answered-progress-bar');
+  const healthPanel = document.getElementById('health-panel');
+  const healthFill = document.getElementById('health-fill');
+  const healthHearts = document.getElementById('health-hearts');
+  const healthSubline = document.getElementById('health-subline');
+  const prevQuestionBtn = document.getElementById('btn-prev-question');
+  const nextQuestionBtn = document.getElementById('btn-next-question');
+  const questionPositionLabel = document.getElementById('question-position-label');
+  const questionCards = Array.from(document.querySelectorAll('[data-question-card]'));
+  const arena = document.querySelector('.quest-arena');
+  const quizTimerWrap = document.getElementById('quiz-timer-wrap');
+  const missionStatusLine = document.getElementById('mission-status-line');
+  const streakPanel = document.getElementById('streak-panel');
+  const streakCountEl = document.getElementById('streak-count');
+  const streakSubline = document.getElementById('streak-subline');
+  const confettiLayer = document.getElementById('confetti-layer');
+  const submitRitualOverlay = document.getElementById('submit-ritual-overlay');
+  const lockAnswerModalEl = document.getElementById('lockAnswerModal');
+  const lockAnswerChoice = document.getElementById('lock-answer-choice');
+  const btnConfirmLock = document.getElementById('btn-confirm-lock');
+  let lockAnswerModal = null;
+  function getLockAnswerModal() {
+    if (!lockAnswerModal && lockAnswerModalEl && window.bootstrap) {
+      lockAnswerModal = new bootstrap.Modal(lockAnswerModalEl);
+    }
+    return lockAnswerModal;
+  }
+  const total = Math.max(1, cfg.totalSeconds || cfg.initialRemaining || 1);
+  const maxMistakes = Math.max(1, parseInt(cfg.maxMistakes, 10) || 5);
+  let remaining = Math.max(0, parseInt(cfg.initialRemaining, 10) || 0);
+  let wrongCount = Math.max(0, parseInt(cfg.initialWrongCount, 10) || 0);
+  let ended = false;
+  let saveTimer = null;
+  let tickTimer = null;
+  let syncTimer = null;
+  let currentQuestionIndex = 0;
+  let streakCount = 0;
+  let pendingLockInput = null;
+  const lockedQuestions = new Set();
+  const wrongQuestions = new Set();
+  const correctQuestions = new Set();
+  let wrongOptionsByQuestion = {};
+
+  const CORRECT_FEEDBACK = [
+    {
+      title: 'Quest Cleared!',
+      icon: 'bi-stars',
+      copy: (selected) => 'You found the hidden route. Answer <strong>' + selected + '</strong> opens the next checkpoint.',
+      chip: 'Momentum +1',
+      state: 'Victory unlocked',
+    },
+    {
+      title: 'Power Up!',
+      icon: 'bi-lightning-charge-fill',
+      copy: (selected) => 'Critical hit! <strong>' + selected + '</strong> was the smart move — your trail glows brighter.',
+      chip: 'Combo rising',
+      state: 'Power move',
+    },
+    {
+      title: 'Legendary Hit!',
+      icon: 'bi-trophy-fill',
+      copy: (selected) => 'That was clean. <strong>' + selected + '</strong> is the correct path through this quest node.',
+      chip: 'Hero moment',
+      state: 'Trail mastered',
+    },
+    {
+      title: 'Checkpoint Saved!',
+      icon: 'bi-flag-fill',
+      copy: (selected) => 'Nice read. Locking in <strong>' + selected + '</strong> keeps your quest run alive and strong.',
+      chip: 'Progress secured',
+      state: 'Checkpoint saved',
+    },
+    {
+      title: 'XP Spark!',
+      icon: 'bi-gem',
+      copy: (selected) => 'Brain boost activated. <strong>' + selected + '</strong> earns you bragging rights on this stop.',
+      chip: 'Skill unlocked',
+      state: 'XP earned',
+    },
+  ];
+
+  const INCORRECT_FEEDBACK = [
+    {
+      title: 'Wrong Turn!',
+      icon: 'bi-signpost-split-fill',
+      copy: (selected) => 'You picked <strong>' + selected + '</strong>. That path is closed — study the remaining choices and try again.',
+      chip: 'Health -1',
+      state: 'Try again',
+    },
+    {
+      title: 'Plot Twist!',
+      icon: 'bi-exclamation-diamond-fill',
+      copy: (selected) => '<strong>' + selected + '</strong> looked tempting, but it is not the key. Pick another option on this node.',
+      chip: 'Keep trying',
+      state: 'Close call',
+    },
+    {
+      title: 'Boss Dodge Failed!',
+      icon: 'bi-heartbreak-fill',
+      copy: (selected) => 'The trap was <strong>' + selected + '</strong>. Health took a hit — find the safe route yourself.',
+      chip: 'Retry this node',
+      state: 'Health hit',
+    },
+    {
+      title: 'Almost Had It!',
+      icon: 'bi-compass-fill',
+      copy: (selected) => 'So close! <strong>' + selected + '</strong> missed the mark. Choose again without leaving this stop.',
+      chip: 'Recalibrating',
+      state: 'Near miss',
+    },
+    {
+      title: 'Fogged Trail!',
+      icon: 'bi-cloud-fog2-fill',
+      copy: (selected) => 'The mist led you to <strong>' + selected + '</strong>. Clear the fog and pick a different option.',
+      chip: 'Still on this node',
+      state: 'Route misted',
+    },
+  ];
+
+  function pickFeedbackVariant(pool, seed) {
+    const index = Math.abs(parseInt(seed, 10) || 0) % pool.length;
+    return pool[index];
+  }
+
+  function buildFeedbackHtml(variant, copyHtml, chipText) {
+    return (
+      '<div class="feedback-bubble">' +
+        '<div class="feedback-icon-wrap"><i class="bi ' + variant.icon + '"></i></div>' +
+        '<div>' +
+          '<div class="feedback-title">' + variant.title + '</div>' +
+          '<div class="feedback-copy">' + copyHtml + '</div>' +
+          '<span class="feedback-chip">' + chipText + '</span>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function format(sec) {
+    sec = Math.max(0, sec);
+    const m = Math.floor(sec / 60), s = sec % 60;
+    return pad(m) + ':' + pad(s);
+  }
+
+  function updateMissionStatus(answered, totalQuestions) {
+    if (!missionStatusLine) return;
+    const pct = totalQuestions ? (answered / totalQuestions) * 100 : 0;
+    if (remaining <= 10) {
+      missionStatusLine.textContent = 'Mission phase: final countdown';
+    } else if (pct >= 100) {
+      missionStatusLine.textContent = 'Mission phase: ready to submit';
+    } else if (pct >= 66) {
+      missionStatusLine.textContent = 'Mission phase: boss approach';
+    } else if (pct >= 33) {
+      missionStatusLine.textContent = 'Mission phase: trail climb';
+    } else {
+      missionStatusLine.textContent = 'Mission phase: reconnaissance';
+    }
+  }
+
+  function animateAnsweredCount(nextValue) {
+    if (!answeredCount) return;
+    const start = parseInt(answeredCount.textContent, 10) || 0;
+    const target = parseInt(nextValue, 10) || 0;
+    if (start === target) return;
+    const startTime = performance.now();
+    function step(now) {
+      const progress = Math.min((now - startTime) / 450, 1);
+      answeredCount.textContent = Math.round(start + (target - start) * progress);
+      if (progress < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  function spawnConfetti(originX, originY) {
+    if (!confettiLayer) return;
+    const colors = ['#d99a3d', '#4c7a3a', '#b5722f', '#198754', '#8a5423'];
+    for (let i = 0; i < 18; i += 1) {
+      const piece = document.createElement('span');
+      piece.className = 'confetti-piece';
+      piece.style.left = (originX + (Math.random() * 120 - 60)) + 'px';
+      piece.style.top = (originY || 0) + 'px';
+      piece.style.background = colors[i % colors.length];
+      piece.style.animationDelay = (Math.random() * .2) + 's';
+      piece.style.transform = 'rotate(' + (Math.random() * 360) + 'deg)';
+      confettiLayer.appendChild(piece);
+      window.setTimeout(() => piece.remove(), 1600);
+    }
+  }
+
+  function spawnXpFloat(targetEl, text) {
+    if (!targetEl) return;
+    const rect = targetEl.getBoundingClientRect();
+    const float = document.createElement('div');
+    float.className = 'xp-float';
+    float.textContent = text;
+    float.style.left = (rect.left + rect.width / 2 - 24) + 'px';
+    float.style.top = (rect.top - 8) + 'px';
+    document.body.appendChild(float);
+    window.setTimeout(() => float.remove(), 1100);
+  }
+
+  function spawnWoodParticles(el, kind) {
+    if (!confettiLayer || !el || prefersReducedMotion()) return;
+    const rect = el.getBoundingClientRect();
+    const originX = rect.left + rect.width / 2;
+    const originY = rect.top + rect.height / 2;
+    const isCorrect = kind === 'correct';
+    const count = isCorrect ? 10 : 7;
+    for (let i = 0; i < count; i += 1) {
+      const piece = document.createElement('span');
+      piece.className = isCorrect ? 'wood-sparkle-piece' : 'wood-dust-piece';
+      const angle = Math.random() * Math.PI * 2;
+      const distance = isCorrect ? 30 + Math.random() * 40 : 16 + Math.random() * 24;
+      piece.style.setProperty('--dx', Math.cos(angle) * distance + 'px');
+      piece.style.setProperty('--dy', (isCorrect ? -1 : 1) * Math.abs(Math.sin(angle)) * distance + 'px');
+      piece.style.left = originX + (Math.random() * 16 - 8) + 'px';
+      piece.style.top = originY + (Math.random() * 16 - 8) + 'px';
+      piece.style.animationDelay = (Math.random() * .1) + 's';
+      confettiLayer.appendChild(piece);
+      window.setTimeout(() => piece.remove(), 900);
+    }
+  }
+
+  function reactChoiceBoard(qid, letter, kind) {
+    const label = getOptionLabel(qid, letter);
+    if (!label) return;
+    const wrap = label.closest('.choice-wrap');
+    const wrapClass = kind === 'correct' ? 'wood-correct-bounce' : 'wood-incorrect-shake';
+    const labelClass = kind === 'correct' ? 'wood-glow-correct' : 'wood-flash-incorrect';
+
+    if (wrap && !prefersReducedMotion()) {
+      wrap.classList.remove('wood-correct-bounce', 'wood-incorrect-shake');
+      void wrap.offsetWidth;
+      wrap.classList.add(wrapClass);
+      window.setTimeout(() => wrap.classList.remove(wrapClass), 700);
+    }
+    if (!prefersReducedMotion()) {
+      label.classList.remove('wood-glow-correct', 'wood-flash-incorrect');
+      void label.offsetWidth;
+      label.classList.add(labelClass);
+      window.setTimeout(() => label.classList.remove(labelClass), 700);
+    }
+    spawnWoodParticles(label, kind);
+  }
+
+  function triggerRipple(label, event) {
+    if (!label || !event) return;
+    const rect = label.getBoundingClientRect();
+    const ripple = document.createElement('span');
+    ripple.className = 'option-ripple';
+    const size = Math.max(rect.width, rect.height);
+    ripple.style.width = ripple.style.height = size + 'px';
+    ripple.style.left = (event.clientX - rect.left - size / 2) + 'px';
+    ripple.style.top = (event.clientY - rect.top - size / 2) + 'px';
+    label.appendChild(ripple);
+    label.classList.remove('option-pop');
+    void label.offsetWidth;
+    label.classList.add('option-pop');
+    window.setTimeout(() => ripple.remove(), 550);
+  }
+
+  function updateStreak(isCorrect) {
+    if (isCorrect) {
+      streakCount += 1;
+    } else {
+      streakCount = 0;
+    }
+    if (streakCountEl) streakCountEl.textContent = streakCount;
+    if (streakSubline) {
+      if (streakCount >= 3) {
+        streakSubline.textContent = 'On fire! Keep the combo alive.';
+      } else if (streakCount === 2) {
+        streakSubline.textContent = 'Two in a row — momentum building!';
+      } else if (streakCount === 1) {
+        streakSubline.textContent = 'Nice hit. Chain another correct answer.';
+      } else {
+        streakSubline.textContent = 'Chain correct answers to boost your quest rank.';
+      }
+    }
+    if (streakPanel && isCorrect && streakCount >= 2) {
+      streakPanel.classList.remove('is-hot');
+      void streakPanel.offsetWidth;
+      streakPanel.classList.add('is-hot');
+    }
+  }
+
+  function updateMapStates() {
+    document.querySelectorAll('[data-question-jump]').forEach(jump => {
+      const qid = jump.dataset.questionJump;
+      jump.classList.remove('is-correct', 'is-wrong');
+      if (correctQuestions.has(String(qid))) jump.classList.add('is-correct');
+      else if (wrongQuestions.has(String(qid))) jump.classList.add('is-wrong');
+    });
+  }
+
+  function applyVisuals(sec) {
+    display.textContent = format(sec);
+    const pct = Math.min(100, (sec / total) * 100);
+    bar.style.width = pct + '%';
+    display.classList.remove('timer-warn', 'timer-critical');
+    bar.classList.remove('timer-warn', 'timer-critical');
+    warnBanner.classList.add('d-none');
+    if (sec <= 10) {
+      display.classList.add('timer-critical');
+      bar.classList.add('timer-critical');
+      warnBanner.classList.remove('d-none');
+    } else if (sec <= 60) {
+      display.classList.add('timer-warn');
+      bar.classList.add('timer-warn');
+      warnBanner.classList.remove('d-none');
+    }
+    subline.textContent = sec <= 0 ? 'Time expired' : remaining + 's remaining (server-synced)';
+    const answeredNow = answeredCount ? parseInt(answeredCount.textContent, 10) || 0 : 0;
+    updateMissionStatus(answeredNow, questionCards.length);
+  }
+
+  function updateHealth(nextWrongCount, animate) {
+    wrongCount = Math.max(0, Math.min(maxMistakes, parseInt(nextWrongCount, 10) || 0));
+    const remainingHealth = Math.max(0, maxMistakes - wrongCount);
+    const pct = (remainingHealth / maxMistakes) * 100;
+    if (healthFill) healthFill.style.width = pct + '%';
+    if (healthSubline) healthSubline.textContent = 'Health: ' + remainingHealth + '/' + maxMistakes;
+    if (healthHearts) {
+      healthHearts.innerHTML = '';
+      for (let i = 0; i < maxMistakes; i += 1) {
+        const icon = document.createElement('i');
+        icon.className = 'bi ' + (i < remainingHealth ? 'bi-heart-fill' : 'bi-heart') + (i < remainingHealth ? '' : ' is-empty');
+        healthHearts.appendChild(icon);
+      }
+    }
+    if (animate && healthPanel) {
+      healthPanel.classList.remove('health-hit');
+      void healthPanel.offsetWidth;
+      healthPanel.classList.add('health-hit');
+    }
+    if (arena && remainingHealth <= 2) {
+      arena.classList.remove('health-low');
+      void arena.offsetWidth;
+      arena.classList.add('health-low');
+      window.setTimeout(() => arena.classList.remove('health-low'), 1200);
+    }
+  }
+
+  function prefersReducedMotion() {
+    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  function bounceTimerSign() {
+    if (!quizTimerWrap || prefersReducedMotion()) return;
+    quizTimerWrap.classList.remove('timer-bounce');
+    void quizTimerWrap.offsetWidth;
+    quizTimerWrap.classList.add('timer-bounce');
+    window.setTimeout(() => quizTimerWrap.classList.remove('timer-bounce'), 700);
+  }
+
+  /*
+   * A question "board" drops in first, settles, then each choice "board"
+   * cascades in with a short stagger - see plan's entrance animation spec.
+   * Choice boards start hidden (via .choice-hidden) so they don't appear
+   * before the question board has settled.
+   */
+  function clearWoodTimers(card) {
+    (card._woodTimers || []).forEach(id => window.clearTimeout(id));
+    card._woodTimers = [];
+  }
+
+  function playBoardEntrance(card) {
+    if (!card) return;
+    clearWoodTimers(card);
+    const choiceWraps = Array.from(card.querySelectorAll('.choice-wrap'));
+    if (prefersReducedMotion()) {
+      card.classList.remove('board-enter', 'board-exit');
+      choiceWraps.forEach(wrap => wrap.classList.remove('choice-hidden', 'choice-enter'));
+      return;
+    }
+
+    choiceWraps.forEach(wrap => {
+      wrap.classList.remove('choice-enter');
+      wrap.classList.add('choice-hidden');
+    });
+
+    card.classList.remove('board-exit');
+    card.classList.add('board-enter');
+
+    let entranceHandled = false;
+    function dropChoices() {
+      if (entranceHandled) return;
+      entranceHandled = true;
+      card.classList.remove('board-enter');
+      choiceWraps.forEach((wrap, i) => {
+        const t1 = window.setTimeout(() => {
+          wrap.classList.remove('choice-hidden');
+          wrap.classList.add('choice-enter');
+          const t2 = window.setTimeout(() => wrap.classList.remove('choice-enter'), 800);
+          card._woodTimers.push(t2);
+        }, i * 130);
+        card._woodTimers.push(t1);
+      });
+      bounceTimerSign();
+    }
+
+    card.addEventListener('animationend', function onEnd(e) {
+      if (e.target !== card) return;
+      card.removeEventListener('animationend', onEnd);
+      dropChoices();
+    });
+    card._woodTimers.push(window.setTimeout(dropChoices, 1300));
+  }
+
+  function playBoardExit(card, callback) {
+    if (!card) { callback(); return; }
+    clearWoodTimers(card);
+    if (prefersReducedMotion()) { callback(); return; }
+    card.classList.remove('board-enter');
+    card.classList.add('board-exit');
+
+    let exitHandled = false;
+    function finish() {
+      if (exitHandled) return;
+      exitHandled = true;
+      card.classList.remove('board-exit');
+      callback();
+    }
+    card.addEventListener('animationend', function onEnd(e) {
+      if (e.target !== card) return;
+      card.removeEventListener('animationend', onEnd);
+      finish();
+    });
+    window.setTimeout(finish, 500);
+  }
+
+  function showQuestion(index) {
+    if (!questionCards.length) {
+      if (prevQuestionBtn) prevQuestionBtn.disabled = true;
+      if (nextQuestionBtn) nextQuestionBtn.disabled = true;
+      if (questionPositionLabel) questionPositionLabel.textContent = '0/0';
+      return;
+    }
+    const targetIndex = Math.max(0, Math.min(index, questionCards.length - 1));
+    const outgoingCard = questionCards[currentQuestionIndex];
+    const targetCard = questionCards[targetIndex];
+    const sameCard = outgoingCard === targetCard;
+
+    function activate() {
+      currentQuestionIndex = targetIndex;
+
+      questionCards.forEach((card, idx) => {
+        card.classList.toggle('is-active', idx === currentQuestionIndex);
+      });
+
+      document.querySelectorAll('[data-question-jump]').forEach(jump => {
+        const jumpIndex = parseInt(jump.dataset.questionIndex, 10);
+        jump.classList.toggle('is-current', jumpIndex === currentQuestionIndex);
+      });
+
+      if (prevQuestionBtn) prevQuestionBtn.disabled = currentQuestionIndex === 0;
+      if (nextQuestionBtn) nextQuestionBtn.disabled = currentQuestionIndex === questionCards.length - 1;
+      if (questionPositionLabel) {
+        questionPositionLabel.textContent = (currentQuestionIndex + 1) + '/' + questionCards.length;
+      }
+
+      playBoardEntrance(targetCard);
+    }
+
+    if (!sameCard && outgoingCard) {
+      playBoardExit(outgoingCard, activate);
+    } else {
+      activate();
+    }
+  }
+
+  function collectAnswers() {
+    const answers = {};
+    // Only persist locked (correct) answers — never send disabled wrong retries.
+    lockedQuestions.forEach(qid => {
+      const inp = getCheckedInput(qid);
+      if (inp) answers[qid] = inp.value;
+    });
+    return answers;
+  }
+
+  function getCheckedInput(qid) {
+    return form.querySelector('input.option-check[data-qid="' + qid + '"]:checked');
+  }
+
+  function getOptionLabel(qid, letter) {
+    if (!letter) return null;
+    const input = document.getElementById('q' + qid + '_' + letter);
+    return input ? document.querySelector('label[for="' + input.id + '"]') : null;
+  }
+
+  function clearQuestionOptionStyles(qid) {
+    form.querySelectorAll('input.option-check[data-qid="' + qid + '"]').forEach(inp => {
+      const label = getOptionLabel(qid, inp.value);
+      if (label) {
+        label.classList.remove('option-incorrect', 'option-correct', 'option-correct-reveal');
+      }
+    });
+  }
+
+  function markQuestionLocked(qid, options) {
+    options = options || {};
+    const qidStr = String(qid);
+    lockedQuestions.add(qidStr);
+    const card = document.querySelector('[data-question-card][data-qid="' + qidStr + '"]');
+    if (card) card.classList.add('is-locked');
+    form.querySelectorAll('input.option-check[data-qid="' + qidStr + '"]').forEach(inp => {
+      inp.disabled = true;
+    });
+    if (options.incorrect && options.selectedAnswer) {
+      const label = getOptionLabel(qidStr, options.selectedAnswer);
+      if (label) label.classList.add('option-incorrect');
+    }
+    if (options.correct && options.selectedAnswer) {
+      const label = getOptionLabel(qidStr, options.selectedAnswer);
+      if (label) label.classList.add('option-correct');
+    }
+    if (options.revealCorrect && options.correctOption) {
+      const label = getOptionLabel(qidStr, options.correctOption);
+      if (label) label.classList.add('option-correct-reveal');
+    }
+  }
+
+  function unlockQuestion(qid) {
+    const qidStr = String(qid);
+    lockedQuestions.delete(qidStr);
+    const card = document.querySelector('[data-question-card][data-qid="' + qidStr + '"]');
+    if (card) {
+      card.classList.remove('is-locked', 'is-feedback-correct', 'is-feedback-incorrect');
+    }
+    clearQuestionOptionStyles(qidStr);
+    hideQuestionFeedback(qidStr);
+    form.querySelectorAll('input.option-check[data-qid="' + qidStr + '"]').forEach(inp => {
+      inp.disabled = false;
+    });
+  }
+
+  function hideQuestionFeedback(qid) {
+    const box = document.querySelector('[data-question-feedback="' + qid + '"]');
+    if (!box) return;
+    box.classList.add('d-none');
+    box.classList.remove('is-correct', 'is-incorrect');
+    box.innerHTML = '';
+  }
+
+  function showQuestionFeedback(qid, payload) {
+    const qidStr = String(qid);
+    const card = document.querySelector('[data-question-card][data-qid="' + qidStr + '"]');
+    const box = document.querySelector('[data-question-feedback="' + qidStr + '"]');
+    const state = document.querySelector('[data-question-state="' + qidStr + '"]');
+    if (!box) return;
+
+    const selected = payload.selected_answer || payload.selectedAnswer || '';
+    const correctOption = payload.correct_option || payload.correctOption || '';
+
+    if (payload.is_correct) {
+      clearQuestionOptionStyles(qidStr);
+      // Keep previously missed options visually marked after success.
+      applyWrongOptionsForQuestion(qidStr, (payload.wrong_options && payload.wrong_options[qidStr]) || wrongOptionsByQuestion[qidStr] || []);
+      correctQuestions.add(qidStr);
+      wrongQuestions.delete(qidStr);
+      if (card) {
+        card.classList.remove('is-feedback-incorrect');
+        card.classList.add('is-feedback-correct');
+      }
+      markQuestionLocked(qidStr, { correct: true, selectedAnswer: selected });
+      box.classList.remove('d-none', 'is-incorrect');
+      box.classList.add('is-correct');
+      box.innerHTML = '';
+      const variant = pickFeedbackVariant(CORRECT_FEEDBACK, qidStr);
+      box.innerHTML = buildFeedbackHtml(variant, variant.copy(selected), variant.chip);
+      if (state) state.textContent = variant.state;
+      reactChoiceBoard(qidStr, selected, 'correct');
+    } else {
+      // Retry mode: do NOT reveal the correct option; only disable the miss.
+      correctQuestions.delete(qidStr);
+      wrongQuestions.add(qidStr);
+      lockedQuestions.delete(qidStr);
+      if (card) {
+        card.classList.remove('is-locked', 'is-feedback-correct');
+        card.classList.add('is-feedback-incorrect');
+      }
+      if (selected) {
+        const inp = document.getElementById('q' + qidStr + '_' + selected);
+        if (inp) {
+          inp.checked = false;
+          inp.disabled = true;
+        }
+        const label = getOptionLabel(qidStr, selected);
+        if (label) {
+          label.classList.remove('option-correct', 'option-correct-reveal');
+          label.classList.add('option-incorrect');
+        }
+        if (!wrongOptionsByQuestion[qidStr]) wrongOptionsByQuestion[qidStr] = [];
+        if (wrongOptionsByQuestion[qidStr].indexOf(selected) === -1) {
+          wrongOptionsByQuestion[qidStr].push(selected);
+        }
+      }
+      // Re-enable options that are not yet ruled out.
+      form.querySelectorAll('input.option-check[data-qid="' + qidStr + '"]').forEach(inp => {
+        const letter = inp.value;
+        const ruledOut = (wrongOptionsByQuestion[qidStr] || []).indexOf(letter) !== -1;
+        inp.disabled = ruledOut;
+        if (ruledOut) {
+          const label = getOptionLabel(qidStr, letter);
+          if (label) label.classList.add('option-incorrect');
+        }
+      });
+      box.classList.remove('d-none', 'is-correct');
+      box.classList.add('is-incorrect');
+      box.innerHTML = '';
+      const variant = pickFeedbackVariant(INCORRECT_FEEDBACK, qidStr);
+      box.innerHTML = buildFeedbackHtml(
+        variant,
+        variant.copy(selected),
+        variant.chip
+      );
+      if (state) state.textContent = variant.state;
+      reactChoiceBoard(qidStr, selected, 'incorrect');
+    }
+    updateMapStates();
+  }
+
+  function applyWrongOptionsForQuestion(qid, letters) {
+    const qidStr = String(qid);
+    const list = Array.isArray(letters) ? letters : [];
+    wrongOptionsByQuestion[qidStr] = list.map(String);
+    list.forEach(letter => {
+      const inp = document.getElementById('q' + qidStr + '_' + letter);
+      if (inp) {
+        inp.disabled = true;
+        inp.checked = false;
+      }
+      const label = getOptionLabel(qidStr, letter);
+      if (label) {
+        label.classList.remove('option-correct', 'option-correct-reveal');
+        label.classList.add('option-incorrect');
+      }
+    });
+  }
+
+  function applyWrongOptionsMap(map) {
+    wrongOptionsByQuestion = {};
+    if (!map || typeof map !== 'object') return;
+    Object.entries(map).forEach(([qid, letters]) => {
+      applyWrongOptionsForQuestion(qid, letters);
+    });
+  }
+
+  function applyWrongMarkers(wrongQids) {
+    wrongQuestions.clear();
+    (wrongQids || []).forEach(qid => {
+      wrongQuestions.add(String(qid));
+    });
+  }
+
+  function restoreAnswerFeedback(feedbackMap) {
+    if (!feedbackMap || typeof feedbackMap !== 'object') return;
+    Object.entries(feedbackMap).forEach(([qid, payload]) => {
+      showQuestionFeedback(qid, payload);
+    });
+  }
+
+  function updateAnswerProgress() {
+    const cards = questionCards;
+    const totalQuestions = cards.length;
+    let answered = 0;
+
+    cards.forEach(card => {
+      const qid = card.dataset.qid;
+      const checked = form.querySelector('input.option-check[data-qid="' + qid + '"]:checked');
+      const state = document.querySelector('[data-question-state="' + qid + '"]');
+      const jump = document.querySelector('[data-question-jump="' + qid + '"]');
+
+      card.classList.toggle('is-answered', Boolean(checked));
+      if (jump) jump.classList.toggle('is-answered', Boolean(checked));
+      if (state) {
+        if (card.classList.contains('is-feedback-correct')) {
+          const variant = pickFeedbackVariant(CORRECT_FEEDBACK, qid);
+          state.textContent = variant.state;
+        } else if (card.classList.contains('is-feedback-incorrect') || wrongQuestions.has(String(qid))) {
+          const variant = pickFeedbackVariant(INCORRECT_FEEDBACK, qid);
+          state.textContent = variant.state;
+        } else if (checked && lockedQuestions.has(String(qid))) {
+          state.textContent = 'Answer locked';
+        } else if (checked) {
+          state.textContent = 'Locked in: ' + checked.value;
+        } else {
+          state.textContent = 'Unanswered';
+        }
+      }
+      if (checked) answered += 1;
+    });
+
+    if (answeredCount) animateAnsweredCount(answered);
+    if (questionTotal) questionTotal.textContent = totalQuestions;
+    if (answeredProgressBar) {
+      const pct = totalQuestions ? (answered / totalQuestions) * 100 : 0;
+      answeredProgressBar.style.width = pct + '%';
+    }
+    updateMissionStatus(answered, totalQuestions);
+    updateMapStates();
+  }
+
+  function getCsrfHeaders() {
+    return {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': cfg.csrfToken,
+    };
+  }
+
+  async function syncFromServer() {
+    try {
+      const u = new URL(cfg.syncUrl, window.location.origin);
+      u.searchParams.set('public_id', cfg.publicId);
+      const r = await fetch(u.toString(), {
+        method: 'POST',
+        headers: { 'X-CSRFToken': cfg.csrfToken },
+        credentials: 'same-origin',
+      });
+      const data = await r.json();
+      if (!data.ok) return;
+      if (data.status !== 'ACTIVE') {
+        window.location.reload();
+        return;
+      }
+      remaining = Math.max(0, parseInt(data.remaining_seconds, 10) || 0);
+      applyVisuals(remaining);
+      if (typeof data.wrong_count !== 'undefined') updateHealth(data.wrong_count, false);
+      if (data.wrong_options) applyWrongOptionsMap(data.wrong_options);
+      if (data.answers) {
+        Object.entries(data.answers).forEach(([qid, letter]) => {
+          const el = document.getElementById('q' + qid + '_' + letter);
+          if (el) el.checked = true;
+          lockedQuestions.add(String(qid));
+        });
+        applyWrongMarkers(data.wrong_qids || []);
+        restoreAnswerFeedback(data.answer_feedback || {});
+        updateAnswerProgress();
+      }
+    } catch (e) { console.warn('sync failed', e); }
+  }
+
+  async function saveProgress() {
+    if (ended) return;
+    try {
+      await fetch(cfg.saveUrl, {
+        method: 'POST',
+        headers: getCsrfHeaders(),
+        credentials: 'same-origin',
+        body: JSON.stringify({ public_id: cfg.publicId, answers: collectAnswers() }),
+      });
+    } catch (e) { console.warn('save failed', e); }
+  }
+
+  function scheduleSave() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveProgress, 800);
+  }
+
+  function openLockModal(inp, clickEvent) {
+    if (!inp || inp.disabled || lockedQuestions.has(String(inp.dataset.qid))) return;
+    pendingLockInput = inp;
+    if (lockAnswerChoice) lockAnswerChoice.textContent = inp.value;
+    if (clickEvent) {
+      const label = getOptionLabel(inp.dataset.qid, inp.value);
+      triggerRipple(label, clickEvent);
+    }
+    const modal = getLockAnswerModal();
+    if (modal) modal.show();
+  }
+
+  function confirmLockAnswer() {
+    if (!pendingLockInput || ended) return;
+    const inp = pendingLockInput;
+    pendingLockInput = null;
+    const modal = getLockAnswerModal();
+    if (modal) modal.hide();
+    if (inp.disabled || lockedQuestions.has(String(inp.dataset.qid))) return;
+    inp.checked = true;
+    updateAnswerProgress();
+    checkAnswer(inp);
+  }
+
+  function selectAnswerByKey(letter) {
+    if (ended) return;
+    const card = questionCards[currentQuestionIndex];
+    if (!card) return;
+    const qid = card.dataset.qid;
+    if (lockedQuestions.has(String(qid))) return;
+    const inp = document.getElementById('q' + qid + '_' + letter);
+    if (!inp || inp.disabled) return;
+    openLockModal(inp);
+  }
+
+  async function checkAnswer(inp) {
+    if (ended || !inp) return;
+    const qid = inp.dataset.qid;
+    const qidStr = String(qid);
+    if (lockedQuestions.has(qidStr)) return;
+    if (inp.disabled) return;
+    try {
+      const before = wrongCount;
+      // Soft-lock while request is in flight (prevents double submit).
+      form.querySelectorAll('input.option-check[data-qid="' + qidStr + '"]').forEach(el => {
+        if (!el.disabled) el.dataset.wasEnabled = '1';
+        el.disabled = true;
+      });
+      const response = await fetch(cfg.checkUrl, {
+        method: 'POST',
+        headers: getCsrfHeaders(),
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          public_id: cfg.publicId,
+          question_id: qid,
+          answer: inp.value,
+        }),
+      });
+      const data = await response.json();
+      if (!data.ok) {
+        form.querySelectorAll('input.option-check[data-qid="' + qidStr + '"]').forEach(el => {
+          if (el.dataset.wasEnabled === '1') {
+            el.disabled = false;
+            delete el.dataset.wasEnabled;
+          }
+        });
+        return;
+      }
+      if (data.wrong_options) {
+        Object.entries(data.wrong_options).forEach(([wqid, letters]) => {
+          wrongOptionsByQuestion[String(wqid)] = (letters || []).map(String);
+        });
+      }
+      updateHealth(data.wrong_count, data.wrong_count > before);
+      showQuestionFeedback(data.question_id || qid, data);
+      if (data.is_correct) {
+        updateStreak(true);
+        const feedbackBox = document.querySelector('[data-question-feedback="' + (data.question_id || qid) + '"]');
+        const rect = form.getBoundingClientRect();
+        spawnConfetti(rect.left + rect.width / 2, rect.top + 80);
+        spawnXpFloat(feedbackBox, '+' + (streakCount >= 3 ? 'Bonus ' : '') + 'XP Spark!');
+        if (currentQuestionIndex < questionCards.length - 1) {
+          window.setTimeout(() => showQuestion(currentQuestionIndex + 1), 900);
+        }
+      } else {
+        updateStreak(false);
+        if (arena) {
+          arena.classList.remove('screen-shake');
+          void arena.offsetWidth;
+          arena.classList.add('screen-shake');
+          window.setTimeout(() => arena.classList.remove('screen-shake'), 420);
+        }
+        // Stay on this question — remaining options already re-enabled in feedback helper.
+      }
+      updateAnswerProgress();
+      if (data.terminated) {
+        ended = true;
+        clearInterval(tickTimer);
+        clearInterval(syncTimer);
+        form.classList.add('quiz-form-disabled');
+        badge.textContent = 'HEALTH EMPTY';
+        badge.classList.remove('bg-danger');
+        badge.classList.add('bg-secondary');
+        const modal = new bootstrap.Modal(document.getElementById('healthDepletedModal'));
+        modal.show();
+        window.setTimeout(() => {
+          window.location.href = data.results_url || cfg.submitUrl.replace('/submit/', '/take/');
+        }, 1000);
+      }
+    } catch (e) {
+      form.querySelectorAll('input.option-check[data-qid="' + qidStr + '"]').forEach(el => {
+        if (el.dataset.wasEnabled === '1') {
+          el.disabled = false;
+          delete el.dataset.wasEnabled;
+        }
+      });
+      console.warn('answer check failed', e);
+    }
+  }
+
+  function submitFormTimedOut() {
+    if (ended) return;
+    ended = true;
+    clearInterval(tickTimer);
+    clearInterval(syncTimer);
+    timedOutField.value = '1';
+    const modal = new bootstrap.Modal(document.getElementById('timesUpModal'));
+    modal.show();
+    badge.textContent = "TIME'S UP";
+    badge.classList.remove('bg-danger');
+    badge.classList.add('bg-secondary');
+    form.classList.add('quiz-form-disabled');
+    saveProgress().finally(() => { form.submit(); });
+  }
+
+  function tick() {
+    if (ended) return;
+    remaining = Math.max(0, remaining - 1);
+    applyVisuals(remaining);
+    if (remaining <= 0) submitFormTimedOut();
+  }
+
+  /* Restore saved answers from server snapshot */
+  try {
+    const savedEl = document.getElementById('quiz-saved-answers');
+    if (savedEl) {
+      const saved = JSON.parse(savedEl.textContent || '{}');
+      Object.entries(saved).forEach(([qid, letter]) => {
+        const el = document.getElementById('q' + qid + '_' + letter);
+        if (el) {
+          el.checked = true;
+          lockedQuestions.add(String(qid));
+        }
+      });
+    }
+    const wrongEl = document.getElementById('quiz-wrong-qids');
+    if (wrongEl) applyWrongMarkers(JSON.parse(wrongEl.textContent || '[]'));
+    const wrongOptEl = document.getElementById('quiz-wrong-options');
+    if (wrongOptEl) applyWrongOptionsMap(JSON.parse(wrongOptEl.textContent || '{}'));
+    const feedbackEl = document.getElementById('quiz-answer-feedback');
+    if (feedbackEl) restoreAnswerFeedback(JSON.parse(feedbackEl.textContent || '{}'));
+  } catch (e) {}
+
+  applyVisuals(remaining);
+  updateHealth(wrongCount, false);
+  showQuestion(0);
+  updateAnswerProgress();
+  syncFromServer();
+  syncTimer = setInterval(syncFromServer, 12000);
+  tickTimer = setInterval(tick, 1000);
+
+  form.querySelectorAll('input.option-check').forEach(inp => {
+    inp.addEventListener('click', event => {
+      if (lockedQuestions.has(String(inp.dataset.qid)) || inp.disabled) {
+        event.preventDefault();
+        return;
+      }
+      event.preventDefault();
+      openLockModal(inp, event);
+    });
+  });
+  if (btnConfirmLock) btnConfirmLock.addEventListener('click', confirmLockAnswer);
+  if (lockAnswerModalEl) {
+    lockAnswerModalEl.addEventListener('hidden.bs.modal', () => {
+      pendingLockInput = null;
+    });
+  }
+  if (prevQuestionBtn) {
+    prevQuestionBtn.addEventListener('click', () => showQuestion(currentQuestionIndex - 1));
+  }
+  if (nextQuestionBtn) {
+    nextQuestionBtn.addEventListener('click', () => showQuestion(currentQuestionIndex + 1));
+  }
+  document.querySelectorAll('[data-question-jump]').forEach(jump => {
+    jump.addEventListener('click', event => {
+      event.preventDefault();
+      const index = parseInt(jump.dataset.questionIndex, 10);
+      showQuestion(Number.isNaN(index) ? 0 : index);
+    });
+  });
+  document.addEventListener('keydown', event => {
+    if (ended) return;
+    const activeTag = (document.activeElement && document.activeElement.tagName) || '';
+    if (activeTag === 'TEXTAREA') return;
+    if (lockAnswerModalEl && lockAnswerModalEl.classList.contains('show')) {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        confirmLockAnswer();
+      }
+      return;
+    }
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      showQuestion(currentQuestionIndex - 1);
+      return;
+    }
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      showQuestion(currentQuestionIndex + 1);
+      return;
+    }
+    const keyMap = { '1': 'A', '2': 'B', '3': 'C', '4': 'D' };
+    if (keyMap[event.key]) {
+      event.preventDefault();
+      selectAnswerByKey(keyMap[event.key]);
+    }
+  });
+  form.addEventListener('submit', () => {
+    ended = true;
+    clearInterval(tickTimer);
+    clearInterval(syncTimer);
+    if (submitRitualOverlay) submitRitualOverlay.classList.add('is-visible');
+    saveProgress();
+  });
+})();
+</script>
+{% endblock %}

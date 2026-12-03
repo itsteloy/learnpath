@@ -1,0 +1,55 @@
+{% if back_url %}
+<style>
+  .curriculum-back-nav {
+    margin-bottom: 1rem;
+  }
+
+  .curriculum-back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .45rem 1rem;
+    border-radius: 999px;
+    font-weight: 800;
+    font-size: .85rem;
+    text-decoration: none;
+    border: 1px solid;
+    transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease, color .15s ease;
+  }
+
+  .curriculum-back-btn:hover {
+    transform: translateX(-2px);
+    text-decoration: none;
+  }
+
+  .curriculum-back-btn--faculty {
+    color: #1a7c5e;
+    border-color: #b7e0d1;
+    background: #fff;
+  }
+
+  .curriculum-back-btn--faculty:hover {
+    color: #114032;
+    border-color: #1a7c5e;
+    box-shadow: 0 8px 20px rgba(26, 124, 94, .12);
+  }
+
+  .curriculum-back-btn--student {
+    color: #003d82;
+    border-color: #cce0f4;
+    background: #fff;
+  }
+
+  .curriculum-back-btn--student:hover {
+    color: #002d5c;
+    border-color: #004ea8;
+    box-shadow: 0 8px 20px rgba(0, 61, 130, .12);
+  }
+</style>
+<nav class="curriculum-back-nav" aria-label="Back navigation">
+  <a href="{{ back_url }}" class="curriculum-back-btn curriculum-back-btn--{{ theme|default:'faculty' }}">
+    <i class="bi bi-arrow-left" aria-hidden="true"></i>
+    <span>{{ back_label|default:"Back" }}</span>
+  </a>
+</nav>
+{% endif %}

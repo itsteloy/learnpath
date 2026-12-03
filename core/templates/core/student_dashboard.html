@@ -1,0 +1,181 @@
+{% extends 'core/base_student.html' %}
+{% load static %}
+
+{% block title %}Student Dashboard | LDM Learn Path{% endblock %}
+{% block meta_description %}Your student home base — track XP, active missions, and career path recommendations.{% endblock %}
+
+{% block nav_dashboard %}active{% endblock %}
+
+{% block page_heading %}READY FOR ADVENTURE, {{ student_first_name|default:"STUDENT" }}?{% endblock %}
+{% block page_subheading %}Welcome back to the Command Center, {{ student_full_name|default:"Student" }}. Keep pushing forward!{% endblock %}
+
+{% block page_content %}
+
+{# ===== Career Insight Banner (from real mastery / Career Path Finder) ===== #}
+<div class="row mb-5">
+    <div class="col-12">
+        <div class="bg-white p-4 rounded-4 shadow-sm border-start border-5 border-info
+                    d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+            <div>
+                <span class="badge bg-info mb-2">SMART CAREER INSIGHT</span>
+                {% if career_has_data and career_primary %}
+                <h4 class="fw-bold mb-1">
+                    Recommended: <span class="text-info">{{ career_primary.title }}</span>
+                </h4>
+                <p class="text-muted mb-0 small">
+                    {% with top=career_primary.top_subjects.0 %}
+                        {% if top %}
+                            Based on {{ top.average }}% mastery in <strong>{{ top.name }}</strong>
+                            &bull; {{ career_primary.match_percent }}% path match.
+                        {% else %}
+                            {{ career_primary.match_percent }}% match from your completed quests and subjects.
+                        {% endif %}
+                    {% endwith %}
+                </p>
+                {% else %}
+                <h4 class="fw-bold mb-1">
+                    Recommended: <span class="text-info">Complete activities to unlock</span>
+                </h4>
+                <p class="text-muted mb-0 small">
+                    Finish lessons, quizzes, and activities so we can match you to a {{ student_strand|default:'HUMSS' }} career path.
+                </p>
+                {% endif %}
+            </div>
+            <a href="{% url 'student_recommendation' %}"
+               class="btn btn-info text-white rounded-pill px-4 fw-bold flex-shrink-0" id="btn-career-details">
+                DETAILS
+            </a>
+        </div>
+    </div>
+</div>
+
+{# ===== Main Grid ===== #}
+<div class="row g-4">
+
+    {# ---- Player Card + Mastery ---- #}
+    <div class="col-lg-8">
+        <div class="player-card shadow-lg mb-4">
+            <div class="level-badge">{{ student_level|default:'1' }}</div>
+            <div class="d-flex align-items-center mb-2">
+                <span class="strand-tag text-uppercase me-3">{{ student_strand|default:'HUMSS' }} STRAND</span>
+                <span class="badge bg-warning text-dark fw-bold"
+                      style="font-family:'Bungee';font-size:.6rem;padding:5px 10px;">
+                    SECTION: {{ student_section|upper|default:'—' }}
+                </span>
+            </div>
+            <h2 class="display-5 fw-bold mb-0 text-white">{{ student_full_name|default:request.user.username }}</h2>
+            <p class="mb-4 text-white-50">Grade {{ student_year_level|default:'12' }} Senior High School</p>
+
+            {% with xp=student_xp_in_level|default:0 max_xp=student_level_xp_target|default:10000 %}
+            {% widthratio xp max_xp 100 as xp_pct %}
+            <div class="d-flex justify-content-between small fw-bold mb-1 text-white">
+                <span>LEVEL XP: {{ xp|default:0 }} / {{ max_xp }}</span><span>{{ xp_pct|default:0 }}%</span>
+            </div>
+            <div class="xp-progress-container mb-2"
+                 style="background:rgba(255,255,255,.2);height:12px;border-radius:10px;">
+                <div class="xp-bar"
+                     style="width:{{ xp_pct|default:0 }}%;background:#2ecc71;height:100%;border-radius:10px;"></div>
+            </div>
+            <p class="small text-white-50 mb-4">
+                {{ student_xp|default:0 }} total XP &bull; Next level at {{ student_next_level_xp_total|default:10000 }} XP
+            </p>
+            {% endwith %}
+        </div>
+
+        <div class="bg-white p-4 rounded-4 shadow-sm border">
+            <h5 class="fw-bold mb-4">STRAND MASTERY PROGRESS</h5>
+            {% for mastery in strand_mastery_subjects %}
+            <div class="{% if not forloop.last %}mb-4{% else %}mb-0{% endif %}">
+                <div class="d-flex justify-content-between mb-1 small fw-bold">
+                    <span>{{ mastery.subject.name }}</span>
+                    <span class="{% if mastery.average >= 85 %}text-success{% elif mastery.average >= 70 %}text-primary{% else %}text-warning{% endif %}">
+                        {{ mastery.average|floatformat:2 }}%
+                    </span>
+                </div>
+                <div class="progress" style="height:8px;">
+                    <div class="progress-bar {% if mastery.average >= 85 %}bg-success{% elif mastery.average >= 70 %}bg-primary{% else %}bg-warning{% endif %}"
+                         style="width:{{ mastery.average }}%"></div>
+                </div>
+                <div class="small text-muted mt-1">
+                    {{ mastery.quiz_count }} quiz item{{ mastery.quiz_count|pluralize }}
+                    &bull;
+                    {{ mastery.activity_count }} activity item{{ mastery.activity_count|pluralize }}
+                </div>
+            </div>
+            {% empty %}
+            <p class="text-muted mb-0 small">No activities or quizzes yet.</p>
+            {% endfor %}
+        </div>
+    </div>
+
+    {# ---- Active Missions ---- #}
+    <div class="col-lg-4">
+        <div class="bg-white p-4 rounded-4 shadow-sm h-100 border">
+            <h5 class="fw-bold mb-4">ACTIVE MISSIONS</h5>
+
+            <div class="quest-card border p-3 mb-3 border-danger shadow-sm">
+                <span class="badge bg-danger mb-2">ACTIVITIES / QUIZZES</span>
+                {% if next_quiz %}
+                    <h6 class="fw-bold mb-1">{{ next_quiz.title }}</h6>
+                    <p class="small text-muted mb-0">Complete for up to +{{ next_quiz.xp_reward }} XP</p>
+                {% else %}
+                    <h6 class="fw-bold mb-1">No pending quiz mission</h6>
+                    <p class="small text-muted mb-0">You are caught up on active quizzes.</p>
+                {% endif %}
+            </div>
+
+            <div class="quest-card border p-3 mb-3 shadow-sm">
+                <span class="badge bg-primary mb-2">LESSONS</span>
+                {% if next_lesson %}
+                    <h6 class="fw-bold mb-1">{{ next_lesson.title }}</h6>
+                    <p class="small text-muted mb-0">Watch/complete for +{{ next_lesson.xp_reward }} XP</p>
+                {% else %}
+                    <h6 class="fw-bold mb-1">No pending lesson mission</h6>
+                    <p class="small text-muted mb-0">You have completed all available lessons.</p>
+                {% endif %}
+            </div>
+
+            <div class="quest-card border p-3 mb-3 shadow-sm">
+                <span class="badge bg-success mb-2">XP SUMMARY</span>
+                <h6 class="fw-bold mb-1">+{{ xp_total_gained|default:0 }} Total XP Gained</h6>
+                <p class="small text-muted mb-0">
+                    Lessons: +{{ xp_from_lessons|default:0 }} &bull;
+                    Quizzes: +{{ xp_from_quizzes|default:0 }} &bull;
+                    Activities: +{{ xp_from_activities|default:0 }} &bull;
+                    Last 7 days: +{{ xp_recent_7_days|default:0 }}
+                </p>
+            </div>
+
+            <a href="{% url 'student_quizzes' %}"
+               class="btn btn-outline-primary w-100 rounded-pill mt-2 fw-bold" id="btn-all-quests">
+                ALL QUESTS
+            </a>
+        </div>
+    </div>
+
+</div>
+
+{# ===== Companion Pet Reward (unlocked at 100% XP) ===== #}
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="bg-white p-4 rounded-4 shadow-sm border">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h5 class="fw-bold mb-0"><i class="bi bi-suit-club-fill text-warning me-2"></i>Your Companion</h5>
+                {% if student_pet_unlocked %}
+                <span class="badge bg-warning text-dark rounded-pill px-3 py-2">Unlocked</span>
+                {% else %}
+                <span class="badge bg-secondary rounded-pill px-3 py-2">Locked</span>
+                {% endif %}
+            </div>
+            {% include 'core/partials/_pet_card.html' %}
+            {% if not student_pet_unlocked %}
+            <p class="text-muted small text-center mt-3 mb-0">
+                Keep earning XP from lessons, quizzes, and activities to reveal your companion card!
+            </p>
+            {% endif %}
+            {% include 'core/partials/_pet_collection.html' %}
+        </div>
+    </div>
+</div>
+
+{% endblock %}

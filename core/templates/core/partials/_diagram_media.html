@@ -1,0 +1,37 @@
+{# Renders DIAGRAM lesson media: animated video, SVG, image, PDF, XML, or fallback. #}
+{# Expects: lesson, compact (optional bool for card layout) #}
+{% with kind=lesson.diagram_display_kind %}
+{% if lesson.lesson_type == 'DIAGRAM' and kind == 'video' and lesson.uploaded_video %}
+  <div class="{% if compact %}rounded-3 mb-3 overflow-hidden bg-dark{% endif %}" {% if compact %}style="max-height:220px;"{% else %}style="min-height:280px;"{% endif %}>
+    <video controls preload="metadata" playsinline class="w-100 h-100" style="object-fit:contain;background:#0f0f0f;{% if compact %}max-height:220px;{% else %}max-height:min(55vh,420px);{% endif %}">
+      <source src="{{ lesson.uploaded_video.url }}">
+      Your browser does not support the video tag.
+    </video>
+  </div>
+{% elif lesson.lesson_type == 'DIAGRAM' and kind == 'svg' and lesson.file_attachment %}
+  <div class="{% if compact %}rounded-3 mb-3 border overflow-hidden{% endif %}" style="{% if compact %}height:220px;{% else %}min-height:280px;{% endif %}background:#f8f9fb;">
+    <object data="{{ lesson.file_attachment.url }}" type="image/svg+xml" class="w-100 h-100" style="min-height:inherit;">
+      <img src="{{ lesson.file_attachment.url }}" alt="{{ lesson.title }}" class="w-100" style="object-fit:contain;">
+    </object>
+  </div>
+{% elif lesson.lesson_type == 'DIAGRAM' and kind == 'image' and lesson.file_attachment %}
+  <div class="{% if compact %}mb-3{% endif %}">
+    <img src="{{ lesson.file_attachment.url }}" alt="{{ lesson.title }}" class="w-100 rounded-3 border" style="{% if compact %}max-height:220px;{% endif %}object-fit:contain;background:#f8f9fb;">
+  </div>
+{% elif lesson.lesson_type == 'DIAGRAM' and kind == 'pdf' and lesson.file_attachment %}
+  <div class="ratio ratio-4x3 mb-3 border rounded-3 overflow-hidden bg-light">
+    <iframe src="{{ lesson.file_attachment.url }}#toolbar=0" title="{{ lesson.title }}" class="w-100 h-100 border-0" loading="lazy"></iframe>
+  </div>
+{% elif lesson.lesson_type == 'DIAGRAM' and kind == 'xml' and lesson.file_attachment %}
+  <div class="ratio ratio-4x3 mb-3 border rounded-3 overflow-hidden bg-light">
+    <iframe src="{{ lesson.file_attachment.url }}" title="{{ lesson.title }}" class="w-100 h-100 border-0" loading="lazy"></iframe>
+  </div>
+{% elif lesson.lesson_type == 'DIAGRAM' and lesson.file_attachment %}
+  <div class="alert alert-light border small mb-3">
+    <i class="bi bi-file-earmark me-1"></i> Open this diagram file in a new tab.
+    <a href="{{ lesson.file_attachment.url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary rounded-pill ms-2">Open file</a>
+  </div>
+{% elif lesson.lesson_type == 'DIAGRAM' %}
+  <p class="small text-muted mb-3">No diagram file uploaded yet.</p>
+{% endif %}
+{% endwith %}

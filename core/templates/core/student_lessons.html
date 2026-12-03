@@ -1,0 +1,770 @@
+{% extends 'core/base_student.html' %}
+{% load static %}
+
+{% block title %}Intel Briefings | LDM Quest Hub{% endblock %}
+{% block meta_description %}Watch multimedia lessons to earn XP and unlock Career Path insights.{% endblock %}
+
+{% block nav_lessons %}active{% endblock %}
+
+{% block page_heading %}INTEL BRIEFINGS{% endblock %}
+{% block page_subheading %}Watch multimedia content to earn XP and unlock Career Insights.{% endblock %}
+
+{% block page_content %}
+
+<style>
+  .curriculum-stage {
+    min-height: 52vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 1rem 0 3rem
+  }
+
+  .curriculum-title {
+    font-weight: 900;
+    color: #3b3344;
+    margin: 0 0 1.5rem;
+    font-size: clamp(1.35rem, 2.4vw, 2rem)
+  }
+
+  .curriculum-kicker {
+    font-size: .72rem;
+    font-weight: 900;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--primary-pink, #003d82);
+    margin-bottom: .4rem
+  }
+
+  .grade-grid,
+  .semester-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(260px, 420px));
+    gap: 1.5rem;
+    justify-content: center;
+    width: 100%
+  }
+
+  .grade-card,
+  .semester-card {
+    min-height: 210px;
+    background: #fff;
+    border: 1px solid #cce0f4;
+    border-radius: 24px;
+    color: #3b3344;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.5rem 1.75rem;
+    box-shadow: 0 18px 42px rgba(0, 61, 130, .10);
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease
+  }
+
+  .grade-card:hover,
+  .semester-card:hover {
+    color: #3b3344;
+    transform: translateY(-4px);
+    border-color: #004ea8;
+    box-shadow: 0 22px 50px rgba(0, 61, 130, .18)
+  }
+
+  .grade-title,
+  .semester-title {
+    font-family: 'Bungee', sans-serif;
+    font-size: clamp(1.55rem, 2.6vw, 2.25rem);
+    line-height: 1.08;
+    letter-spacing: 0
+  }
+
+  .grade-subtitle,
+  .semester-subtitle {
+    color: #7b8794;
+    font-weight: 700;
+    margin-top: .45rem
+  }
+
+  .grade-icon,
+  .semester-icon {
+    width: 64px;
+    height: 64px;
+    border-radius: 20px;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(135deg, #003d82, #1a7c5e);
+    color: #fff;
+    font-size: 1.8rem;
+    flex: 0 0 auto
+  }
+
+  .subject-list {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem
+  }
+
+  .subject-row {
+    min-height: 88px;
+    background: #fff;
+    border: 1px solid #cce0f4;
+    border-left: 7px solid #004ea8;
+    border-radius: 18px;
+    color: #3b3344;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.35rem;
+    box-shadow: 0 12px 28px rgba(40, 49, 59, .06);
+    font-weight: 900;
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease
+  }
+
+  .subject-row:hover {
+    color: #3b3344;
+    transform: translateX(4px);
+    border-left-color: var(--primary-pink, #003d82);
+    box-shadow: 0 16px 36px rgba(0, 61, 130, .13)
+  }
+
+  .subject-name {
+    font-size: clamp(1rem, 1.7vw, 1.35rem);
+    line-height: 1.25
+  }
+
+  .subject-open {
+    color: var(--primary-pink, #003d82);
+    font-size: 1.25rem
+  }
+
+  .workspace-subject {
+    cursor: default;
+    border-left-color: var(--primary-pink, #003d82)
+  }
+
+  .workspace-subject:hover {
+    transform: none
+  }
+
+  .document-view-gate {
+    border: 1px solid #cce0f4;
+    border-radius: 16px;
+    background: #fff;
+    overflow: hidden;
+    margin-bottom: 1rem
+  }
+
+  .document-view-frame {
+    height: min(62vh, 520px);
+    overflow: auto;
+    background: #f8f9fb
+  }
+
+  .document-view-frame iframe {
+    display: block;
+    width: 100%;
+    height: 520px;
+    border: 0
+  }
+
+  .document-view-end {
+    min-height: 86px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    background: #f0f4f8;
+    border-top: 1px solid #cce0f4
+  }
+
+  .document-view-status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .75rem 1rem;
+    border-top: 1px solid #eef0f4;
+    background: #fff
+  }
+
+  .document-view-status span {
+    font-size: .82rem;
+    font-weight: 800;
+    color: #66727a
+  }
+
+  .lesson-verify-modal .modal-content {
+    border: 0;
+    border-radius: 18px;
+    overflow: hidden
+  }
+
+  .lesson-verify-modal .modal-dialog {
+    align-items: center;
+    display: flex;
+    min-height: calc(100% - 2rem)
+  }
+
+  .lesson-verify-modal .modal-header {
+    border-bottom: 1px solid #eef0f4;
+    padding: 1rem 1.25rem
+  }
+
+  .lesson-verify-modal .modal-body {
+    background: #f0f4f8;
+    padding: 1rem
+  }
+
+  .lesson-verify-modal .verify-section {
+    background: #fff;
+    border: 1px solid #cce0f4;
+    border-radius: 14px;
+    padding: 1rem
+  }
+
+  .lesson-verify-modal .verify-section+.verify-section {
+    margin-top: 1rem
+  }
+
+  .lesson-verify-modal .verify-title {
+    align-items: center;
+    display: flex;
+    font-size: .78rem;
+    font-weight: 900;
+    gap: .45rem;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #66727a;
+    margin-bottom: .75rem
+  }
+
+  .lesson-verify-modal .document-view-gate {
+    margin-bottom: 0
+  }
+
+  @media (max-width:991px) {
+
+    .grade-grid,
+    .semester-grid {
+      grid-template-columns: 1fr
+    }
+
+    .grade-card,
+    .semester-card {
+      min-height: 170px
+    }
+  }
+
+  @media (max-width:575px) {
+
+    .grade-card,
+    .semester-card {
+      padding: 1.2rem
+    }
+
+    .grade-icon,
+    .semester-icon {
+      width: 54px;
+      height: 54px;
+      border-radius: 16px
+    }
+
+    .subject-row {
+      align-items: flex-start
+    }
+
+    .subject-open {
+      display: none
+    }
+
+    .document-view-frame {
+      height: 420px
+    }
+
+    .document-view-frame iframe {
+      height: 420px
+    }
+
+    .document-view-status {
+      align-items: flex-start;
+      flex-direction: column
+    }
+  }
+</style>
+
+{% if not selected_grade %}
+<section class="curriculum-stage">
+  <div class="text-center py-5">
+    <i class="bi bi-exclamation-circle display-1 text-muted opacity-25"></i>
+    <h4 class="fw-bold text-muted mt-3">Grade level not assigned</h4>
+    <p class="text-muted">Please contact the school admin to update your student section.</p>
+  </div>
+</section>
+{% elif not selected_quarter %}
+<section class="curriculum-stage">
+  <div class="curriculum-kicker">Grade {{ selected_grade }}</div>
+  <h2 class="curriculum-title">Choose Quarter</h2>
+  <div class="semester-grid">
+    <a href="?grade={{ selected_grade }}&quarter=FIRST" class="semester-card">
+      <span>
+        <span class="semester-title d-block">1st Quarter</span>
+        <span class="semester-subtitle d-block">View 1st quarter subjects</span>
+      </span>
+      <span class="semester-icon"><i class="bi bi-calendar2-week-fill"></i></span>
+    </a>
+    <a href="?grade={{ selected_grade }}&quarter=SECOND" class="semester-card">
+      <span>
+        <span class="semester-title d-block">2nd Quarter</span>
+        <span class="semester-subtitle d-block">View 2nd quarter subjects</span>
+      </span>
+      <span class="semester-icon"><i class="bi bi-calendar2-check-fill"></i></span>
+    </a>
+  
+    <a href="?grade={{ selected_grade }}&quarter=THIRD" class="semester-card">
+      <span>
+        <span class="semester-title d-block">3rd Quarter</span>
+        <span class="semester-subtitle d-block">View 3rd quarter subjects</span>
+      </span>
+      <span class="semester-icon"><i class="bi bi-calendar2-month-fill"></i></span>
+    </a>
+    <a href="?grade={{ selected_grade }}&quarter=FOURTH" class="semester-card">
+      <span>
+        <span class="semester-title d-block">4th Quarter</span>
+        <span class="semester-subtitle d-block">View 4th quarter subjects</span>
+      </span>
+      <span class="semester-icon"><i class="bi bi-calendar2-event-fill"></i></span>
+    </a></div>
+</section>
+{% elif not selected_subject %}
+<section class="curriculum-stage justify-content-start py-5">
+  {% url 'student_lessons' as student_lessons_url %}
+  {% include 'core/partials/_curriculum_back.html' with back_url=student_lessons_url|add:"?grade="|add:selected_grade back_label="Back to quarters" theme="student" %}
+  <div class="curriculum-kicker">Grade {{ selected_grade }}</div>
+  <h2 class="curriculum-title">{% if selected_quarter == "FIRST" %}1st Quarter{% elif selected_quarter == "SECOND" %}2nd Quarter{% elif selected_quarter == "THIRD" %}3rd Quarter{% else %}4th Quarter{% endif %}
+  </h2>
+  <div class="subject-list">
+    {% for subject in quarter_subjects %}
+    <a href="?grade={{ selected_grade }}&quarter={{ selected_quarter }}&subject={{ subject.id }}" class="subject-row">
+      <span class="subject-name">{{ subject.name }}</span>
+      <span class="subject-open"><i class="bi bi-arrow-right-circle-fill"></i></span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if selected_subject %}
+{% url 'student_lessons' as student_lessons_url %}
+{% include 'core/partials/_curriculum_back.html' with back_url=student_lessons_url|add:"?grade="|add:selected_grade|add:"&quarter="|add:selected_quarter back_label="Back to subjects" theme="student" %}
+<section class="mb-4">
+  <div class="subject-row workspace-subject">
+    <span>
+      <span class="curriculum-kicker d-block">Grade {{ selected_grade }} · {% if selected_quarter == "FIRST" %}1st Quarter{% elif selected_quarter == "SECOND" %}2nd Quarter{% elif selected_quarter == "THIRD" %}3rd Quarter{% else %}4th Quarter{% endif %}</span>
+      <span class="subject-name">{{ selected_subject.name }}</span>
+    </span>
+    <span class="subject-open"><i class="bi bi-folder2-open"></i></span>
+  </div>
+</section>
+
+{% if featured %}
+<div class="player-card mb-5 p-0 overflow-hidden shadow-lg border-0">
+  <div class="row g-0">
+    <div class="col-lg-7">
+      {% if featured.lesson_type == 'DIAGRAM' %}
+      <div class="h-100 p-2 p-lg-3 bg-opacity-10 rounded-start" style="min-height:280px;background:rgba(0,0,0,.15);">
+        {% include 'core/partials/_diagram_media.html' with lesson=featured compact=False %}
+      </div>
+      {% else %}
+      <div class="h-100">
+        {% include 'core/partials/_lesson_media.html' with lesson=featured compact=False %}
+      </div>
+      {% endif %}
+    </div>
+    <div class="col-lg-5 p-4 d-flex flex-column justify-content-center">
+      <span class="badge bg-primary text-white mb-2" style="width:max-content;">FEATURED LESSON</span>
+      <h2 class="fw-bold">{{ featured.title }}</h2>
+      <p class="text-white-50 small mb-4">{{ featured.description|default:"No description provided." }}</p>
+      <div class="d-flex align-items-center gap-3 flex-wrap">
+        <div class="text-white"><i class="bi bi-lightning-fill text-success"></i> +{{ featured.xp_reward }} XP</div>
+        <div class="text-white"><i class="bi bi-tag me-1"></i>{{ featured.source_label }}</div>
+      </div>
+      <div class="mt-4">
+        {% if featured.id in completed_ids %}
+        <button class="btn btn-success fw-bold rounded-pill" disabled><i
+            class="bi bi-check-circle-fill me-1"></i>COMPLETED</button>
+        {% elif featured.id in document_view_required_ids and featured.id not in document_viewed_ids %}
+        <button type="button" class="btn btn-light fw-bold rounded-pill" data-bs-toggle="modal"
+          data-bs-target="#lessonVerifyModal{{ featured.id }}">
+          OPEN VERIFICATION
+        </button>
+        {% elif featured.id in quick_check_required_ids and featured.id not in quick_check_passed_ids %}
+        <button type="button" class="btn btn-light fw-bold rounded-pill" data-bs-toggle="modal"
+          data-bs-target="#lessonVerifyModal{{ featured.id }}">
+          OPEN QUICK CHECK
+        </button>
+        {% elif featured.lesson_type == 'VIDEO_UPLOAD' and featured.uploaded_video %}
+        <a class="btn btn-light fw-bold rounded-pill disabled lesson-complete-link"
+          href="{% url 'mark_lesson_complete' featured.id %}" data-lesson-id="{{ featured.id }}" aria-disabled="true">
+          WATCH FULL VIDEO TO COMPLETE
+        </a>
+        {% else %}
+        <a class="btn btn-light fw-bold rounded-pill" href="{% url 'mark_lesson_complete' featured.id %}">
+          MARK AS COMPLETE
+        </a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<h4 class="fw-bold mb-4">Lessons</h4>
+{% if subject_workspace_groups %}
+{% for group in subject_workspace_groups %}
+<section class="mb-5">
+  <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 border-bottom pb-2 mb-3">
+    <div>
+      <div class="small text-muted fw-bold text-uppercase">Grade {{ group.subject.year_level }} · {{ group.subject.get_quarter_display }}</div>
+      <h5 class="fw-bold mb-0">{{ group.subject.name }}</h5>
+    </div>
+    <span class="badge bg-primary rounded-pill">{{ group.lesson_count }} Lesson{{ group.lesson_count|pluralize }}</span>
+  </div>
+  {% if group.lessons %}
+  <div class="row g-4">
+    {% for lesson in group.lessons %}
+    <div class="col-md-6 col-lg-4">
+      <div class="quest-card shadow-sm border p-0 overflow-hidden h-100">
+        <div class="p-3 border-bottom">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span
+              class="badge {% if 'VIDEO' in lesson.lesson_type %}bg-primary{% elif lesson.lesson_type == 'PDF' %}bg-success{% elif lesson.lesson_type == 'SLIDES' %}bg-info{% else %}bg-secondary{% endif %}">
+              {{ lesson.source_label }}
+            </span>
+            {% if lesson.id in completed_ids %}
+            <span class="badge bg-success">Completed</span>
+            {% endif %}
+          </div>
+          <h6 class="fw-bold mb-1">{{ lesson.title }}</h6>
+          <p class="text-muted small mb-0">{{ lesson.description|truncatechars:120|default:"No description." }}</p>
+        </div>
+        <div class="p-3">
+          {% if lesson.lesson_type == 'VIDEO_UPLOAD' and lesson.uploaded_video %}
+          {% include 'core/partials/_lesson_media.html' with lesson=lesson compact=True %}
+          {% elif 'VIDEO' in lesson.lesson_type and lesson.video_url %}
+          {% include 'core/partials/_lesson_media.html' with lesson=lesson compact=True %}
+          {% elif lesson.lesson_type == 'DIAGRAM' %}
+          {% include 'core/partials/_diagram_media.html' with lesson=lesson compact=True %}
+          {% if lesson.file_attachment %}
+          <a href="{{ lesson.file_attachment.url }}" target="_blank" rel="noopener"
+            class="btn btn-sm btn-outline-secondary rounded-pill mb-3">
+            <i class="bi bi-box-arrow-up-right me-1"></i>Open file
+          </a>
+          {% elif lesson.uploaded_video %}
+          <a href="{{ lesson.uploaded_video.url }}" target="_blank" rel="noopener"
+            class="btn btn-sm btn-outline-secondary rounded-pill mb-3">
+            <i class="bi bi-box-arrow-up-right me-1"></i>Open video
+          </a>
+          {% endif %}
+          {% elif lesson.file_attachment %}
+          {% include 'core/partials/_lesson_media.html' with lesson=lesson compact=True %}
+          {% else %}
+          <p class="small text-muted mb-3">No attached media.</p>
+          {% endif %}
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="text-pink fw-bold small">+{{ lesson.xp_reward }} XP</span>
+            {% if lesson.id in completed_ids %}
+            <button class="btn btn-sm btn-success rounded-pill px-3" disabled>Completed</button>
+            {% elif lesson.id in document_view_required_ids and lesson.id not in document_viewed_ids %}
+            <button type="button" class="btn btn-sm btn-outline-pink rounded-pill px-3" data-bs-toggle="modal"
+              data-bs-target="#lessonVerifyModal{{ lesson.id }}">
+              Verify
+            </button>
+            {% elif lesson.id in quick_check_required_ids and lesson.id not in quick_check_passed_ids %}
+            <button type="button" class="btn btn-sm btn-outline-pink rounded-pill px-3" data-bs-toggle="modal"
+              data-bs-target="#lessonVerifyModal{{ lesson.id }}">
+              Quick check
+            </button>
+            {% elif lesson.lesson_type == 'VIDEO_UPLOAD' and lesson.uploaded_video %}
+            <a href="{% url 'mark_lesson_complete' lesson.id %}"
+              class="btn btn-sm btn-outline-pink rounded-pill px-3 disabled lesson-complete-link"
+              data-lesson-id="{{ lesson.id }}" aria-disabled="true">Watch full video</a>
+            {% else %}
+            <a href="{% url 'mark_lesson_complete' lesson.id %}"
+              class="btn btn-sm btn-outline-pink rounded-pill px-3">Complete</a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+    {% if lesson.id not in completed_ids %}
+    {% if lesson.id in document_view_required_ids and lesson.id not in document_viewed_ids or lesson.id in quick_check_required_ids and lesson.id not in quick_check_passed_ids %}
+    <div class="modal fade lesson-verify-modal" id="lessonVerifyModal{{ lesson.id }}" tabindex="-1"
+      aria-labelledby="lessonVerifyTitle{{ lesson.id }}" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+        <div class="modal-content shadow">
+          <div class="modal-header">
+            <div>
+              <div class="small text-muted fw-bold text-uppercase">{{ lesson.source_label }}</div>
+              <h5 class="modal-title fw-bold mb-0" id="lessonVerifyTitle{{ lesson.id }}">{{ lesson.title }}</h5>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            {% if lesson.id in document_view_required_ids and lesson.id not in document_viewed_ids %}
+            <section class="verify-section">
+              <div class="verify-title"><i class="bi bi-file-earmark-text"></i>Document Viewer</div>
+              {% include 'core/partials/_lesson_document_view_gate.html' with lesson=lesson %}
+            </section>
+            {% endif %}
+            {% if lesson.id in quick_check_required_ids and lesson.id not in quick_check_passed_ids %}
+            <section class="verify-section">
+              <div class="verify-title"><i class="bi bi-question-circle"></i>2-Question Quick Check</div>
+              {% include 'core/partials/_lesson_quick_check_form.html' with lesson=lesson %}
+            </section>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+    {% endif %}
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="text-center py-4 border rounded-3 bg-light bg-opacity-50">
+    <i class="bi bi-journal-plus h2 text-muted opacity-50"></i>
+    <p class="text-muted mb-0">No lessons yet for this subject.</p>
+  </div>
+  {% endif %}
+</section>
+{% endfor %}
+{% else %}
+<div class="text-center py-5">
+  <i class="bi bi-journal-x display-1 text-muted opacity-25"></i>
+  <h4 class="fw-bold text-muted mt-3">No Lessons Available</h4>
+  <p class="text-muted">Your faculty has not published lessons for your level yet.</p>
+</div>
+{% endif %}
+{% endif %}
+
+<script>
+  (() => {
+    const LESSON_CSRF_TOKEN = "{{ csrf_token|escapejs }}";
+
+    function enableLessonCompletion(lessonId) {
+      document.querySelectorAll(`.lesson-complete-link[data-lesson-id="${lessonId}"]`).forEach((link) => {
+        link.classList.remove('disabled');
+        link.removeAttribute('aria-disabled');
+        link.textContent = link.classList.contains('btn-sm') ? 'Complete' : 'MARK AS COMPLETE';
+      });
+    }
+
+    function lockUploadedLessonVideo(video) {
+      if (video.dataset.skipLockReady === '1') return;
+      video.dataset.skipLockReady = '1';
+      let maxWatched = 0;
+      let restoring = false;
+      const lessonId = video.dataset.lessonId;
+      const watchedUrl = video.dataset.watchedUrl;
+      const controlPanel = video.nextElementSibling;
+      const statusLabel = controlPanel ? controlPanel.querySelector(`[data-video-status="${lessonId}"]`) : null;
+      const playButton = controlPanel ? controlPanel.querySelector(`.lesson-video-play-toggle[data-lesson-id="${lessonId}"]`) : null;
+      const fullscreenButton = controlPanel ? controlPanel.querySelector(`.lesson-video-fullscreen[data-lesson-id="${lessonId}"]`) : null;
+
+      function formatTime(seconds) {
+        const safeSeconds = Math.max(0, Math.floor(seconds || 0));
+        const mins = Math.floor(safeSeconds / 60);
+        const secs = String(safeSeconds % 60).padStart(2, '0');
+        return `${mins}:${secs}`;
+      }
+
+      function updateVideoStatus() {
+        if (statusLabel) {
+          const duration = Number.isFinite(video.duration) ? video.duration : 0;
+          statusLabel.textContent = `${formatTime(video.currentTime)} / ${formatTime(duration)} - seeking locked`;
+        }
+        if (playButton) {
+          playButton.innerHTML = video.paused
+            ? '<i class="bi bi-play-fill me-1"></i>Play'
+            : '<i class="bi bi-pause-fill me-1"></i>Pause';
+        }
+      }
+
+      if (playButton) {
+        playButton.addEventListener('click', async () => {
+          if (video.paused) {
+            try {
+              await video.play();
+            } catch (err) {
+              console.warn('Could not play lesson video.', err);
+              video.setAttribute('controls', 'controls');
+            }
+          } else {
+            video.pause();
+          }
+          updateVideoStatus();
+        });
+      }
+
+      if (fullscreenButton) {
+        fullscreenButton.addEventListener('click', async () => {
+          try {
+            if (video.requestFullscreen) {
+              await video.requestFullscreen();
+            } else if (video.webkitRequestFullscreen) {
+              video.webkitRequestFullscreen();
+            } else if (video.msRequestFullscreen) {
+              video.msRequestFullscreen();
+            }
+          } catch (err) {
+            console.warn('Could not open lesson video fullscreen.', err);
+          }
+        });
+      }
+
+      video.addEventListener('timeupdate', () => {
+        if (!video.seeking && video.currentTime > maxWatched) {
+          maxWatched = video.currentTime;
+        }
+        updateVideoStatus();
+      });
+
+      video.addEventListener('seeking', () => {
+        if (restoring) return;
+        const allowedDrift = 1.25;
+        if (video.currentTime > maxWatched + allowedDrift) {
+          restoring = true;
+          video.currentTime = maxWatched;
+          window.setTimeout(() => {
+            restoring = false;
+          }, 120);
+        }
+      });
+
+      video.addEventListener('play', updateVideoStatus);
+      video.addEventListener('pause', updateVideoStatus);
+      video.addEventListener('loadedmetadata', updateVideoStatus);
+
+      video.addEventListener('ratechange', () => {
+        if (video.playbackRate !== 1) {
+          video.playbackRate = 1;
+        }
+      });
+
+      video.addEventListener('ended', async () => {
+        maxWatched = Math.max(maxWatched, video.duration || maxWatched);
+        try {
+          const response = await fetch(watchedUrl, {
+            method: 'POST',
+            headers: {
+              'X-CSRFToken': LESSON_CSRF_TOKEN,
+              'X-Requested-With': 'XMLHttpRequest',
+            },
+          });
+          if (response.ok) {
+            enableLessonCompletion(lessonId);
+          }
+        } catch (err) {
+          console.warn('Could not record watched lesson video.', err);
+        }
+        updateVideoStatus();
+      });
+
+      updateVideoStatus();
+    }
+
+    document.querySelectorAll('.lesson-upload-video').forEach(lockUploadedLessonVideo);
+
+    function setupDocumentViewGate(gate) {
+      const frame = gate.querySelector('[data-document-frame]');
+      const endMarker = gate.querySelector('[data-document-end]');
+      const status = gate.querySelector('[data-document-status]');
+      const verifyButton = gate.querySelector('[data-document-verify]');
+      const requiredSeconds = Number(gate.dataset.requiredSeconds || 60);
+      const viewedUrl = gate.dataset.viewedUrl;
+      let elapsed = 0;
+      let reachedEnd = false;
+      let verified = false;
+
+      function setStatus() {
+        const remaining = Math.max(0, requiredSeconds - elapsed);
+        if (verified) {
+          status.textContent = 'Document viewing verified.';
+          verifyButton.textContent = 'Verified';
+          verifyButton.disabled = true;
+          verifyButton.classList.remove('btn-outline-primary');
+          verifyButton.classList.add('btn-success');
+          return;
+        }
+        if (!reachedEnd && remaining > 0) {
+          status.textContent = `Scroll to the end and keep the viewer open for ${remaining}s.`;
+        } else if (!reachedEnd) {
+          status.textContent = 'Timer complete. Scroll to the end of the viewer.';
+        } else if (remaining > 0) {
+          status.textContent = `End reached. Keep the viewer open for ${remaining}s.`;
+        } else {
+          status.textContent = 'Ready to verify document viewing.';
+        }
+        verifyButton.disabled = !(reachedEnd && remaining === 0);
+      }
+
+      function checkEndReached() {
+        if (!frame || !endMarker) return;
+        const frameRect = frame.getBoundingClientRect();
+        const markerRect = endMarker.getBoundingClientRect();
+        if (markerRect.top < frameRect.bottom && markerRect.bottom > frameRect.top) {
+          reachedEnd = true;
+          setStatus();
+        }
+      }
+
+      const timer = window.setInterval(() => {
+        if (verified) {
+          window.clearInterval(timer);
+          return;
+        }
+        elapsed += 1;
+        setStatus();
+      }, 1000);
+
+      frame.addEventListener('scroll', checkEndReached);
+      verifyButton.addEventListener('click', async () => {
+        if (verifyButton.disabled || verified) return;
+        verifyButton.disabled = true;
+        verifyButton.textContent = 'Verifying...';
+        try {
+          const body = new URLSearchParams();
+          body.set('reached_end', reachedEnd ? '1' : '0');
+          const response = await fetch(viewedUrl, {
+            method: 'POST',
+            headers: {
+              'X-CSRFToken': LESSON_CSRF_TOKEN,
+              'X-Requested-With': 'XMLHttpRequest',
+              'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body,
+          });
+          if (!response.ok) {
+            throw new Error('Document viewing requirements are not complete yet.');
+          }
+          verified = true;
+          setStatus();
+          window.location.reload();
+        } catch (err) {
+          status.textContent = err.message;
+          verifyButton.textContent = 'Verify reading';
+          setStatus();
+        }
+      });
+
+      setStatus();
+      checkEndReached();
+    }
+
+    document.querySelectorAll('[data-document-gate]').forEach(setupDocumentViewGate);
+  })();
+</script>
+
+{% endblock %}

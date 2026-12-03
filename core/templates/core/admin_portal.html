@@ -1,0 +1,1897 @@
+{% extends 'core/base.html' %}
+{% load static %}
+
+{% block title %}Admin Portal | LDM{% endblock %}
+{% block meta_description %}Manage admissions, approved students, faculty accounts, and student reports.{% endblock %}
+
+{% block extra_css %}
+<style>
+    body {
+        background: #f0f4f8;
+    }
+
+    .admin-shell {
+        display: grid;
+        grid-template-columns: 310px minmax(0, 1fr);
+        min-height: 100vh;
+    }
+
+    .admin-sidebar {
+        background: #fff;
+        border-right: 1px solid #ffe8cc;
+        padding: 34px 22px;
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        overflow-y: auto;
+    }
+
+    .admin-content {
+        min-width: 0;
+        padding: 32px;
+    }
+
+    .admin-header {
+        align-items: center;
+        display: flex;
+        gap: 16px;
+        justify-content: space-between;
+        margin-bottom: 24px;
+    }
+
+    .admin-title {
+        font-family: 'Bungee', sans-serif;
+        letter-spacing: 0;
+    }
+
+    .admin-realm {
+        background: #d4af37;
+        color: #6b5a2c;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 900;
+        padding: .35rem 1.3rem;
+        box-shadow: 0 8px 18px rgba(212, 175, 55, .25);
+    }
+
+    .admin-nav {
+        gap: 14px;
+        margin-top: 52px;
+    }
+
+    .admin-nav .nav-link {
+        align-items: center;
+        border: 0;
+        border-radius: 14px;
+        color: #66727a;
+        display: flex;
+        font-size: 1rem;
+        font-weight: 900;
+        gap: 14px;
+        min-height: 62px;
+        padding: 0 20px;
+        text-align: left;
+        width: 100%;
+    }
+
+    .admin-nav .nav-link i {
+        font-size: 1.35rem;
+        width: 28px;
+    }
+
+    .admin-nav .nav-link.active {
+        background: #ffe8cc;
+        color: #c9963d;
+    }
+
+    .overview-filter {
+        align-items: center;
+        display: flex;
+        flex-wrap: wrap;
+        gap: .5rem;
+    }
+
+    .approved-overview-search {
+        max-width: 360px;
+        width: 100%;
+    }
+
+    .overview-filter .form-select {
+        min-width: 150px;
+        width: auto;
+    }
+
+    .master-stage {
+        min-height: 58vh;
+        padding: 6px 0 0;
+    }
+
+    .master-heading {
+        color: #27313d;
+        font-size: clamp(1.1rem, 1.65vw, 1.45rem);
+        font-weight: 900;
+        letter-spacing: 0;
+        margin-bottom: 24px;
+    }
+
+    .master-card-grid {
+        display: grid;
+        gap: 18px;
+        grid-template-columns: repeat(2, minmax(260px, 1fr));
+        margin: 0;
+    }
+
+    .master-choice {
+        align-items: center;
+        background: #f0f4f8;
+        border: 1px solid #cce0f4;
+        border-radius: 14px;
+        color: #27313d;
+        display: flex;
+        justify-content: space-between;
+        min-height: 124px;
+        padding: 20px;
+        text-align: left;
+        transition: transform .16s ease, box-shadow .16s ease, filter .16s ease;
+        width: 100%;
+    }
+
+    .master-choice:nth-child(even),
+    .master-card-grid>div:nth-child(even) .master-choice {
+        background: #ffe8cc;
+        border-color: #ffd9a8;
+    }
+
+    .master-choice:hover {
+        box-shadow: 0 16px 32px rgba(40, 49, 59, .09);
+        filter: saturate(1.05);
+        transform: translateY(-3px);
+    }
+
+    .master-choice-title {
+        font-size: clamp(1.05rem, 1.6vw, 1.35rem);
+        font-weight: 900;
+        letter-spacing: 0;
+        line-height: 1.15;
+    }
+
+    .master-choice-icon {
+        align-items: center;
+        background: #fff;
+        border-radius: 14px;
+        color: #c9963d;
+        display: flex;
+        flex: 0 0 52px;
+        font-size: 1.6rem;
+        height: 52px;
+        justify-content: center;
+        width: 52px;
+    }
+
+    .master-panel {
+        display: none;
+    }
+
+    .master-panel.active {
+        display: block;
+    }
+
+    .master-back {
+        align-items: center;
+        border: 0;
+        background: transparent;
+        color: #c9963d;
+        display: inline-flex;
+        font-weight: 800;
+        gap: 8px;
+        margin-bottom: 18px;
+        padding: 0;
+    }
+
+    .master-list {
+        display: grid;
+        gap: 12px;
+    }
+
+    .master-list-item {
+        align-items: center;
+        background: #fff;
+        border: 1px solid #eceef3;
+        border-radius: 14px;
+        color: #27313d;
+        display: flex;
+        justify-content: space-between;
+        min-height: 76px;
+        padding: 16px 18px;
+        text-align: left;
+        width: 100%;
+    }
+
+    button.master-list-item:hover {
+        border-color: #f8cfe0;
+        box-shadow: 0 12px 26px rgba(40, 49, 59, .06);
+    }
+
+    .master-list-title {
+        font-size: clamp(.95rem, 1.2vw, 1.12rem);
+        font-weight: 900;
+        letter-spacing: 0;
+        line-height: 1.2;
+    }
+
+    .master-list-meta {
+        color: #66727a;
+        font-size: .9rem;
+        font-weight: 700;
+    }
+
+    .master-detail {
+        background: #fff;
+        border: 1px solid #edf0f4;
+        border-radius: 16px;
+        padding: 18px;
+    }
+
+    .master-filter {
+        align-items: center;
+        display: flex;
+        gap: 10px;
+        margin-bottom: 18px;
+        max-width: 320px;
+    }
+
+    [data-section-name][hidden],
+    .student-row[data-section][hidden],
+    .master-panel[hidden] {
+        display: none !important;
+    }
+
+    .portal-card {
+        background: #fff;
+        border: 1px solid #eceef3;
+        border-radius: 14px;
+        box-shadow: 0 12px 26px rgba(40, 49, 59, .06);
+    }
+
+    .portal-label {
+        color: #7b8794;
+        font-size: .7rem;
+        font-weight: 900;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+    }
+
+    .status-pill {
+        border-radius: 999px;
+        font-size: .72rem;
+        font-weight: 800;
+        padding: .35rem .65rem;
+    }
+
+    .grade-panel {
+        border: 1px solid #eceef3;
+        border-radius: 14px;
+        overflow: hidden;
+        margin-bottom: 18px;
+    }
+
+    .grade-panel-head {
+        background: #f8f9ff;
+        padding: 14px 16px;
+        border-bottom: 1px solid #eceef3;
+    }
+
+    .set-panel {
+        padding: 14px 16px;
+        border-bottom: 1px solid #f1f2f6;
+    }
+
+    .set-panel:last-child {
+        border-bottom: 0;
+    }
+
+    .set-title {
+        font-weight: 900;
+        color: #27313d;
+    }
+
+    .student-master-table {
+        table-layout: fixed;
+        width: 100%;
+    }
+
+    .student-master-table th:nth-child(1),
+    .student-master-table td:nth-child(1) {
+        width: 24%;
+    }
+
+    .student-master-table th:nth-child(2),
+    .student-master-table td:nth-child(2) {
+        width: 24%;
+    }
+
+    .student-master-table th:nth-child(3),
+    .student-master-table td:nth-child(3) {
+        width: 24%;
+    }
+
+    .student-master-table th:nth-child(4),
+    .student-master-table td:nth-child(4) {
+        width: 28%;
+    }
+
+    .student-master-table th,
+    .student-master-table td {
+        vertical-align: middle;
+        overflow-wrap: anywhere;
+    }
+
+    .admission-table th,
+    .admission-table td {
+        vertical-align: middle;
+    }
+
+    .admission-list {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+    }
+
+    .admission-card {
+        background: #f8f9fc;
+        border: 1px solid #e8ebf2;
+        border-radius: 14px;
+        padding: 16px 18px;
+    }
+
+    .admission-card-top {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 20px;
+        align-items: baseline;
+        justify-content: space-between;
+        margin-bottom: 14px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid #e6e9f0;
+    }
+
+    .admission-card-name {
+        font-size: 1.05rem;
+        font-weight: 800;
+        color: #1f2937;
+        margin: 0;
+    }
+
+    .admission-card-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+        color: #6b7280;
+        font-size: .84rem;
+        font-weight: 600;
+    }
+
+    .admission-card-meta span {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .admission-card-form {
+        display: grid;
+        grid-template-columns: minmax(220px, 1.2fr) minmax(180px, 1fr) auto;
+        gap: 12px;
+        align-items: end;
+    }
+
+    .admission-field label {
+        display: block;
+        color: #7b8794;
+        font-size: .68rem;
+        font-weight: 800;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+        margin-bottom: .35rem;
+    }
+
+    .admission-email-input,
+    .admission-reason {
+        border-color: #e7eaf0;
+        border-radius: 10px;
+        font-size: .88rem;
+        min-height: 40px;
+    }
+
+    .admission-email-input:focus,
+    .admission-reason:focus {
+        border-color: #d4af37;
+        box-shadow: 0 0 0 .2rem rgba(212, 175, 55, .12);
+    }
+
+    .admission-card-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: flex-end;
+    }
+
+    .admission-card-actions .btn {
+        align-items: center;
+        border-radius: 999px;
+        display: inline-flex;
+        font-size: .82rem;
+        font-weight: 800;
+        justify-content: center;
+        min-height: 40px;
+        padding: .45rem 1.1rem;
+        white-space: nowrap;
+    }
+
+    .admission-card-actions .btn-success {
+        background: #198754;
+        border-color: #198754;
+    }
+
+    .admission-card-actions .btn-outline-danger {
+        border-color: #dc3545;
+        color: #dc3545;
+    }
+
+    .admission-card-actions .btn-outline-danger:hover {
+        background: #dc3545;
+        color: #fff;
+    }
+
+    .admission-table .decision-col {
+        min-width: 280px;
+        width: 32%;
+    }
+
+    .admission-actions {
+        align-items: center;
+        display: grid;
+        gap: 8px;
+        grid-template-columns: auto minmax(130px, 1fr) auto;
+        justify-content: end;
+    }
+
+    .admission-actions form {
+        margin: 0;
+    }
+
+    .admission-actions .btn {
+        align-items: center;
+        border-radius: 999px;
+        display: inline-flex;
+        font-size: .78rem;
+        font-weight: 800;
+        justify-content: center;
+        min-height: 36px;
+        padding: .45rem .9rem;
+        white-space: nowrap;
+    }
+
+    .admission-actions .btn-success {
+        background: #198754;
+        border-color: #198754;
+    }
+
+    .admission-actions .btn-outline-danger {
+        border-color: #dc3545;
+        color: #dc3545;
+    }
+
+    .admission-actions .btn-outline-danger:hover {
+        background: #dc3545;
+        color: #fff;
+    }
+
+    .admission-reject-form {
+        display: contents;
+    }
+
+    .report-toolbar {
+        align-items: end;
+        display: grid;
+        gap: 12px;
+        grid-template-columns: repeat(2, minmax(140px, 180px)) minmax(220px, 1fr);
+        margin-bottom: 18px;
+    }
+
+    .report-toolbar .form-label {
+        color: #7b8794;
+        font-size: .7rem;
+        font-weight: 900;
+        letter-spacing: .08em;
+        margin-bottom: .35rem;
+        text-transform: uppercase;
+    }
+
+    .report-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .report-actions .btn {
+        flex: 1 1 140px;
+        font-weight: 800;
+        min-height: 38px;
+    }
+
+    .report-table-wrap {
+        border: 1px solid #eceef3;
+        border-radius: 14px;
+        overflow: hidden;
+    }
+
+    .report-table th {
+        background: #f8f9ff;
+        color: #66727a;
+        font-size: .72rem;
+        font-weight: 900;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+
+    .report-table td {
+        vertical-align: middle;
+    }
+
+    .report-cell-truncate {
+        display: inline-block;
+        max-width: 140px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .report-search {
+        max-width: 280px;
+        width: 100%;
+    }
+
+    .report-modal-header {
+        text-align: center;
+    }
+
+    .report-modal-logo {
+        height: 64px;
+        margin-bottom: 8px;
+        object-fit: contain;
+        width: 64px;
+    }
+
+    .report-section-title {
+        color: #27313d;
+        font-size: .95rem;
+        font-weight: 900;
+        margin-bottom: .75rem;
+        margin-top: 1.25rem;
+    }
+
+    .report-info-table th,
+    .report-summary-table thead th,
+    .report-breakdown-table thead th {
+        background: #f8f9ff;
+        font-size: .78rem;
+        font-weight: 800;
+        width: 18%;
+    }
+
+    .report-narrative {
+        background: #f8f9ff;
+        border: 1px solid #eceef3;
+        border-radius: 12px;
+        padding: 14px 16px;
+    }
+
+    .report-signature-box {
+        min-height: 42px;
+    }
+
+    @media (max-width: 991.98px) {
+        .admin-shell {
+            grid-template-columns: 1fr;
+        }
+
+        .admin-sidebar {
+            height: auto;
+            position: static;
+            border-right: 0;
+            border-bottom: 1px solid #ffe8cc;
+            padding: 24px 16px;
+        }
+
+        .admin-nav {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            margin-top: 24px;
+        }
+
+        .admin-content {
+            padding: 20px 14px;
+        }
+
+        .master-card-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .master-heading {
+            margin-bottom: 36px;
+        }
+
+        .admin-header {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+
+        .admission-table .decision-col {
+            min-width: 260px;
+        }
+
+        .admission-card-form {
+            grid-template-columns: 1fr;
+        }
+
+        .admission-card-actions {
+            justify-content: stretch;
+        }
+
+        .admission-card-actions .btn {
+            flex: 1 1 auto;
+        }
+
+        .admission-actions {
+            grid-template-columns: 1fr 1fr;
+            justify-content: stretch;
+        }
+
+        .admission-reason {
+            grid-column: 1 / -1;
+            order: 2;
+        }
+
+        .admission-actions .btn {
+            width: 100%;
+        }
+
+        .report-toolbar {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @media (max-width: 575.98px) {
+        .admin-nav {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block body %}
+<main class="admin-shell">
+    <aside class="admin-sidebar">
+        <div class="text-center">
+            <h1 class="admin-title h4 text-pink mb-2">LDM Learn Path</h1>
+            <span class="admin-realm">ADMIN PORTAL</span>
+        </div>
+        <div class="nav flex-column admin-nav" id="adminPortalTabs" role="tablist" aria-orientation="vertical">
+            <button class="nav-link active" id="admission-tab" data-bs-toggle="pill" data-bs-target="#admission-pane"
+                type="button" role="tab" aria-controls="admission-pane" aria-selected="true">
+                <i class="bi bi-person-check"></i>
+                <span>Manage Admission</span>
+            </button>
+            <button class="nav-link" id="approved-tab" data-bs-toggle="pill" data-bs-target="#approved-pane"
+                type="button" role="tab" aria-controls="approved-pane" aria-selected="false">
+                <i class="bi bi-people"></i>
+                <span>Approved Students Overview</span>
+            </button>
+            <button class="nav-link" id="faculty-manage-tab" data-bs-toggle="pill" data-bs-target="#faculty-manage-pane"
+                type="button" role="tab" aria-controls="faculty-manage-pane" aria-selected="false">
+                <i class="bi bi-person-gear"></i>
+                <span>Manage Faculty</span>
+            </button>
+            <button class="nav-link" id="master-lists-tab" data-bs-toggle="pill" data-bs-target="#master-lists-pane"
+                type="button" role="tab" aria-controls="master-lists-pane" aria-selected="false">
+                <i class="bi bi-card-checklist"></i>
+                <span>Master Lists</span>
+            </button>
+            <button class="nav-link" id="report-tab" data-bs-toggle="pill" data-bs-target="#report-pane"
+                type="button" role="tab" aria-controls="report-pane" aria-selected="false">
+                <i class="bi bi-file-earmark-bar-graph"></i>
+                <span>Generate Student Report</span>
+            </button>
+            <button class="nav-link" id="academic-year-tab" data-bs-toggle="pill" data-bs-target="#academic-year-pane"
+                type="button" role="tab" aria-controls="academic-year-pane" aria-selected="false">
+                <i class="bi bi-calendar3"></i>
+                <span>Academic Year</span>
+            </button>
+        </div>
+    </aside>
+
+    <div class="admin-content">
+        <header class="admin-header">
+            <div>
+                <div class="portal-label">LDM Learn Path</div>
+                <h2 class="admin-title h3 mb-1">Admin Portal</h2>
+                <p class="text-muted mb-0">Manage admissions, approved learners, faculty accounts, and student reports.</p>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <form method="POST" action="{% url 'select_academic_year' %}" class="d-flex align-items-center gap-2 mb-0">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <label for="admin-ay-select" class="small text-muted mb-0 text-nowrap">Working AY</label>
+                    <select id="admin-ay-select" name="academic_year_id" class="form-select form-select-sm"
+                            style="min-width: 140px;" onchange="this.form.submit()" aria-label="Select academic year">
+                        {% for ay in academic_years %}
+                        <option value="{{ ay.id }}" {% if current_academic_year and current_academic_year.id == ay.id %}selected{% endif %} {% if not ay.is_active %}disabled{% endif %}>
+                            {{ ay.label }}{% if ay.is_active %} (school active){% else %} (inactive){% endif %}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </form>
+                <form method="POST" action="{% url 'select_working_strand' %}" class="d-flex align-items-center gap-2 mb-0">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <label for="admin-strand-select" class="small text-muted mb-0 text-nowrap">Strand</label>
+                    <select id="admin-strand-select" name="strand" class="form-select form-select-sm"
+                            style="min-width: 110px;" onchange="this.form.submit()" aria-label="Select working strand">
+                        {% for value, label in strand_choices %}
+                        <option value="{{ value }}" {% if working_strand == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </form>
+                <!-- Notification Dropdown -->
+                <div class="dropdown">
+                    <button class="btn btn-light rounded-pill position-relative p-2"
+                            id="notificationDropdown" data-bs-toggle="dropdown"
+                            aria-expanded="false" aria-label="Notifications">
+                        <i class="bi bi-bell-fill fs-5"></i>
+                        {% if unread_notification_count %}
+                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-warning text-dark" style="font-size: 0.65rem;">
+                            {{ unread_notification_count }}
+                            <span class="visually-hidden">unread notifications</span>
+                        </span>
+                        {% endif %}
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 rounded-4"
+                        aria-labelledby="notificationDropdown" style="min-width: 340px; max-width: 400px;">
+                        <li class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center">
+                            <h6 class="mb-0 fw-bold">Notifications</h6>
+                            {% if unread_notification_count %}
+                            <span class="badge bg-warning text-dark">{{ unread_notification_count }} New</span>
+                            {% endif %}
+                        </li>
+                        {% for notification in notifications %}
+                        <li>
+                            <a class="dropdown-item p-3 {% if not notification.is_read %}bg-light{% endif %}"
+                               href="{% url 'notification_open' notification.id %}">
+                                <div class="d-flex align-items-start gap-3">
+                                    <i class="bi {{ notification.icon }} text-warning fs-5 mt-1"></i>
+                                    <div class="flex-grow-1">
+                                        <p class="mb-0 small fw-bold">{{ notification.title }}</p>
+                                        <small class="text-muted">{{ notification.message }}</small>
+                                        <div class="text-muted" style="font-size:.68rem;">{{ notification.created_at|timesince }} ago</div>
+                                    </div>
+                                </div>
+                            </a>
+                        </li>
+                        {% empty %}
+                        <li class="p-4 text-center text-muted small">
+                            <i class="bi bi-bell-slash fs-4 d-block mb-2 opacity-25"></i>
+                            No notifications yet.
+                        </li>
+                        {% endfor %}
+                        <li class="px-3 py-2 border-top">
+                            <a class="btn btn-sm btn-outline-primary w-100 text-center" href="{% url 'admin_portal' %}#admission-pane">
+                                View All Admissions
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+                <a href="{% url 'logout_user' %}" class="btn btn-dark rounded-pill px-4 fw-bold">
+                    <i class="bi bi-box-arrow-right me-1"></i>Logout
+                </a>
+            </div>
+        </header>
+        <div class="tab-content">
+            <section class="tab-pane fade show active" id="admission-pane" role="tabpanel"
+                aria-labelledby="admission-tab" tabindex="0">
+                <div class="portal-card p-4">
+                    <div class="d-flex align-items-start justify-content-between gap-3 flex-column flex-md-row mb-3">
+                        <div>
+                            <div class="portal-label">Manage Admission</div>
+                            <h2 class="h5 fw-bold mb-1">Pending Registrations</h2>
+                            <p class="small text-muted mb-0">Review pending learners and approve or reject with a reason.</p>
+                        </div>
+                        <span class="badge bg-warning text-dark rounded-pill px-3 py-2 mt-1">
+                            {{ pending_admissions|length }} Pending
+                        </span>
+                    </div>
+
+                    {% if pending_admissions %}
+                    <div class="admission-list">
+                        {% for profile in pending_admissions %}
+                        <article class="admission-card">
+                            <div class="admission-card-top">
+                                <div>
+                                    <h3 class="admission-card-name">
+                                        {{ profile.user.last_name|default:"—" }},
+                                        {{ profile.user.first_name|default:"—" }}
+                                        {% if profile.middle_name %}{{ profile.middle_name }}{% endif %}
+                                    </h3>
+                                    <div class="admission-card-meta">
+                                        <span><i class="bi bi-person-badge"></i> {{ profile.user.username }}</span>
+                                        <span><i class="bi bi-diagram-3"></i> {{ profile.strand }}</span>
+                                        <span><i class="bi bi-mortarboard"></i> Grade {{ profile.year_level }}</span>
+                                        <span><i class="bi bi-people"></i> {% if profile.section %}{{ profile.section.name }}{% else %}No section{% endif %}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <form method="POST" action="{% url 'admin_admission_decision' profile.id %}"
+                                class="admission-card-form" id="admission-form-{{ profile.id }}">
+                                {% csrf_token %}
+                                <div class="admission-field">
+                                    <label for="admission-email-{{ profile.id }}">Email</label>
+                                    <input type="email" name="email" id="admission-email-{{ profile.id }}"
+                                        class="form-control admission-email-input"
+                                        value="{{ profile.user.email }}"
+                                        placeholder="student@gmail.com"
+                                        required
+                                        title="Correct the email if needed before approve/reject">
+                                </div>
+                                <div class="admission-field">
+                                    <label for="admission-reason-{{ profile.id }}">Reason (optional)</label>
+                                    <input type="text" name="reason" id="admission-reason-{{ profile.id }}"
+                                        class="form-control admission-reason"
+                                        placeholder="Optional reason for approve or reject">
+                                </div>
+                                <div class="admission-card-actions">
+                                    <button type="submit" class="btn btn-success" name="decision" value="approve">
+                                        <i class="bi bi-check2 me-1"></i>Approve
+                                    </button>
+                                    <button type="submit" class="btn btn-outline-danger" name="decision" value="reject">
+                                        <i class="bi bi-x-lg me-1"></i>Reject
+                                    </button>
+                                </div>
+                            </form>
+                        </article>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="text-center py-4 text-muted">
+                        <i class="bi bi-inbox display-5 opacity-25"></i>
+                        <p class="mb-0 mt-2">No pending admissions.</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </section>
+
+            <section class="tab-pane fade" id="approved-pane" role="tabpanel" aria-labelledby="approved-tab"
+                tabindex="0">
+                <div class="portal-card p-4">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
+                        <div>
+                            <div class="portal-label">Main Page</div>
+                            <h2 class="h5 fw-bold mb-0">Approved Students Overview</h2>
+                        </div>
+                        <form method="GET" class="overview-filter" id="approved-students-filter-form">
+                            <select name="grade" class="form-select form-select-sm" aria-label="Filter by grade level"
+                                onchange="document.getElementById('approved-section-filter').value=''; this.form.submit();">
+                                <option value="">All Grades</option>
+                                <option value="11" {% if grade_filter == '11' %}selected{% endif %}>Grade 11</option>
+                                <option value="12" {% if grade_filter == '12' %}selected{% endif %}>Grade 12</option>
+                            </select>
+                            <select name="section" id="approved-section-filter" class="form-select form-select-sm"
+                                aria-label="Filter by set" onchange="this.form.submit();">
+                                <option value="">All Sets</option>
+                                {% for section in overview_section_options %}
+                                <option value="{{ section.id }}" {% if section_filter == section.id|stringformat:"s" %}selected{% endif %}>
+                                    Grade {{ section.year_level }} - {{ section.name }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </form>
+                    </div>
+                    <div class="approved-overview-search">
+                        <div class="input-group">
+                            <span class="input-group-text bg-white">
+                                <i class="bi bi-search"></i>
+                            </span>
+                            <input
+                                type="search"
+                                class="form-control"
+                                id="approved-students-search"
+                                placeholder="Search approved students (name, LRN, grade, section)"
+                                aria-label="Search approved students"
+                            >
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table align-middle">
+                            <thead>
+                                <tr>
+                                    <th>Last Name</th>
+                                    <th>First Name</th>
+                                    <th>Middle Name</th>
+                                    <th>ID</th>
+                                    <th>Strand</th>
+                                    <th>Grade Level</th>
+                                    <th>Section</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for profile in approved_students %}
+                                <tr class="approved-student-row"
+                                    data-search="{{ profile.user.last_name|default:''|lower }} {{ profile.user.first_name|default:''|lower }} {{ profile.middle_name|default:''|lower }} {{ profile.user.username|default:''|lower }} {{ profile.strand|default:''|lower }} grade {{ profile.year_level|default:''|lower }} {{ profile.section|default:''|lower }}">
+                                    <td class="fw-bold">{{ profile.user.last_name|default:"—" }}</td>
+                                    <td>{{ profile.user.first_name|default:"—" }}</td>
+                                    <td>{{ profile.middle_name|default:"—" }}</td>
+                                    <td>{{ profile.user.username }}</td>
+                                    <td>{{ profile.strand }}</td>
+                                    <td>Grade {{ profile.year_level }}</td>
+                                    <td>{{ profile.section }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr id="approved-empty-row">
+                                    <td colspan="7" class="text-center text-muted py-4">No approved students found.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section class="tab-pane fade" id="faculty-manage-pane" role="tabpanel" aria-labelledby="faculty-manage-tab"
+                tabindex="0">
+                <div class="portal-card p-4">
+                    <div class="portal-label">Manage Faculty</div>
+                    <h2 class="h5 fw-bold mb-3">Create Faculty Account</h2>
+                    <form method="POST" action="{% url 'admin_faculty_create' %}">
+                        {% csrf_token %}
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">Employee ID</label>
+                                <input type="text" name="employee_id" class="form-control" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">First Name</label>
+                                <input type="text" name="first_name" class="form-control"
+                                    value="{{ profile.user.first_name }}" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">Middle Initial</label>
+                                <input type="text" name="middle_initial" class="form-control" maxlength="5"
+                                    value="{{ profile.middle_initial }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">Last Name</label>
+                                <input type="text" name="last_name" class="form-control"
+                                    value="{{ profile.user.last_name }}" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">Email</label>
+                                <input type="email" name="email" class="form-control">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">Grade Level</label>
+                                <select id="section-grade-filter" class="form-select">
+                                    <option value="ALL">All level</option>
+                                    <option value="11">Grade 11</option>
+                                    <option value="12">Grade 12</option>
+                                </select>
+                            </div>
+                            <div class="col-md-12">
+                                <label class="form-label small fw-bold">Available Sections</label>
+                                <select id="section-choice-dropdown" class="form-select">
+                                    <option value="">Select a section</option>
+                                    {% for section in available_sections %}
+                                    <option value="{{ section.id }}" data-year="{{ section.year_level }}">{{ section }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <button type="button" id="add-section-assignment"
+                                    class="btn btn-outline-primary rounded-pill w-100 mt-2">Add Section
+                                    Assignment</button>
+                            </div>
+                            <div class="col-12">
+                                <div class="border rounded-3 p-3" id="assigned-sections-list">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <span class="fw-bold">Assigned Sections</span>
+                                        <small class="text-muted">Toggle adviser for each section</small>
+                                    </div>
+                                    <div id="assigned-sections-placeholder" class="text-muted py-3 text-center">
+                                        No sections assigned yet.
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small fw-bold">Password</label>
+                                <input type="text" name="password" class="form-control"
+                                    placeholder="Leave blank to auto-generate">
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-pink rounded-pill w-100 mt-3 fw-bold">Create
+                            Faculty</button>
+                    </form>
+                </div>
+            </section>
+
+            <script>
+                document.addEventListener('DOMContentLoaded', function () {
+                    const savedTab = localStorage.getItem('adminPortalActiveTab');
+                    const reportParams = new URLSearchParams(window.location.search);
+                    const hasReportFilters = reportParams.has('report_grade') || reportParams.has('report_section');
+                    const hashTab = window.location.hash && document.querySelector(window.location.hash) ? window.location.hash : '';
+                    const preferredTab = hasReportFilters ? '#report-pane' : (hashTab || savedTab);
+                    const activeTabButton = preferredTab ? document.querySelector(`[data-bs-target="${preferredTab}"]`) : null;
+                    if (activeTabButton && window.bootstrap) {
+                        bootstrap.Tab.getOrCreateInstance(activeTabButton).show();
+                    }
+
+                    // Client-side search for the Approved Students overview table.
+                    const approvedSearchInput = document.getElementById('approved-students-search');
+                    const approvedRows = Array.from(document.querySelectorAll('#approved-pane .approved-student-row'));
+                    const approvedEmptyRow = document.getElementById('approved-empty-row');
+
+                    function applyApprovedSearch() {
+                        if (!approvedSearchInput) return;
+                        const query = (approvedSearchInput.value || '').trim().toLowerCase();
+                        let visibleCount = 0;
+
+                        approvedRows.forEach((row) => {
+                            const haystack = row.dataset.search || '';
+                            const matched = !query || haystack.includes(query);
+                            row.hidden = !matched;
+                            if (matched) visibleCount += 1;
+                        });
+
+                        if (approvedEmptyRow) {
+                            approvedEmptyRow.hidden = visibleCount !== 0;
+                        }
+                    }
+
+                    if (approvedSearchInput && approvedRows.length) {
+                        approvedSearchInput.addEventListener('input', applyApprovedSearch);
+                        applyApprovedSearch();
+                    }
+
+                    const reportFilterForm = document.getElementById('admin-report-filter-form');
+                    const reportGradeFilter = document.getElementById('report-grade-filter');
+                    const reportSectionFilter = document.getElementById('report-section-filter');
+                    if (reportFilterForm) {
+                        reportFilterForm.addEventListener('submit', function () {
+                            localStorage.setItem('adminPortalActiveTab', '#report-pane');
+                        });
+                    }
+                    if (reportGradeFilter && reportSectionFilter) {
+                        function syncReportSetOptions() {
+                            const selectedGrade = reportGradeFilter.value;
+                            Array.from(reportSectionFilter.options).forEach((option) => {
+                                if (!option.value) return;
+                                const year = option.dataset.year || '';
+                                const visible = !selectedGrade || selectedGrade === year;
+                                option.hidden = !visible;
+                                if (!visible && option.selected) {
+                                    reportSectionFilter.value = '';
+                                }
+                            });
+                        }
+                        reportGradeFilter.addEventListener('change', syncReportSetOptions);
+                        syncReportSetOptions();
+                    }
+
+                    const reportSearchInput = document.getElementById('admin-report-search');
+                    const reportRows = Array.from(document.querySelectorAll('#report-pane .admin-report-row'));
+                    const reportCount = document.getElementById('admin-report-count');
+                    const reportEmptyRow = document.getElementById('admin-report-empty-row');
+
+                    function updateReportCount(visibleCount) {
+                        if (!reportCount) return;
+                        reportCount.textContent = `${visibleCount} student${visibleCount === 1 ? '' : 's'}`;
+                    }
+
+                    function applyReportSearch() {
+                        if (!reportSearchInput || !reportRows.length) return;
+                        const query = (reportSearchInput.value || '').trim().toLowerCase();
+                        let visibleCount = 0;
+
+                        reportRows.forEach((row) => {
+                            const haystack = row.dataset.search || '';
+                            const matched = !query || haystack.includes(query);
+                            row.hidden = !matched;
+                            if (matched) visibleCount += 1;
+                        });
+
+                        if (reportEmptyRow) {
+                            reportEmptyRow.hidden = visibleCount !== 0;
+                        }
+                        updateReportCount(visibleCount);
+                    }
+
+                    if (reportSearchInput && reportRows.length) {
+                        reportSearchInput.addEventListener('input', applyReportSearch);
+                        applyReportSearch();
+                    }
+
+                    const reportDataNode = document.getElementById('admin-report-data');
+                    const reportModalNode = document.getElementById('adminReportDetailModal');
+                    if (reportDataNode && reportModalNode && window.bootstrap) {
+                        let reports = {};
+                        try {
+                            reports = JSON.parse(reportDataNode.textContent || '{}');
+                        } catch (error) {
+                            reports = {};
+                        }
+                        const reportModal = bootstrap.Modal.getOrCreateInstance(reportModalNode);
+
+                        function pct(value) {
+                            return value === null || value === undefined ? '—' : `${Number(value).toFixed(2)}%`;
+                        }
+
+                        function setReportText(id, value) {
+                            const node = document.getElementById(id);
+                            if (node) node.textContent = value;
+                        }
+
+                        document.querySelectorAll('.admin-view-report-btn').forEach((button) => {
+                            button.addEventListener('click', () => {
+                                const report = reports[button.dataset.studentId];
+                                if (!report) return;
+
+                                setReportText('adminReportDateGenerated', `Date Generated: ${report.date_generated || '—'}`);
+                                setReportText('adminReportFullName', report.full_name || '—');
+                                setReportText('adminReportLrn', report.lrn || '—');
+                                setReportText('adminReportGrade', report.grade_level ? `Grade ${report.grade_level}` : '—');
+                                setReportText('adminReportSection', report.section || 'Not assigned');
+                                setReportText('adminReportAcademicPeriod', report.academic_period || '{{ academic_year_label|default:"—" }}');
+                                setReportText('adminReportStrand', report.strand || '{{ working_strand|default:"—" }}');
+                                setReportText('adminReportGeneratedBy', report.generated_by || '—');
+                                setReportText('adminReportQuizAverage', pct(report.quiz_average));
+                                setReportText('adminReportActivityAverage', pct(report.activity_average));
+                                setReportText('adminReportFinalAverage', pct(report.final_average));
+                                setReportText('adminReportStatus', report.status_label || report.status || '—');
+                                setReportText('adminReportStrengths', report.strengths_excellence || '—');
+                                setReportText('adminReportWeaknesses', report.areas_improvement || '—');
+                                setReportText('adminReportRecommendation', report.recommendation || '—');
+
+                                const subjectBody = document.getElementById('adminReportSubjectBody');
+                                const noSubjects = document.getElementById('adminReportNoSubjects');
+                                subjectBody.innerHTML = '';
+
+                                if (report.subject_breakdown && report.subject_breakdown.length) {
+                                    noSubjects.hidden = true;
+                                    report.subject_breakdown.forEach((item) => {
+                                        const row = document.createElement('tr');
+                                        row.innerHTML = `
+                                            <td>${item.subject}</td>
+                                            <td>${pct(item.quiz_average)}</td>
+                                            <td>${pct(item.activity_average)}</td>
+                                            <td>${pct(item.final_average)}</td>
+                                            <td>${item.remark}</td>
+                                        `;
+                                        subjectBody.appendChild(row);
+                                    });
+                                } else {
+                                    noSubjects.hidden = false;
+                                }
+
+                                reportModal.show();
+                            });
+                        });
+                    }
+
+                    document.querySelectorAll('#adminPortalTabs [data-bs-toggle="pill"]').forEach(tabButton => {
+                        tabButton.addEventListener('shown.bs.tab', event => {
+                            localStorage.setItem('adminPortalActiveTab', event.target.dataset.bsTarget);
+                        });
+                    });
+
+                    const gradeFilter = document.getElementById('section-grade-filter');
+                    const sectionDropdown = document.getElementById('section-choice-dropdown');
+                    const addButton = document.getElementById('add-section-assignment');
+                    const assignedList = document.getElementById('assigned-sections-list');
+                    const placeholder = document.getElementById('assigned-sections-placeholder');
+                    if (gradeFilter && sectionDropdown && addButton && assignedList && placeholder) {
+                        function updateAvailableSections() {
+                            const selectedGrade = gradeFilter.value;
+                            Array.from(sectionDropdown.options).forEach(option => {
+                                if (!option.value) return;
+                                const year = option.dataset.year;
+                                option.style.display = selectedGrade === 'ALL' || selectedGrade === year ? 'block' : 'none';
+                            });
+                            sectionDropdown.value = '';
+                        }
+
+                        function createAssignmentItem(sectionId, sectionLabel) {
+                            const row = document.createElement('div');
+                            row.className = 'd-flex align-items-center justify-content-between gap-2 py-2 border-bottom';
+                            row.dataset.sectionId = sectionId;
+
+                            const label = document.createElement('div');
+                            label.innerHTML = `<strong>${sectionLabel}</strong>`;
+
+                            const controls = document.createElement('div');
+                            controls.className = 'd-flex align-items-center gap-2';
+                            controls.innerHTML = `
+                    <input type="hidden" name="section_ids" value="${sectionId}">
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input adviser-toggle" type="checkbox" name="adviser_section_ids" value="${sectionId}" id="adviser-${sectionId}">
+                        <label class="form-check-label small" for="adviser-${sectionId}">Adviser</label>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-danger remove-section-btn">Remove</button>
+                `;
+                            row.appendChild(label);
+                            row.appendChild(controls);
+                            return row;
+                        }
+
+                        function refreshPlaceholder() {
+                            placeholder.style.display = assignedList.querySelector('[data-section-id]') ? 'none' : 'block';
+                        }
+
+                        addButton.addEventListener('click', function () {
+                            const selectedOption = sectionDropdown.selectedOptions[0];
+                            if (!selectedOption || !selectedOption.value) return;
+                            const sectionId = selectedOption.value;
+                            const sectionLabel = selectedOption.textContent.trim();
+                            if (assignedList.querySelector(`[data-section-id="${sectionId}"]`)) return;
+                            assignedList.appendChild(createAssignmentItem(sectionId, sectionLabel));
+                            refreshPlaceholder();
+                        });
+
+                        assignedList.addEventListener('click', function (event) {
+                            const removeBtn = event.target.closest('.remove-section-btn');
+                            if (!removeBtn) return;
+                            const row = removeBtn.closest('[data-section-id]');
+                            if (row) row.remove();
+                            refreshPlaceholder();
+                        });
+
+                        gradeFilter.addEventListener('change', updateAvailableSections);
+                        updateAvailableSections();
+                    }
+
+                    function showMasterPanel(targetId) {
+                        const targetPanel = document.getElementById(targetId);
+                        if (!targetPanel) return;
+                        document.querySelectorAll('#master-lists-pane .master-panel').forEach(panel => {
+                            panel.classList.remove('active');
+                        });
+                        targetPanel.classList.add('active');
+                    }
+
+                    document.querySelectorAll('[data-master-view]').forEach(button => {
+                        button.addEventListener('click', () => showMasterPanel(button.dataset.masterView));
+                    });
+
+                    document.querySelectorAll('.master-section-filter').forEach(filter => {
+                        filter.addEventListener('change', function () {
+                            const panel = document.getElementById(this.dataset.sectionList);
+                            if (!panel) return;
+                            panel.querySelectorAll('[data-section-name]').forEach(sectionButton => {
+                                sectionButton.hidden = Boolean(this.value) && sectionButton.dataset.sectionName !== this.value;
+                            });
+                        });
+                    });
+                });
+            </script>
+
+            <section class="tab-pane fade" id="master-lists-pane" role="tabpanel" aria-labelledby="master-lists-tab"
+                tabindex="0">
+                <div class="portal-card p-4">
+                    <div class="master-stage master-panel active" id="master-home-panel">
+                        <h2 class="master-heading">Master List</h2>
+                        <div class="master-card-grid">
+                            <button type="button" class="master-choice" data-master-view="student-master-home-panel">
+                                <span class="master-choice-title">Student Master List</span>
+                                <span class="master-choice-icon"><i class="bi bi-mortarboard-fill"></i></span>
+                            </button>
+                            <button type="button" class="master-choice" data-master-view="teacher-master-list-panel">
+                                <span class="master-choice-title">Teacher Master List</span>
+                                <span class="master-choice-icon"><i class="bi bi-person-workspace"></i></span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="master-stage master-panel" id="student-master-home-panel">
+                        <button type="button" class="master-back" data-master-view="master-home-panel">
+                            <i class="bi bi-arrow-left"></i> Back
+                        </button>
+                        <h2 class="master-heading">Student Master List</h2>
+                        <div class="master-card-grid">
+                            <button type="button" class="master-choice" data-master-view="grade-11-sections-panel">
+                                <span class="master-choice-title">Grade 11</span>
+                                <span class="master-choice-icon"><i class="bi bi-collection-fill"></i></span>
+                            </button>
+                            <button type="button" class="master-choice" data-master-view="grade-12-sections-panel">
+                                <span class="master-choice-title">Grade 12</span>
+                                <span class="master-choice-icon"><i class="bi bi-collection-fill"></i></span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="master-stage master-panel" id="grade-11-sections-panel">
+                        <button type="button" class="master-back" data-master-view="student-master-home-panel">
+                            <i class="bi bi-arrow-left"></i> Back
+                        </button>
+                        <h2 class="master-heading">Grade 11 Master List</h2>
+                        <div class="master-list">
+                            {% for section, students in student_master_groups.11.items %}
+                            <button type="button" class="master-list-item" data-section-name="{{ section }}"
+                                data-master-view="grade-11-section-{{ forloop.counter }}-panel">
+                                <span class="master-list-title">{{ section }}</span>
+                                <span class="master-list-meta">{{ students|length }} student{{ students|length|pluralize }}</span>
+                            </button>
+                            {% empty %}
+                            <div class="master-detail text-center text-muted py-4">No Grade 11 sections with approved
+                                students yet.</div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    {% for section, students in student_master_groups.11.items %}
+                    <div class="master-stage master-panel" id="grade-11-section-{{ forloop.counter }}-panel">
+                        <button type="button" class="master-back" data-master-view="grade-11-sections-panel">
+                            <i class="bi bi-arrow-left"></i> Back
+                        </button>
+                        <h2 class="master-heading">Grade 11 - {{ section }}</h2>
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle student-master-table mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Last Name</th>
+                                        <th>First Name</th>
+                                        <th>Middle Name</th>
+                                        <th>LRN</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for profile in students %}
+                                    <tr>
+                                        <td class="fw-bold">{{ profile.user.last_name|default:"—" }}</td>
+                                        <td>{{ profile.user.first_name|default:"—" }}</td>
+                                        <td>{{ profile.middle_name|default:"—" }}</td>
+                                        <td>{{ profile.user.username }}</td>
+                                    </tr>
+                                    {% empty %}
+                                    <tr>
+                                        <td colspan="4" class="text-center text-muted py-4">No students in this section.</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    {% endfor %}
+
+                    <div class="master-stage master-panel" id="grade-12-sections-panel">
+                        <button type="button" class="master-back" data-master-view="student-master-home-panel">
+                            <i class="bi bi-arrow-left"></i> Back
+                        </button>
+                        <h2 class="master-heading">Grade 12 Master List</h2>
+                        <div class="master-list">
+                            {% for section, students in student_master_groups.12.items %}
+                            <button type="button" class="master-list-item" data-section-name="{{ section }}"
+                                data-master-view="grade-12-section-{{ forloop.counter }}-panel">
+                                <span class="master-list-title">{{ section }}</span>
+                                <span class="master-list-meta">{{ students|length }} student{{ students|length|pluralize }}</span>
+                            </button>
+                            {% empty %}
+                            <div class="master-detail text-center text-muted py-4">No Grade 12 sections with approved
+                                students yet.</div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    {% for section, students in student_master_groups.12.items %}
+                    <div class="master-stage master-panel" id="grade-12-section-{{ forloop.counter }}-panel">
+                        <button type="button" class="master-back" data-master-view="grade-12-sections-panel">
+                            <i class="bi bi-arrow-left"></i> Back
+                        </button>
+                        <h2 class="master-heading">Grade 12 - {{ section }}</h2>
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle student-master-table mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Last Name</th>
+                                        <th>First Name</th>
+                                        <th>Middle Name</th>
+                                        <th>LRN</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for profile in students %}
+                                    <tr>
+                                        <td class="fw-bold">{{ profile.user.last_name|default:"—" }}</td>
+                                        <td>{{ profile.user.first_name|default:"—" }}</td>
+                                        <td>{{ profile.middle_name|default:"—" }}</td>
+                                        <td>{{ profile.user.username }}</td>
+                                    </tr>
+                                    {% empty %}
+                                    <tr>
+                                        <td colspan="4" class="text-center text-muted py-4">No students in this section.</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    {% endfor %}
+
+                    <div class="master-stage master-panel" id="teacher-master-list-panel">
+                        <button type="button" class="master-back" data-master-view="master-home-panel">
+                            <i class="bi bi-arrow-left"></i> Back
+                        </button>
+                        <h2 class="master-heading">Teacher Master List</h2>
+                        <div class="master-list">
+                            {% for profile in faculty_profiles %}
+                            <div class="master-list-item">
+                                <div>
+                                    <div class="master-list-title">{{ profile.user.first_name|default:profile.user.username }}</div>
+                                    <div class="master-list-meta">{{ profile.user.username }} &bull; {% if profile.handled_year_level == 'ALL' %}All Levels{% else %}Grade {{ profile.handled_year_level }}{% endif %}</div>
+                                    <div class="master-list-meta">Sections: {{ profile.assigned_sections|join:", "|default:"None" }}</div>
+                                </div>
+                                <button type="button" class="btn btn-light rounded-pill px-3 fw-bold"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#editFacultyModal{{ profile.id }}">Edit</button>
+                            </div>
+
+                            <div class="modal fade" id="editFacultyModal{{ profile.id }}" tabindex="-1"
+                                aria-hidden="true">
+                                <div class="modal-dialog modal-dialog-centered modal-lg">
+                                    <div class="modal-content border-0 rounded-4">
+                                        <div class="modal-header border-bottom">
+                                            <div>
+                                                <h5 class="modal-title">Edit Faculty Account</h5>
+                                                <p class="small text-muted mb-0">{{  profile.user.first_name|default:profile.user.username }} &bull; {{ profile.user.username }}</p>
+                                            </div>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal"
+                                                aria-label="Close"></button>
+                                        </div>
+                                        <form method="POST" action="{% url 'admin_faculty_update' profile.id %}">
+                                            {% csrf_token %}
+                                            <div class="modal-body">
+                                                <div class="row g-3">
+                                                    <div class="col-md-4">
+                                                        <label class="form-label small fw-bold">First Name</label>
+                                                        <input type="text" name="first_name" class="form-control"
+                                                            value="{{ profile.user.first_name }}" required>
+                                                    </div>
+                                                    <div class="col-md-4">
+                                                        <label class="form-label small fw-bold">Middle Name</label>
+                                                        <input type="text" name="middle_initial" class="form-control"
+                                                            maxlength="5" value="{{ profile.middle_initial }}"
+                                                            placeholder="Optional">
+                                                    </div>
+                                                    <div class="col-md-4">
+                                                        <label class="form-label small fw-bold">Last Name</label>
+                                                        <input type="text" name="last_name" class="form-control"
+                                                            value="{{ profile.user.last_name }}" required>
+                                                    </div>
+                                                    <div class="col-md-6">
+                                                        <label class="form-label small fw-bold">Email</label>
+                                                        <input type="email" name="email" class="form-control"
+                                                            value="{{ profile.user.email }}">
+                                                    </div>
+                                                    <div class="col-12">
+                                                        <label class="form-label small fw-bold">Assign Sections</label>
+                                                        <select name="section_ids" class="form-select" multiple
+                                                            size="4">
+                                                            {% for section in available_sections %}
+                                                            <option value="{{ section.id }}" {% if section in profile.assigned_sections %}selected{% endif %}>{{ section }}</option>
+                                                            {% endfor %}
+                                                        </select>
+                                                        <div class="form-text">Select sections this faculty should
+                                                            teach.</div>
+                                                    </div>
+                                                    <div class="col-12">
+                                                        <hr class="my-1">
+                                                        <label class="form-label small fw-bold">Reset Password</label>
+                                                        <p class="small text-muted mb-0">Leave blank to keep the current password. Set a new one if the faculty forgot theirs.</p>
+                                                    </div>
+                                                    <div class="col-md-6">
+                                                        <label class="form-label small fw-bold">New Password</label>
+                                                        <input type="password" name="new_password" class="form-control"
+                                                            autocomplete="new-password" minlength="6"
+                                                            placeholder="At least 6 characters">
+                                                    </div>
+                                                    <div class="col-md-6">
+                                                        <label class="form-label small fw-bold">Confirm New Password</label>
+                                                        <input type="password" name="confirm_password" class="form-control"
+                                                            autocomplete="new-password" placeholder="Re-enter new password">
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="modal-footer border-top">
+                                                <button type="button" class="btn btn-light rounded-pill"
+                                                    data-bs-dismiss="modal">Cancel</button>
+                                                <button type="submit" class="btn btn-primary rounded-pill">Save
+                                                    changes</button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                            {% empty %}
+                            <div class="master-detail text-center text-muted py-4">No faculty accounts created yet.
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="tab-pane fade" id="report-pane" role="tabpanel" aria-labelledby="report-tab"
+                tabindex="0">
+                <div class="portal-card p-4">
+                    <div class="d-flex align-items-start justify-content-between gap-3 flex-column flex-md-row mb-3">
+                        <div>
+                            <div class="portal-label">Generate Student Report</div>
+                            <h2 class="h5 fw-bold mb-1">Academic Performance Reports</h2>
+                            <p class="small text-muted mb-0">Filter by grade level and set, then view or download the report.</p>
+                        </div>
+                        <span class="badge bg-primary rounded-pill px-3 py-2 mt-1" id="admin-report-count">
+                            {{ report_rows|length }} student{{ report_rows|length|pluralize }}
+                        </span>
+                    </div>
+
+                    <form method="GET" action="{% url 'admin_portal' %}" class="report-toolbar" id="admin-report-filter-form">
+                        <div>
+                            <label for="report-grade-filter" class="form-label">Grade Level</label>
+                            <select id="report-grade-filter" name="report_grade" class="form-select form-select-sm"
+                                aria-label="Filter report by grade level">
+                                <option value="">All Grades</option>
+                                <option value="11" {% if report_grade_filter == '11' %}selected{% endif %}>Grade 11</option>
+                                <option value="12" {% if report_grade_filter == '12' %}selected{% endif %}>Grade 12</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="report-section-filter" class="form-label">Set</label>
+                            <select id="report-section-filter" name="report_section" class="form-select form-select-sm"
+                                aria-label="Filter report by set">
+                                <option value="">All Sets</option>
+                                {% for section in available_sections %}
+                                <option value="{{ section.id }}"
+                                    data-year="{{ section.year_level }}"
+                                    {% if report_section_filter == section.id|stringformat:"s" %}selected{% endif %}>
+                                    Grade {{ section.year_level }} - {{ section.name }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="report-actions">
+                            <button type="submit" class="btn btn-pink rounded-pill">
+                                <i class="bi bi-funnel me-1"></i>Generate Report
+                            </button>
+                            <a href="{% url 'admin_generate_report_pdf' %}?report_grade={{ report_grade_filter|urlencode }}&report_section={{ report_section_filter|urlencode }}"
+                               class="btn btn-outline-danger rounded-pill">
+                                <i class="bi bi-file-earmark-pdf me-1"></i>Download PDF
+                            </a>
+                        </div>
+                    </form>
+
+                    <div class="report-table-wrap">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 p-3 border-bottom">
+                            <div>
+                                <h3 class="h6 fw-bold mb-0">Student Results</h3>
+                                <p class="small text-muted mb-0">Sorted by last name (A-Z). Use View for the full academic report.</p>
+                            </div>
+                            <div class="input-group report-search">
+                                <span class="input-group-text bg-white">
+                                    <i class="bi bi-search"></i>
+                                </span>
+                                <input
+                                    type="search"
+                                    id="admin-report-search"
+                                    class="form-control"
+                                    placeholder="Search student, LRN, grade, or set"
+                                    aria-label="Search student reports"
+                                >
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-hover report-table mb-0 align-middle">
+                                <thead>
+                                    <tr>
+                                        <th>Last Name</th>
+                                        <th>First Name</th>
+                                        <th>LRN</th>
+                                        <th>Grade</th>
+                                        <th>Set</th>
+                                        <th>Quiz Avg</th>
+                                        <th>Activity Avg</th>
+                                        <th>Final Grade</th>
+                                        <th>Status</th>
+                                        <th class="text-end">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for row in report_rows %}
+                                    {% with student=row.student user=row.student.user %}
+                                    <tr class="admin-report-row"
+                                        data-search="{{ user.last_name|default:''|lower }} {{ user.first_name|default:''|lower }} {{ user.username|default:''|lower }} {{ student.year_level|default:''|lower }} {% if student.section %}{{ student.section.name|lower }}{% else %}unassigned{% endif %}">
+                                        <td class="fw-bold">
+                                            <span class="report-cell-truncate" title="{{ user.last_name|default:'—' }}">{{ user.last_name|default:"—" }}</span>
+                                        </td>
+                                        <td>
+                                            <span class="report-cell-truncate" title="{{ user.first_name|default:'—' }}">{{ user.first_name|default:"—" }}</span>
+                                        </td>
+                                        <td>{{ user.username }}</td>
+                                        <td>Grade {{ student.year_level }}</td>
+                                        <td>
+                                            <span class="report-cell-truncate" title="{% if student.section %}{{ student.section.name }}{% else %}Unassigned{% endif %}">
+                                                {% if student.section %}{{ student.section.name }}{% else %}Unassigned{% endif %}
+                                            </span>
+                                        </td>
+                                        <td>{% if row.has_performance %}{{ row.quiz_average|floatformat:2 }}%{% else %}—{% endif %}</td>
+                                        <td>{% if row.has_performance %}{{ row.activity_average|floatformat:2 }}%{% else %}—{% endif %}</td>
+                                        <td>
+                                            {% if row.has_performance %}
+                                            <span class="fw-bold text-warning">{{ row.final_average|floatformat:2 }}%</span>
+                                            {% else %}
+                                            —
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <span class="badge status-pill {{ row.status_class }}">{{ row.status }}</span>
+                                        </td>
+                                        <td class="text-end">
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-primary rounded-pill px-3 admin-view-report-btn"
+                                                    data-student-id="{{ student.id }}">
+                                                <i class="bi bi-eye me-1"></i>View
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    {% endwith %}
+                                    {% empty %}
+                                    <tr id="admin-report-empty-row">
+                                        <td colspan="10" class="text-center text-muted py-5">
+                                            No students match the selected grade level and set.
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                    {% if report_rows %}
+                                    <tr id="admin-report-empty-row" hidden>
+                                        <td colspan="10" class="text-center text-muted py-5">
+                                            No students match your search.
+                                        </td>
+                                    </tr>
+                                    {% endif %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal fade" id="adminReportDetailModal" tabindex="-1"
+                    aria-labelledby="adminReportDetailModalLabel" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+                        <div class="modal-content border-0 rounded-4 shadow">
+                            <div class="modal-header border-0 pb-0">
+                                <button type="button" class="btn-close ms-auto" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body pt-0">
+                                <div class="report-modal-header mb-4">
+                                    <img src="{% static 'core/img/letran_logo.png' %}" alt="School logo" class="report-modal-logo">
+                                    <div class="fw-bold">Letran de davao of Maco</div>
+                                    <h5 class="modal-title fw-bold mb-1" id="adminReportDetailModalLabel">Student Academic Performance Report</h5>
+                                    <p class="small text-muted mb-0" id="adminReportDateGenerated"></p>
+                                </div>
+
+                                <h6 class="report-section-title">Student Information</h6>
+                                <div class="table-responsive mb-3">
+                                    <table class="table table-bordered report-info-table mb-0">
+                                        <tbody>
+                                            <tr>
+                                                <th scope="row">Student Name</th>
+                                                <td id="adminReportFullName"></td>
+                                                <th scope="row">Student ID</th>
+                                                <td id="adminReportLrn"></td>
+                                            </tr>
+                                            <tr>
+                                                <th scope="row">Grade/Year Level</th>
+                                                <td id="adminReportGrade"></td>
+                                                <th scope="row">Set</th>
+                                                <td id="adminReportSection"></td>
+                                            </tr>
+                                            <tr>
+                                                <th scope="row">Academic Period</th>
+                                                <td id="adminReportAcademicPeriod"></td>
+                                                <th scope="row">Strand</th>
+                                                <td id="adminReportStrand"></td>
+                                            </tr>
+                                            <tr>
+                                                <th scope="row">Generated By</th>
+                                                <td id="adminReportGeneratedBy" colspan="3"></td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <h6 class="report-section-title">Performance Summary</h6>
+                                <div class="table-responsive mb-3">
+                                    <table class="table table-bordered report-summary-table mb-0">
+                                        <thead>
+                                            <tr>
+                                                <th>Average Quiz</th>
+                                                <th>Average Activity</th>
+                                                <th>Final Average</th>
+                                                <th>Status</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <td id="adminReportQuizAverage"></td>
+                                                <td id="adminReportActivityAverage"></td>
+                                                <td id="adminReportFinalAverage"></td>
+                                                <td id="adminReportStatus"></td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <h6 class="report-section-title">Subject-by-Subject Performance Breakdown</h6>
+                                <div class="table-responsive mb-3">
+                                    <table class="table table-bordered report-breakdown-table mb-0">
+                                        <thead>
+                                            <tr>
+                                                <th>Subject</th>
+                                                <th>Quiz Average</th>
+                                                <th>Activity Average</th>
+                                                <th>Final Subject Average</th>
+                                                <th>Remark</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="adminReportSubjectBody"></tbody>
+                                    </table>
+                                </div>
+                                <p class="small text-muted mb-0" id="adminReportNoSubjects" hidden>No subject performance records yet.</p>
+
+                                <h6 class="report-section-title">Strengths &amp; Weaknesses Analysis</h6>
+                                <div class="report-narrative mb-3">
+                                    <div class="fw-bold mb-2">Subject(s) of Excellence</div>
+                                    <p class="mb-3" id="adminReportStrengths"></p>
+                                    <div class="fw-bold mb-2">Area(s) for Improvement</div>
+                                    <p class="mb-0" id="adminReportWeaknesses"></p>
+                                </div>
+
+                                <h6 class="report-section-title">Performance Insights &amp; Recommendations</h6>
+                                <div class="report-narrative mb-3">
+                                    <p class="mb-0" id="adminReportRecommendation"></p>
+                                </div>
+
+                                <h6 class="report-section-title">Teacher/Adviser Remarks &amp; Signature</h6>
+                                <div class="table-responsive">
+                                    <table class="table table-bordered report-signature-table mb-0">
+                                        <tbody>
+                                            <tr>
+                                                <th>Remarks:</th>
+                                                <td class="report-signature-box"></td>
+                                            </tr>
+                                            <tr>
+                                                <th>Signature:</th>
+                                                <td>
+                                                    <div class="d-flex justify-content-between gap-3">
+                                                        <span class="report-signature-box flex-grow-1"></span>
+                                                        <span class="text-muted small align-self-end">Date:</span>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            <div class="modal-footer border-top">
+                                <button type="button" class="btn btn-light rounded-pill" data-bs-dismiss="modal">Close</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {{ report_payload|json_script:"admin-report-data" }}
+            </section>
+
+            <section class="tab-pane fade" id="academic-year-pane" role="tabpanel"
+                aria-labelledby="academic-year-tab" tabindex="0">
+                <div class="portal-card p-4">
+                    <div class="d-flex align-items-start justify-content-between gap-3 flex-column flex-md-row mb-3">
+                        <div>
+                            <div class="portal-label">Academic Year</div>
+                            <h2 class="h5 fw-bold mb-1">Configure Academic Years</h2>
+                            <p class="small text-muted mb-0">
+                                Add future years and set the school-wide active year. Students always use the active year;
+                                faculty and admins can also switch their working year from the header selector.
+                            </p>
+                        </div>
+                        {% if active_academic_year %}
+                        <span class="badge bg-success rounded-pill px-3 py-2 mt-1">
+                            Active: {{ active_academic_year.label }}
+                        </span>
+                        {% endif %}
+                    </div>
+
+                    <form method="POST" action="{% url 'admin_academic_year_add' %}"
+                          class="row g-2 align-items-end mb-4">
+                        {% csrf_token %}
+                        <div class="col-sm-4 col-md-3">
+                            <label for="ay-start-year" class="form-label">Start year</label>
+                            <input type="number" class="form-control" id="ay-start-year" name="start_year"
+                                   min="2000" max="2100" placeholder="e.g. 2028" required>
+                        </div>
+                        <div class="col-sm-auto">
+                            <button type="submit" class="btn btn-primary rounded-pill px-4">
+                                <i class="bi bi-plus-lg me-1"></i>Add Academic Year
+                            </button>
+                        </div>
+                        <div class="col-12">
+                            <small class="text-muted">Creates a label like <strong>2028-2029</strong> from the start year.</small>
+                        </div>
+                    </form>
+
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Academic Year</th>
+                                    <th>Start</th>
+                                    <th>End</th>
+                                    <th>Status</th>
+                                    <th class="text-end">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for ay in academic_years %}
+                                <tr>
+                                    <td class="fw-semibold">{{ ay.label }}</td>
+                                    <td>{{ ay.start_year }}</td>
+                                    <td>{{ ay.end_year }}</td>
+                                    <td>
+                                        {% if ay.is_active %}
+                                        <span class="badge bg-success">School active</span>
+                                        {% else %}
+                                        <span class="badge bg-light text-muted border">Inactive</span>
+                                        {% endif %}
+                                        {% if current_academic_year and current_academic_year.id == ay.id %}
+                                        <span class="badge bg-primary ms-1">Working</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-end">
+                                        {% if not ay.is_active %}
+                                        <form method="POST" action="{% url 'admin_academic_year_set_active' ay.id %}" class="d-inline">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-sm btn-outline-success rounded-pill">
+                                                Set as active
+                                            </button>
+                                        </form>
+                                        {% else %}
+                                        <span class="small text-muted">In use school-wide</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted py-4">No academic years configured yet.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </div>
+</main>
+
+{% url 'admin_portal_login' as admin_login_url %}
+{% url 'admin_portal' as admin_dashboard_url %}
+{% include 'core/partials/_auth_history_guard.html' with login_url=admin_login_url dashboard_url=admin_dashboard_url %}
+{% endblock %}

@@ -1,0 +1,208 @@
+{% extends 'core/base_student.html' %}
+{% load static %}
+
+{% block title %}Hero Settings | LDM Quest Hub{% endblock %}
+{% block meta_description %}Refine your student identity, update personal information, and secure your account.{% endblock %}
+
+{% block page_heading %}HERO SETTINGS{% endblock %}
+{% block page_subheading %}Update your profile photo, personal details, bio, and password.{% endblock %}
+
+{% block extra_css %}
+<style>
+  .avatar-placeholder {
+    width: 130px;
+    height: 130px;
+    border-radius: 50%;
+    background: #eef1f6;
+    color: #8b95a5;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 4px solid var(--bs-pink, #d63384);
+    box-shadow: 0 .25rem .75rem rgba(0,0,0,.08);
+  }
+  .avatar-placeholder i {
+    font-size: 3.5rem;
+  }
+  .avatar-preview {
+    object-fit: cover;
+    width: 130px;
+    height: 130px;
+  }
+  .btn-camera {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+</style>
+{% endblock %}
+
+{% block page_content %}
+
+<form method="POST" action="{% url 'student_settings' %}" id="student-settings-form" enctype="multipart/form-data">
+    {% csrf_token %}
+    <input type="file" name="profile_image" id="profile-image-input" accept="image/png,image/jpeg,image/webp,image/gif" class="d-none">
+
+    <div class="row g-4">
+
+        {# ---- Profile Card ---- #}
+        <div class="col-lg-4">
+            <div class="bg-white p-4 rounded-4 shadow-sm text-center border">
+                <div class="position-relative d-inline-block mb-4">
+                    {% if student_profile.profile_image %}
+                        <img src="{{ student_profile.profile_image.url }}"
+                             id="avatar-preview"
+                             class="rounded-circle border border-4 border-pink shadow avatar-preview"
+                             alt="{{ student_first_name }}'s photo">
+                    {% else %}
+                        <div class="avatar-placeholder" id="avatar-placeholder" aria-label="No profile photo yet">
+                            <i class="bi bi-person-fill"></i>
+                        </div>
+                        <img src="" id="avatar-preview" class="rounded-circle border border-4 border-pink shadow avatar-preview d-none" alt="Preview">
+                    {% endif %}
+                    <button type="button" class="btn btn-pink btn-camera rounded-circle position-absolute bottom-0 end-0 shadow"
+                            id="btn-change-avatar" title="Upload profile photo">
+                        <i class="bi bi-camera-fill"></i>
+                    </button>
+                </div>
+                <p class="small text-muted mb-3">
+                    {% if student_profile.profile_image %}
+                        Tap the camera to change your photo.
+                    {% else %}
+                        No photo yet. Tap the camera to add one.
+                    {% endif %}
+                </p>
+                {% if student_profile.profile_image %}
+                <div class="form-check d-inline-flex align-items-center gap-2 mb-3">
+                    <input class="form-check-input" type="checkbox" name="remove_profile_image" value="1" id="remove-profile-image">
+                    <label class="form-check-label small text-muted" for="remove-profile-image">Remove current photo</label>
+                </div>
+                {% endif %}
+                <h4 class="fw-bold mb-0 text-uppercase">{{ student_full_name|default:request.user.username }}</h4>
+                <p class="text-muted small mb-3">{{ student_strand|default:'HUMSS' }} Senior High &bull; Section {{ student_section|default:'—' }}</p>
+                <div class="badge bg-soft-pink border border-pink text-pink px-3 py-2 w-100 rounded-pill">
+                    <i class="bi bi-award-fill me-2"></i>LVL {{ student_level|default:'1' }} &bull; {{ student_strand|default:'HUMSS' }} Scholar
+                </div>
+                <div class="mt-4 pt-4 border-top text-start">
+                    <label for="bio" class="small fw-bold text-uppercase text-muted mb-2">Character Bio</label>
+                    <textarea class="form-control bg-light small" rows="3" id="bio"
+                              name="bio" placeholder="Define your academic goal...">{{ student_profile.bio|default:'' }}</textarea>
+                </div>
+            </div>
+        </div>
+
+        {# ---- Settings Panels ---- #}
+        <div class="col-lg-8">
+
+            {# Personal Information #}
+            <div class="bg-white p-4 rounded-4 shadow-sm border mb-4">
+                <h5 class="fw-bold mb-4 text-pink">
+                    <i class="bi bi-person-lines-fill me-2"></i>Personal Information
+                </h5>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="first-name" class="form-label small fw-bold text-muted">First Name</label>
+                        <input type="text" class="form-control bg-light border-0 py-2"
+                               id="first-name" name="first_name" value="{{ student_user.first_name|default:'' }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="last-name" class="form-label small fw-bold text-muted">Last Name</label>
+                        <input type="text" class="form-control bg-light border-0 py-2"
+                               id="last-name" name="last_name" value="{{ student_user.last_name|default:'' }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="middle-name" class="form-label small fw-bold text-muted">Middle Name</label>
+                        <input type="text" class="form-control bg-light border-0 py-2"
+                               id="middle-name" name="middle_name" value="{{ student_profile.middle_name|default:'' }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="student-id-display" class="form-label small fw-bold text-muted">Student ID (LRN)</label>
+                        <input type="text" class="form-control bg-light border-0 py-2"
+                               id="student-id-display" value="{{ student_id|default:request.user.username }}" disabled>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="email" class="form-label small fw-bold text-muted">Email Address</label>
+                        <input type="email" class="form-control bg-light border-0 py-2"
+                               id="email" name="email" value="{{ student_user.email|default:'' }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="year-level" class="form-label small fw-bold text-muted">Year Level</label>
+                        <input type="text" class="form-control bg-light border-0 py-2"
+                               id="year-level" value="Grade {{ student_year_level|default:'12' }} Senior High" disabled>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="strand" class="form-label small fw-bold text-muted">Academic Strand</label>
+                        <input type="text" class="form-control bg-light border-0 py-2"
+                               id="strand" value="{{ student_strand|default:'HUMSS' }}" disabled>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="section" class="form-label small fw-bold text-muted">Assigned Section</label>
+                        <input type="text" class="form-control bg-light border-0 py-2"
+                               id="section" value="{{ student_section|default:'—' }}" disabled>
+                    </div>
+                </div>
+            </div>
+
+            {# Security #}
+            <div class="bg-white p-4 rounded-4 shadow-sm border mb-4">
+                <h5 class="fw-bold mb-4 text-danger">
+                    <i class="bi bi-shield-lock-fill me-2"></i>Security
+                </h5>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="new-pw" class="form-label small fw-bold text-muted">New Password</label>
+                        <input type="password" class="form-control bg-light border-0 py-2"
+                               id="new-pw" name="new_password" placeholder="Leave blank to keep current" autocomplete="new-password">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="confirm-pw" class="form-label small fw-bold text-muted">Confirm Password</label>
+                        <input type="password" class="form-control bg-light border-0 py-2"
+                               id="confirm-pw" name="confirm_password" placeholder="Confirm new password" autocomplete="new-password">
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-end gap-3">
+                <a href="{% url 'student_dashboard' %}"
+                   class="btn btn-light rounded-pill px-4 fw-bold border" id="btn-discard">DISCARD</a>
+                <button type="submit" class="btn btn-pink px-5 shadow" id="btn-save-hero">
+                    SAVE PROFILE
+                </button>
+            </div>
+        </div>
+
+    </div>
+</form>
+
+<script>
+(function () {
+  const fileInput = document.getElementById('profile-image-input');
+  const cameraBtn = document.getElementById('btn-change-avatar');
+  const preview = document.getElementById('avatar-preview');
+  const placeholder = document.getElementById('avatar-placeholder');
+  const removeCheckbox = document.getElementById('remove-profile-image');
+
+  if (cameraBtn && fileInput) {
+    cameraBtn.addEventListener('click', function () {
+      fileInput.click();
+    });
+  }
+
+  if (fileInput) {
+    fileInput.addEventListener('change', function () {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file || !preview) return;
+      if (removeCheckbox) removeCheckbox.checked = false;
+      const url = URL.createObjectURL(file);
+      preview.src = url;
+      preview.classList.remove('d-none');
+      if (placeholder) placeholder.classList.add('d-none');
+    });
+  }
+})();
+</script>
+
+{% endblock %}

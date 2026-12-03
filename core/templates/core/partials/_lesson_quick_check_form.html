@@ -1,0 +1,33 @@
+<form method="POST" action="{% url 'submit_lesson_quick_check' lesson.id %}" class="border rounded-3 p-3 bg-light bg-opacity-75 mt-3">
+  {% csrf_token %}
+  <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+    <span class="fw-bold small text-uppercase text-muted">Quick Check</span>
+    <span class="badge bg-primary rounded-pill">2 Questions</span>
+  </div>
+  {% for question in lesson.quick_check_questions.all %}
+  <div class="{% if not forloop.first %}pt-3 mt-3 border-top{% endif %}">
+    <div class="fw-bold small mb-2">{{ forloop.counter }}. {{ question.text }}</div>
+    <div class="d-grid gap-2">
+      <label class="small">
+        <input type="radio" name="question_{{ question.id }}" value="A" required>
+        {{ question.option_a }}
+      </label>
+      <label class="small">
+        <input type="radio" name="question_{{ question.id }}" value="B" required>
+        {{ question.option_b }}
+      </label>
+      <label class="small">
+        <input type="radio" name="question_{{ question.id }}" value="C" required>
+        {{ question.option_c }}
+      </label>
+      <label class="small">
+        <input type="radio" name="question_{{ question.id }}" value="D" required>
+        {{ question.option_d }}
+      </label>
+    </div>
+  </div>
+  {% endfor %}
+  <button type="submit" class="btn btn-sm btn-primary rounded-pill px-3 mt-3 w-100">
+    Submit Quick Check
+  </button>
+</form>

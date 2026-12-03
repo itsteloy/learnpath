@@ -1,0 +1,180 @@
+{% extends 'core/base.html' %}
+{% load static %}
+
+{% comment %}
+   base_faculty.html
+   Faculty dashboard layout: fixed sidebar + scrollable main content area.
+   Child templates extend this and fill the page_content block.
+{% endcomment %}
+
+{% block body %}
+<div class="dashboard-wrapper">
+
+    {# ====== SIDEBAR ====== #}
+    <nav class="sidebar shadow-sm">
+        <div class="mb-5 text-center">
+            <h2 class="auth-title faculty-text" style="font-size: 1.5rem;">LDM LEARN PATH</h2>
+            <span class="badge rounded-pill bg-light text-primary border px-3">FACULTY MODE</span>
+        </div>
+
+        <a href="{% url 'faculty_dashboard' %}"
+           class="nav-link-gamified {% block nav_dashboard %}{% endblock %}">
+            <i class="bi bi-speedometer2"></i> Dashboard
+        </a>
+        <a href="{% url 'faculty_performance' %}"
+           class="nav-link-gamified {% block nav_performance %}{% endblock %}">
+            <i class="bi bi-graph-up-arrow"></i> Performance
+        </a>
+        <a href="{% url 'faculty_lessons' %}"
+           class="nav-link-gamified {% block nav_lessons %}{% endblock %}">
+            <i class="bi bi-book"></i> Lessons
+        </a>
+        <a href="{% url 'faculty_activities' %}"
+           class="nav-link-gamified {% block nav_activities %}{% endblock %}">
+            <i class="bi bi-controller"></i> Activities
+        </a>
+        <a href="{% url 'faculty_quizzes' %}" class="nav-link-gamified {% block nav_quizzes %}{% endblock %}">
+            <i class="bi bi-patch-question"></i> Quizzes
+        </a>
+        <a href="{% url 'faculty_submissions' %}"
+           class="nav-link-gamified {% block nav_submissions %}{% endblock %}">
+            <i class="bi bi-file-earmark-text"></i> Submissions
+        </a>
+        <a href="{% url 'faculty_generate_report' %}"
+           class="nav-link-gamified {% block nav_generate_report %}{% endblock %}">
+            <i class="bi bi-file-earmark-bar-graph"></i> Generate Report
+        </a>
+
+    </nav>
+
+    {# ====== MAIN CONTENT ====== #}
+    <main class="main-content">
+
+        {# ----- Top Header Bar ----- #}
+        <header class="d-flex justify-content-between align-items-center mb-5">
+            <div>
+                <h1 class="auth-title faculty-text mb-0">{% block page_heading %}WELCOME, {{ faculty_first_name|default:"INSTRUCTOR"|upper }}!{% endblock %}</h1>
+                <p class="text-muted">{% block page_subheading %}Here is what's happening in your classes today.{% endblock %}</p>
+            </div>
+
+            <div class="d-flex align-items-center gap-3">
+
+                <form method="POST" action="{% url 'select_academic_year' %}" class="d-flex align-items-center gap-2 mb-0">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <label for="faculty-ay-select" class="small text-muted mb-0 text-nowrap">AY</label>
+                    <select id="faculty-ay-select" name="academic_year_id"
+                            class="form-select form-select-sm shadow-sm border"
+                            style="min-width: 140px; border-radius: 999px;"
+                            onchange="this.form.submit()" aria-label="Select academic year">
+                        {% for ay in academic_years %}
+                        <option value="{{ ay.id }}" {% if current_academic_year and current_academic_year.id == ay.id %}selected{% endif %} {% if not ay.is_active %}disabled{% endif %}>
+                            {{ ay.label }}{% if ay.is_active %} ★{% else %} (inactive){% endif %}
+                        </option>
+                        {% empty %}
+                        <option value="">No years configured</option>
+                        {% endfor %}
+                    </select>
+                </form>
+
+                <form method="POST" action="{% url 'select_working_strand' %}" class="d-flex align-items-center gap-2 mb-0">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <label for="faculty-strand-select" class="small text-muted mb-0 text-nowrap">Strand</label>
+                    <select id="faculty-strand-select" name="strand"
+                            class="form-select form-select-sm shadow-sm border"
+                            style="min-width: 110px; border-radius: 999px;"
+                            onchange="this.form.submit()" aria-label="Select working strand">
+                        {% for value, label in strand_choices %}
+                        <option value="{{ value }}" {% if working_strand == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </form>
+
+                {# Notification Bell #}
+                <div class="dropdown">
+                    <div class="bg-white p-2 rounded-circle shadow-sm d-flex align-items-center
+                                justify-content-center position-relative"
+                         id="notificationDropdown" data-bs-toggle="dropdown"
+                         style="width: 45px; height: 45px; cursor: pointer;">
+                        <i class="bi bi-bell-fill text-muted h5 mb-0"></i>
+                        {% if unread_notification_count %}
+                        <span class="position-absolute top-0 start-100 translate-middle p-1
+                                     bg-danger border border-light rounded-circle">
+                            <span class="visually-hidden">New alerts</span>
+                        </span>
+                        {% endif %}
+                    </div>
+                    <ul class="dropdown-menu dropdown-menu-end border-0 shadow-lg mt-3"
+                        style="border-radius: 20px; min-width: 300px; padding: 15px;">
+                        <li class="px-3 py-2 d-flex justify-content-between align-items-center">
+                            <span class="fw-bold">Notifications</span>
+                            <span class="badge bg-soft text-primary border border-primary">{{ unread_notification_count|default:0 }} New</span>
+                        </li>
+                        <li><hr class="dropdown-divider"></li>
+                        {% for notification in notifications %}
+                        <li><a class="dropdown-item p-3 {% if not notification.is_read %}bg-light{% endif %}" href="{% url 'notification_open' notification.id %}">
+                            <div class="d-flex align-items-center">
+                                <div class="bg-light-primary p-2 rounded-circle me-3">
+                                    <i class="bi {{ notification.icon }} text-primary"></i>
+                                </div>
+                                <div>
+                                    <p class="mb-0 small"><strong>{{ notification.title }}</strong></p>
+                                    <small class="text-muted">{{ notification.message }}</small>
+                                    <div class="text-muted" style="font-size:.68rem;">{{ notification.created_at|timesince }} ago</div>
+                                </div>
+                            </div>
+                        </a></li>
+                        {% empty %}
+                        <li class="p-3 text-center text-muted small">No notifications yet.</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+
+                {# Profile Dropdown #}
+                <div class="dropdown">
+                    <div class="d-flex align-items-center bg-white p-2 rounded-pill shadow-sm"
+                         id="profileDropdown" data-bs-toggle="dropdown" style="cursor: pointer;">
+                        {% if faculty_profile.profile_image %}
+                            <img src="{{ faculty_profile.profile_image.url }}" class="rounded-circle me-2"
+                                 alt="{{ faculty_name }}'s Profile Photo" width="45" height="45" style="object-fit:cover;">
+                        {% else %}
+                            <span class="rounded-circle me-2 d-inline-flex align-items-center justify-content-center bg-light text-muted border"
+                                  style="width:45px;height:45px;" aria-hidden="true">
+                                <i class="bi bi-person-fill"></i>
+                            </span>
+                        {% endif %}
+                        <span class="fw-bold me-2">{{ faculty_name|default:"Instructor" }}</span>
+                        <i class="bi bi-chevron-down small me-2 text-muted"></i>
+                    </div>
+                    <ul class="dropdown-menu dropdown-menu-end border-0 shadow-lg mt-3"
+                        style="border-radius: 20px; min-width: 220px; padding: 10px;">
+                        <li>
+                            <a class="dropdown-item d-flex align-items-center py-2"
+                               href="{% url 'faculty_settings' %}">
+                                <i class="bi bi-person-gear me-2"></i> Settings
+                            </a>
+                        </li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li>
+                            <a class="dropdown-item d-flex align-items-center py-2 text-danger"
+                               href="{% url 'logout_user' %}">
+                                <i class="bi bi-box-arrow-left me-2"></i> Logout
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+
+            </div>
+        </header>
+
+        {# ====== PAGE-SPECIFIC CONTENT ====== #}
+        {% block page_content %}{% endblock %}
+
+    </main>
+</div>
+
+{% url 'faculty_login' as faculty_login_url %}
+{% url 'faculty_dashboard' as faculty_dashboard_url %}
+{% include 'core/partials/_auth_history_guard.html' with login_url=faculty_login_url dashboard_url=faculty_dashboard_url %}
+{% endblock %}

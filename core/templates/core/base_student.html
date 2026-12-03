@@ -1,0 +1,252 @@
+{% extends 'core/base.html' %}
+{% load static %}
+
+{% comment %}
+   base_student.html
+   Student dashboard layout: fixed sidebar + scrollable main content area.
+   Child templates extend this and fill the page_content block.
+{% endcomment %}
+
+{% block body %}
+<div class="dashboard-wrapper">
+
+    {# ====== SIDEBAR ====== #}
+    <nav class="sidebar shadow-sm">
+        <div class="mb-5 text-center">
+            <h2 class="auth-title text-pink" style="font-size: 1.3rem;">LDM LEARN PATH</h2>
+            <span class="badge rounded-pill bg-primary px-3 shadow-sm">STUDENT REALM</span>
+        </div>
+
+        <a href="{% url 'student_dashboard' %}"
+           class="nav-link-gamified {% block nav_dashboard %}{% endblock %}">
+            <i class="bi bi-house-door"></i> Home Base
+        </a>
+        <a href="{% url 'student_lessons' %}"
+           class="nav-link-gamified {% block nav_lessons %}{% endblock %}">
+            <i class="bi bi-play-circle"></i> Multimedia Lessons
+        </a>
+        <a href="{% url 'student_quizzes' %}"
+           class="nav-link-gamified {% block nav_quizzes %}{% endblock %}">
+            <i class="bi bi-controller"></i> Activities &amp; Quizzes
+        </a>
+        <a href="{% url 'student_progress' %}"
+           class="nav-link-gamified {% block nav_progress %}{% endblock %}">
+            <i class="bi bi-bar-chart-line"></i> My Progress
+        </a>
+        <a href="{% url 'student_recommendation' %}"
+           class="nav-link-gamified {% block nav_recommendation %}{% endblock %}">
+            <i class="bi bi-compass"></i> Career Path Finder
+        </a>
+
+        {# Squad unit card at the bottom of sidebar #}
+        <div class="mt-auto p-3 bg-white rounded-4 border shadow-sm" style="margin-top: auto;">
+            <small class="text-muted d-block fw-bold mb-2"
+                   style="font-size: 0.6rem; letter-spacing: 1px;">SQUAD UNIT</small>
+            <div class="d-flex align-items-center">
+                <div class="bg-primary text-white rounded-circle d-flex align-items-center
+                            justify-content-center me-2"
+                     style="width: 35px; height: 35px; font-family: 'Bungee';">{{ student_section|first|upper|default:'S' }}</div>
+                <div>
+                    <p class="mb-0 small fw-bold text-uppercase">{{ student_strand|default:'HUMSS' }} - {{ student_section|default:'Section' }}</p>
+                    <p class="mb-0 text-muted" style="font-size: 0.7rem;">G{{ student_year_level|default:'12' }} Senior High</p>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    {# ====== MAIN CONTENT ====== #}
+    <main class="main-content">
+
+        {# ----- Top Header Bar ----- #}
+        <header class="d-flex justify-content-between align-items-center mb-5">
+            <div>
+                <h1 class="auth-title mb-0" style="font-size: 1.8rem;">{% block page_heading %}READY FOR ADVENTURE?{% endblock %}</h1>
+                <p class="text-muted">{% block page_subheading %}Welcome back to the Command Center.{% endblock %}</p>
+            </div>
+
+            <div class="d-flex align-items-center gap-3">
+
+                {% if academic_year_label %}
+                <div class="bg-white p-2 rounded-pill shadow-sm d-flex align-items-center px-3 border"
+                     title="School-wide academic year">
+                    <span class="small text-muted me-2">AY</span>
+                    <span class="fw-bold text-dark">{{ academic_year_label }}</span>
+                </div>
+                {% endif %}
+
+                {# Gem / currency badge #}
+                <div class="bg-white p-2 rounded-pill shadow-sm d-flex align-items-center px-3 border">
+                    <span class="fw-bold text-primary">{{ student_xp|default:0 }} XP</span>
+                </div>
+
+                {# Companion pet pill (visible once a companion is unlocked) #}
+                {% if student_pet_unlocked %}
+                <a href="{% url 'student_progress' %}#pet-card-section"
+                   class="bg-white p-2 rounded-pill shadow-sm d-flex align-items-center px-3 border text-decoration-none"
+                   title="{{ student_pet.name }} the {{ student_pet.species }} - {{ student_pet.rarity }} companion">
+                    <img src="{% static student_pet.image %}" class="pet-header-pill me-2" alt="{{ student_pet.name }}">
+                    <span class="fw-bold small text-uppercase text-dark" style="letter-spacing:.5px;">{{ student_pet.name }}</span>
+                </a>
+                {% endif %}
+
+                {# Notification Bell #}
+                <div class="dropdown">
+                    <div class="bg-white p-2 rounded-circle shadow-sm d-flex align-items-center
+                                justify-content-center position-relative"
+                         id="notificationDropdown" data-bs-toggle="dropdown"
+                         style="width: 45px; height: 45px; cursor: pointer;">
+                        <i class="bi bi-bell-fill text-muted h5 mb-0"></i>
+                        {% if unread_notification_count %}
+                        <span class="position-absolute top-0 start-100 translate-middle p-1
+                                     bg-danger border border-light rounded-circle">
+                            <span class="visually-hidden">New alerts</span>
+                        </span>
+                        {% endif %}
+                    </div>
+                    <ul class="dropdown-menu dropdown-menu-end border-0 shadow-lg mt-3"
+                        style="border-radius: 20px; min-width: 300px; padding: 15px;">
+                        <li class="p-3 bg-pink text-white fw-bold auth-title shadow-sm d-flex justify-content-between align-items-center">
+                            <span>MISSION UPDATES</span>
+                            {% if unread_notification_count %}<span class="badge bg-light text-pink">{{ unread_notification_count }}</span>{% endif %}
+                        </li>
+                        {% for notification in notifications %}
+                        <li>
+                            <a class="dropdown-item p-3 border-bottom d-flex align-items-start gap-3 {% if not notification.is_read %}bg-soft-pink{% endif %}"
+                               href="{% url 'notification_open' notification.id %}">
+                                <div class="bg-light p-2 rounded-circle">
+                                    <i class="bi {{ notification.icon }} text-pink"></i>
+                                </div>
+                                <div>
+                                    <p class="mb-0 fw-bold small">{{ notification.title }}</p>
+                                    <small class="text-muted">{{ notification.message }}</small>
+                                    <div class="text-muted" style="font-size:.68rem;">{{ notification.created_at|timesince }} ago</div>
+                                </div>
+                            </a>
+                        </li>
+                        {% empty %}
+                        <li class="p-3 text-center text-muted small">No notifications yet.</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+
+                {# Profile Dropdown #}
+                <div class="dropdown">
+                    <div class="bg-white p-1 rounded-pill shadow-sm d-flex align-items-center pe-3 border"
+                         style="cursor: pointer;" data-bs-toggle="dropdown" aria-expanded="false">
+                        {% if student_profile.profile_image %}
+                            <img src="{{ student_profile.profile_image.url }}" class="rounded-circle me-2"
+                                 width="35" height="35" alt="{{ student_first_name }}'s Profile Photo">
+                        {% else %}
+                            <span class="rounded-circle me-2 d-inline-flex align-items-center justify-content-center bg-light text-muted border"
+                                  style="width:35px;height:35px;" aria-hidden="true">
+                                <i class="bi bi-person-fill"></i>
+                            </span>
+                        {% endif %}
+                        <span class="small fw-bold">{{ student_first_name|default:request.user.username }}</span>
+                        <i class="bi bi-chevron-down ms-2 small text-muted"></i>
+                    </div>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 mt-3 p-2"
+                        style="border-radius: 15px; min-width: 200px;">
+                        <li>
+                            <div class="px-3 py-2">
+                                <p class="mb-0 fw-bold small">{{ student_full_name|default:request.user.username }}</p>
+                                <p class="mb-0 text-muted" style="font-size: 0.7rem;">{{ student_strand|default:'HUMSS' }} - {{ student_section|default:'Section' }}</p>
+                            </div>
+                        </li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li>
+                            <a class="dropdown-item rounded-3 mb-1" href="{% url 'student_settings' %}">
+                                <i class="bi bi-gear me-2"></i> Settings
+                            </a>
+                        </li>
+                        <li>
+                            <a class="dropdown-item rounded-3 mb-1" href="{% url 'student_progress' %}">
+                                <i class="bi bi-person-bounding-box me-2"></i> View Profile
+                            </a>
+                        </li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li>
+                            <a class="dropdown-item rounded-3 text-danger" href="{% url 'logout_user' %}">
+                                <i class="bi bi-box-arrow-right me-2"></i> Logout
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+
+            </div>
+        </header>
+
+        {# ====== PAGE-SPECIFIC CONTENT ====== #}
+        {% block page_content %}{% endblock %}
+
+    </main>
+</div>
+
+{% if show_pet_reward_modal %}
+{# ====== Companion Pet Unlock Celebration ====== #}
+<div class="modal fade" id="petRewardModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content text-center p-4">
+            <div class="modal-body">
+                <span class="badge bg-warning text-dark fw-bold mb-3 px-3 py-2 rounded-pill">100% XP REACHED!</span>
+                <div class="mb-3">{% include 'core/partials/_pet_card.html' %}</div>
+                <h3 class="fw-bold mb-1" style="font-family:'Bungee', sans-serif; font-size:1.3rem;">
+                    Meet {{ student_pet.name }} the {{ student_pet.species }}!
+                </h3>
+                <p class="text-muted mb-4">{{ student_pet.tagline }}</p>
+                <a href="{% url 'student_progress' %}#pet-card-section"
+                   class="btn btn-warning text-dark fw-bold rounded-pill px-4" id="btnPetRewardClose">
+                    <i class="bi bi-stars me-1"></i> View Pet Card
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var modalEl = document.getElementById('petRewardModal');
+    if (!modalEl || !window.bootstrap) return;
+
+    var colors = ['#f4b400', '#ff6f91', '#5b8def', '#38c172', '#a55eea'];
+    function spawnConfetti() {
+        var layer = document.createElement('div');
+        layer.className = 'pet-reward-confetti';
+        for (var i = 0; i < 60; i++) {
+            var piece = document.createElement('span');
+            piece.style.left = Math.random() * 100 + 'vw';
+            piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+            piece.style.animationDuration = (2.5 + Math.random() * 1.5) + 's';
+            piece.style.animationDelay = (Math.random() * 0.6) + 's';
+            layer.appendChild(piece);
+        }
+        document.body.appendChild(layer);
+        setTimeout(function () { layer.remove(); }, 4500);
+    }
+
+    function markSeen() {
+        fetch("{% url 'mark_pet_reward_seen' %}", {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': "{{ csrf_token|escapejs }}",
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            keepalive: true
+        }).catch(function () {});
+    }
+
+    var modal = new bootstrap.Modal(modalEl);
+    modal.show();
+    spawnConfetti();
+
+    var closeBtn = document.getElementById('btnPetRewardClose');
+    if (closeBtn) closeBtn.addEventListener('click', markSeen);
+    modalEl.addEventListener('hidden.bs.modal', markSeen, { once: true });
+});
+</script>
+{% endif %}
+
+{% url 'student_login' as student_login_url %}
+{% url 'student_dashboard' as student_dashboard_url %}
+{% include 'core/partials/_auth_history_guard.html' with login_url=student_login_url dashboard_url=student_dashboard_url %}
+{% endblock %}

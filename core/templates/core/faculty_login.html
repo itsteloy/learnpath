@@ -1,0 +1,84 @@
+{% extends 'core/base.html' %}
+{% load static %}
+{% block body_class %}faculty-page{% endblock %}
+
+{% block title %}Faculty Login | LDM{% endblock %}
+{% block meta_description %}Faculty Command Center Authentication for LDM Learn Path.{% endblock %}
+
+{% block auth_head %}
+{% if user.is_authenticated and user.is_faculty %}
+<script>window.location.replace("{% url 'faculty_dashboard' %}");</script>
+{% endif %}
+{% endblock %}
+
+{% block body %}
+<div class="auth-container">
+    <div class="auth-card faculty-border">
+
+        <div class="mb-3">
+            <i class="bi bi-shield-lock-fill faculty-text" style="font-size:3rem;"></i>
+        </div>
+        <h2 class="auth-title faculty-text">FACULTY</h2>
+        <p class="text-muted mb-4">Command Center Authentication</p>
+
+        <form action="{% url 'faculty_login' %}" method="POST" id="faculty-login-form">
+            {% csrf_token %}
+
+            <div class="mb-3">
+                <label for="employee-id" class="form-label">EMPLOYEE ID / EMAIL</label>
+                <input type="text" class="form-control" id="employee-id"
+                       name="employee_id" placeholder="Enter ID"
+                       inputmode="numeric" pattern="[0-9]{7}" maxlength="7"
+                       title="Employee ID must be exactly 7 digits." required>
+            </div>
+
+            <div class="mb-3 password-toggle-wrapper">
+                <label for="student-password" class="form-label">PASSWORD</label>
+                <div class="position-relative">
+                    <input type="password" class="form-control pe-5" id="faculty-password" name="password" placeholder="••••••••"
+                        required>
+                    <button type="button" class="btn btn-link position-absolute top-50 end-0 translate-middle-y p-0 border-0"
+                        id="togglePasswordBtn" aria-label="Toggle password visibility">
+                        <img src="{% static 'core/img/hidden.png' %}" alt="Show password" id="togglePasswordIcon" height="20"
+                            style="padding-right: 10px;">
+                    </button>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-faculty" id="btn-faculty-login">
+                LOGIN TO HUB
+            </button>
+        </form>
+
+        <div class="mt-4">
+            <p class="small text-muted">
+                Need help? Contact the <a href="{% url 'index' %}" class="auth-link faculty-text">System Admin</a>
+                or return <a href="{% url 'index' %}" class="auth-link faculty-text">Home</a>.
+            </p>
+        </div>
+    </div>
+</div>
+
+{% include 'core/partials/_login_session_guard.html' %}
+
+<script>
+    (function () {
+        const toggleBtn = document.getElementById('togglePasswordBtn');
+        const passwordInput = document.getElementById('faculty-password');
+        const icon = document.getElementById('togglePasswordIcon');
+
+        if (!toggleBtn || !passwordInput || !icon) return;
+
+        toggleBtn.addEventListener('click', function (e) {
+            e.preventDefault(); // avoid any possible form submission
+            const isPassword = passwordInput.getAttribute('type') === 'password';
+            passwordInput.setAttribute('type', isPassword ? 'text' : 'password');
+            // Swap the image
+            icon.src = isPassword
+                ? "{% static 'core/img/show.png' %}"
+                : "{% static 'core/img/hidden.png' %}";
+            icon.alt = isPassword ? 'Hide password' : 'Show password';
+        });
+    })();
+</script>
+{% endblock %}

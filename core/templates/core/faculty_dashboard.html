@@ -1,0 +1,208 @@
+{% extends 'core/base_faculty.html' %}
+{% load static %}
+
+{% block title %}Faculty Dashboard | LDM Command Center{% endblock %}
+{% block meta_description %}Faculty command center overview - monitor students, quizzes, and class performance.{% endblock %}
+
+{% block nav_dashboard %}active{% endblock %}
+
+{% block page_heading %}WELCOME, {{ faculty_first_name|default:"INSTRUCTOR"|upper }}!{% endblock %}
+{% block page_subheading %}Here is what's happening in your classes today.{% endblock %}
+
+{% block page_content %}
+
+<form method="GET" class="performance-filter mb-4">
+    <style>
+        .performance-filter .form-select,
+        .performance-filter .btn-clear-filters {
+            height: 42px;
+            min-height: 42px;
+            line-height: 1.2;
+            padding-top: 0.5rem;
+            padding-bottom: 0.5rem;
+        }
+    </style>
+    <div class="d-flex flex-wrap align-items-end gap-3">
+        <div style="min-width: 160px; max-width: 200px; flex: 1 1 160px;">
+            <label for="grade-filter" class="form-label small fw-bold">Grade Level</label>
+            <select id="grade-filter" name="grade" class="form-select rounded-pill"
+                onchange="document.getElementById('section-filter').value=''; this.form.submit();">
+                <option value="">All Levels</option>
+                <option value="11" {% if grade_filter == '11' %}selected{% endif %}>Grade 11</option>
+                <option value="12" {% if grade_filter == '12' %}selected{% endif %}>Grade 12</option>
+            </select>
+        </div>
+        <div style="min-width: 200px; max-width: 280px; flex: 1 1 200px;">
+            <label for="section-filter" class="form-label small fw-bold">Section</label>
+            <select id="section-filter" name="section" class="form-select rounded-pill"
+                onchange="this.form.submit();">
+                <option value="">All Sections</option>
+                {% for section in section_options %}
+                <option value="{{ section.id }}"
+                    data-year="{{ section.year_level }}"
+                    {% if section_filter == section.id|stringformat:"s" %}selected{% endif %}>
+                    {{ section }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        {% if grade_filter or section_filter %}
+        <div>
+            <label class="form-label small fw-bold invisible user-select-none d-block" aria-hidden="true">&nbsp;</label>
+            <a href="{% url 'faculty_dashboard' %}"
+               class="btn btn-outline-secondary rounded-pill fw-bold px-4 btn-clear-filters d-inline-flex align-items-center justify-content-center">
+                Clear
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</form>
+
+<div class="row g-4 mb-5">
+    <div class="col-md-3">
+        <a class="stat-card d-block text-decoration-none text-reset h-100" href="{{ dashboard_performance_url }}">
+            <div class="stat-icon"><i class="bi bi-people-fill"></i></div>
+            <h3 class="h2 fw-bold">{{ dashboard_total_students }}</h3>
+            <p class="text-muted mb-0">Total Students</p>
+        </a>
+    </div>
+    <div class="col-md-3">
+        <a class="stat-card d-block text-decoration-none text-reset h-100" href="{{ dashboard_performance_url }}">
+            <div class="stat-icon"><i class="bi bi-trophy-fill"></i></div>
+            <h3 class="h2 fw-bold">{{ dashboard_avg_performance|floatformat:2 }}%</h3>
+            <p class="text-muted mb-0">Avg. Performance</p>
+        </a>
+    </div>
+    <div class="col-md-3">
+        <a class="stat-card d-block text-decoration-none text-reset h-100" href="{% url 'faculty_quizzes' %}">
+            <div class="stat-icon"><i class="bi bi-journal-check"></i></div>
+            <h3 class="h2 fw-bold">{{ dashboard_active_quizzes }}</h3>
+            <p class="text-muted mb-0">Active Quizzes</p>
+        </a>
+    </div>
+    <div class="col-md-3">
+        <a class="stat-card d-block text-decoration-none text-reset h-100" href="{% url 'faculty_lessons' %}">
+            <div class="stat-icon"><i class="bi bi-star-fill"></i></div>
+            <h3 class="h2 fw-bold">{{ dashboard_lesson_engagement }}%</h3>
+            <p class="text-muted mb-0">Lesson Engagement</p>
+        </a>
+    </div>
+</div>
+
+<div class="row g-4 mb-5">
+    <div class="col-lg-4">
+        {% include 'core/partials/_at_risk_students.html' %}
+    </div>
+
+    <div class="col-lg-5">
+        <div class="bg-white p-4 rounded-4 shadow-sm h-100 border-top border-4 border-primary">
+            <h5 class="fw-bold mb-4">Class Learning Gaps</h5>
+            {% if dashboard_learning_gaps %}
+                {% for gap in dashboard_learning_gaps %}
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="small fw-bold">
+                            {{ gap.title }}
+                        </span>
+                        <span class="small text-muted">{{ gap.mastery }}% Mastery</span>
+                    </div>
+                    <div class="progress" style="height:8px;">
+                        <div class="progress-bar {% if gap.mastery < 50 %}bg-danger{% elif gap.mastery <= 75 %}bg-warning{% else %}bg-primary{% endif %}" style="width:{{ gap.mastery }}%"></div>
+                    </div>
+                    <div class="small text-muted mt-1">
+                        Grade {{ gap.year_level }} &bull; {{ gap.quarter }}
+                        &bull; Quiz {{ gap.quiz_average|floatformat:2 }}%
+                        &bull; Activity {{ gap.activity_average|floatformat:2 }}%
+                        &bull; {{ gap.student_count }} student{{ gap.student_count|pluralize }}
+                    </div>
+                </div>
+                {% endfor %}
+                <p class="small text-muted mt-4">
+                    <i class="bi bi-info-circle me-1"></i>
+                    Subjects are ranked from lowest mastery based on quiz and activity performance.
+                </p>
+            {% else %}
+                <div class="text-center text-muted py-4">
+                    <i class="bi bi-clipboard-data display-5 opacity-25"></i>
+                    <p class="mb-0 mt-2">No subject performance data yet.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-lg-3">
+        <div class="bg-white p-4 rounded-4 shadow-sm h-100 border-top border-4 border-info">
+            <h5 class="fw-bold mb-4">Class Records</h5>
+            <a class="report-btn mb-2 text-decoration-none" href="{% url 'faculty_submissions' %}">
+                <span><i class="bi bi-clipboard-check me-2"></i> Quiz Attempts</span>
+                <strong>{{ dashboard_quiz_attempts }}</strong>
+            </a>
+            <a class="report-btn mb-2 text-decoration-none" href="{% url 'faculty_submissions' %}">
+                <span><i class="bi bi-inbox me-2"></i> Activity Submissions</span>
+                <strong>{{ dashboard_activity_submissions }}</strong>
+            </a>
+            <a class="report-btn text-decoration-none" href="{% url 'faculty_lessons' %}">
+                <span><i class="bi bi-play-circle me-2"></i> Lesson Completions</span>
+                <strong>{{ dashboard_lesson_completion_count }}</strong>
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="bg-white p-4 rounded-4 shadow-sm h-100 border-bottom border-4 border-primary">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h4 class="fw-bold mb-0">Student Performance Overview</h4>
+                <a href="{{ dashboard_performance_url }}" class="btn btn-sm btn-outline-primary rounded-pill px-3">View Leaderboard</a>
+            </div>
+            <div class="p-4 rounded-4" style="background:#fcfaff; border:1px solid #ece6f7;">
+                <div class="row g-4 align-items-center">
+                    <div class="col-md-4 text-center">
+                        <div class="display-5 fw-bold text-primary">{{ dashboard_avg_performance|floatformat:2 }}%</div>
+                        <div class="text-muted">Class final average</div>
+                        <div class="small text-muted mt-2">{{ dashboard_total_students }} handled student{{ dashboard_total_students|pluralize }}</div>
+                    </div>
+                    <div class="col-md-8">
+                        {% for band in dashboard_performance_distribution %}
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between small fw-bold mb-1">
+                                <span>{{ band.label }}</span>
+                                <span>{{ band.count }} student{{ band.count|pluralize }}</span>
+                            </div>
+                            <div class="progress" style="height:10px;">
+                                <div class="progress-bar {{ band.class }}" style="width:{{ band.percent }}%"></div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="bg-white p-4 rounded-4 shadow-sm h-100 border-bottom border-4 border-warning">
+            <h4 class="fw-bold mb-4">Recent Quizzes</h4>
+            <ul class="list-unstyled">
+                {% for quiz in dashboard_recent_quizzes %}
+                <li class="mb-3 border-bottom pb-2">
+                    <div class="d-flex justify-content-between gap-2">
+                        <a class="fw-bold text-dark text-decoration-none" href="{% url 'faculty_quiz_edit' quiz.id %}">{{ quiz.title }}</a>
+                        <span class="badge {% if quiz.status == 'ACTIVE' %}bg-success{% else %}bg-secondary{% endif %}">{{ quiz.status }}</span>
+                    </div>
+                    <div class="small text-muted mt-1">
+                        {{ quiz.dashboard_attempt_count }} attempt{{ quiz.dashboard_attempt_count|pluralize }}
+                        &bull;
+                        {{ quiz.dashboard_mastery }}% mastery
+                    </div>
+                </li>
+                {% empty %}
+                <li class="text-muted text-center py-4">No quizzes created yet.</li>
+                {% endfor %}
+            </ul>
+            <a href="{% url 'faculty_quizzes' %}" class="btn btn-sm btn-outline-warning rounded-pill px-3">Manage Quizzes</a>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

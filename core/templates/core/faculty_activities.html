@@ -1,0 +1,585 @@
+{% extends 'core/base_faculty.html' %}
+{% load static %}
+
+{% block title %}Interactive activities | LDM Faculty{% endblock %}
+{% block meta_description %}Assign creative writing, drawing uploads, and other open-ended tasks for students.{% endblock %}
+{% block nav_activities %}active{% endblock %}
+{% block page_heading %}INTERACTIVE ACTIVITIES{% endblock %}
+{% block page_subheading %}Students submit writing or upload images from their Quest Log.{% endblock %}
+
+{% block page_content %}
+
+<style>
+  .curriculum-stage{min-height:52vh;display:flex;flex-direction:column;justify-content:center;padding:1rem 0 3rem}
+  .curriculum-title{font-weight:900;color:#3b3344;margin:0 0 1.5rem;font-size:clamp(1.35rem,2.4vw,2rem)}
+  .curriculum-kicker{font-size:.72rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#1a7c5e;margin-bottom:.4rem}
+  .grade-grid,.semester-grid{display:grid;grid-template-columns:repeat(2,minmax(260px,420px));gap:1.5rem;justify-content:center;width:100%}
+  .grade-card,.semester-card{min-height:210px;background:#fff;border:1px solid #ece6f7;border-radius:24px;color:#3b3344;text-decoration:none;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.5rem 1.75rem;box-shadow:0 18px 42px rgba(26,124,94,.10);transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+  .grade-card:hover,.semester-card:hover{color:#3b3344;transform:translateY(-4px);border-color:#b7e0d1;box-shadow:0 22px 50px rgba(26,124,94,.18)}
+  .grade-main,.semester-main{min-width:0}
+  .grade-title,.semester-title{font-family:'Bungee',sans-serif;font-size:clamp(1.55rem,2.6vw,2.25rem);line-height:1.08;letter-spacing:0}
+  .grade-subtitle,.semester-subtitle{color:#7b8794;font-weight:700;margin-top:.45rem}
+  .grade-icon,.semester-icon{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;background:linear-gradient(135deg,#67c89a,#1a7c5e);color:#fff;font-size:1.8rem;flex:0 0 auto}
+  .grade-card.grade-12 .grade-icon{background:linear-gradient(135deg,#1a7c5e,#114032)}
+  .subject-list{display:grid;grid-template-columns:1fr;gap:1rem}
+  .subject-row{min-height:88px;background:#fff;border:1px solid #ece6f7;border-left:7px solid:#b7e0d1;border-radius:18px;color:#3b3344;text-decoration:none;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 1.35rem;box-shadow:0 12px 28px rgba(40,49,59,.06);font-weight:900;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+  .subject-row:hover{color:#3b3344;transform:translateX(4px);border-left-color:#1a7c5e;box-shadow:0 16px 36px rgba(26,124,94,.13)}
+  .subject-name{font-size:clamp(1rem,1.7vw,1.35rem);line-height:1.25}
+  .subject-open{color:#1a7c5e;font-size:1.25rem}
+  .workspace-subject{cursor:default;border-left-color:#1a7c5e}
+  .workspace-subject:hover{transform:none}
+  @media (max-width:991px){.grade-grid,.semester-grid{grid-template-columns:1fr}.grade-card,.semester-card{min-height:170px}}
+  @media (max-width:575px){.grade-card,.semester-card{padding:1.2rem}.grade-icon,.semester-icon{width:54px;height:54px;border-radius:16px}.subject-row{align-items:flex-start}.subject-open{display:none}}
+</style>
+
+{% if not selected_grade %}
+<section class="curriculum-stage">
+  <div class="grade-grid">
+    <a href="?grade=11" class="grade-card">
+      <span class="grade-main">
+        <span class="curriculum-kicker d-block">Senior High</span>
+        <span class="grade-title d-block">Grade 11</span>
+        <span class="grade-subtitle d-block">Core subjects and first-year tracks</span>
+      </span>
+      <span class="grade-icon"><i class="bi bi-mortarboard-fill"></i></span>
+    </a>
+    <a href="?grade=12" class="grade-card grade-12">
+      <span class="grade-main">
+        <span class="curriculum-kicker d-block">Senior High</span>
+        <span class="grade-title d-block">Grade 12</span>
+        <span class="grade-subtitle d-block">Advanced subjects and applied tracks</span>
+      </span>
+      <span class="grade-icon"><i class="bi bi-award-fill"></i></span>
+    </a>
+  </div>
+</section>
+{% elif not selected_quarter %}
+<section class="curriculum-stage">
+  {% url 'faculty_activities' as faculty_activities_url %}
+  {% include 'core/partials/_curriculum_back.html' with back_url=faculty_activities_url back_label="Back to grades" theme="faculty" %}
+  <div class="curriculum-kicker">Grade {{ selected_grade }}</div>
+  <h2 class="curriculum-title">Choose Quarter</h2>
+  <div class="semester-grid">
+    <a href="?grade={{ selected_grade }}&quarter=FIRST" class="semester-card">
+      <span class="semester-main">
+        <span class="semester-title d-block">1st Quarter</span>
+        <span class="semester-subtitle d-block">Open 1st quarter subjects</span>
+      </span>
+      <span class="semester-icon"><i class="bi bi-calendar2-week-fill"></i></span>
+    </a>
+    <a href="?grade={{ selected_grade }}&quarter=SECOND" class="semester-card">
+      <span class="semester-main">
+        <span class="semester-title d-block">2nd Quarter</span>
+        <span class="semester-subtitle d-block">Open 2nd quarter subjects</span>
+      </span>
+      <span class="semester-icon"><i class="bi bi-calendar2-check-fill"></i></span>
+    </a>
+    <a href="?grade={{ selected_grade }}&quarter=THIRD" class="semester-card">
+      <span class="semester-main">
+        <span class="semester-title d-block">3rd Quarter</span>
+        <span class="semester-subtitle d-block">Open 3rd quarter subjects</span>
+      </span>
+      <span class="semester-icon"><i class="bi bi-calendar2-month-fill"></i></span>
+    </a>
+    <a href="?grade={{ selected_grade }}&quarter=FOURTH" class="semester-card">
+      <span class="semester-main">
+        <span class="semester-title d-block">4th Quarter</span>
+        <span class="semester-subtitle d-block">Open 4th quarter subjects</span>
+      </span>
+      <span class="semester-icon"><i class="bi bi-calendar2-event-fill"></i></span>
+    </a>
+  </div>
+</section>
+{% elif not selected_subject %}
+<section class="curriculum-stage justify-content-start py-5">
+  {% url 'faculty_activities' as faculty_activities_url %}
+  {% include 'core/partials/_curriculum_back.html' with back_url=faculty_activities_url|add:"?grade="|add:selected_grade back_label="Back to quarters" theme="faculty" %}
+  <div class="curriculum-kicker">Grade {{ selected_grade }}</div>
+  <h2 class="curriculum-title">{% if selected_quarter == "FIRST" %}1st Quarter{% elif selected_quarter == "SECOND" %}2nd Quarter{% elif selected_quarter == "THIRD" %}3rd Quarter{% else %}4th Quarter{% endif %}</h2>
+  {% include 'core/partials/_faculty_create_subject.html' with next_path=request.get_full_path %}
+  <div class="subject-list">
+    {% for subject in quarter_subjects %}
+    <div class="d-flex align-items-center gap-2 mb-2">
+      <a href="?grade={{ selected_grade }}&quarter={{ selected_quarter }}&subject={{ subject.id }}&open=create" class="subject-row flex-grow-1 mb-0">
+        <span class="subject-name">{{ subject.name }}</span>
+        <span class="subject-open"><i class="bi bi-arrow-right-circle-fill"></i></span>
+      </a>
+      <form method="POST" action="{% url 'faculty_archive_subject' subject.id %}" class="flex-shrink-0"
+            onsubmit="return confirm('Archive this subject? It will be hidden from the curriculum picker.');">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button type="submit" class="btn btn-sm btn-outline-secondary rounded-pill" title="Archive subject">
+          <i class="bi bi-archive"></i>
+        </button>
+      </form>
+    </div>
+    {% empty %}
+    <div class="empty-state text-muted py-4 text-center">
+      No subjects yet. Create one to get started.
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if selected_subject %}
+{% url 'faculty_activities' as faculty_activities_url %}
+{% include 'core/partials/_curriculum_back.html' with back_url=faculty_activities_url|add:"?grade="|add:selected_grade|add:"&quarter="|add:selected_quarter back_label="Back to subjects" theme="faculty" %}
+<section class="mb-4">
+  <div class="subject-row workspace-subject">
+    <span>
+      <span class="curriculum-kicker d-block">Grade {{ selected_grade }} · {% if selected_quarter == "FIRST" %}1st Quarter{% elif selected_quarter == "SECOND" %}2nd Quarter{% elif selected_quarter == "THIRD" %}3rd Quarter{% else %}4th Quarter{% endif %}</span>
+      <span class="subject-name">{{ selected_subject.name }}</span>
+    </span>
+    <span class="subject-open"><i class="bi bi-folder2-open"></i></span>
+  </div>
+</section>
+<div class="faculty-toolbar card border-0 shadow-sm rounded-4 p-3 p-md-4 mb-4">
+  <div class="d-flex flex-column flex-md-row align-items-stretch align-items-md-center justify-content-md-between gap-3">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <span class="badge bg-primary rounded-pill px-3 py-2 fs-6">{{ activities|length }} activit{{ activities|length|pluralize:"y,ies" }}</span>
+      <span class="text-muted small d-none d-sm-inline">Writing prompts, art uploads, and open responses.</span>
+    </div>
+    <button type="button" class="btn btn-faculty px-4 py-2 rounded-pill fw-bold order-first order-md-last w-100 w-md-auto subject-add-btn"
+            data-bs-toggle="modal" data-bs-target="#createActivityModal">
+      <i class="bi bi-plus-lg me-2"></i><span class="d-none d-sm-inline">New </span>Activity
+    </button>
+  </div>
+</div>
+{% endif %}
+
+{% if activities %}
+<div class="row g-4">
+  {% for act in activities %}
+  <div class="col-12 subject-content-item" data-subject-id="{{ act.subject_id|default:'' }}">
+    <div class="mission-card card border-0 shadow-sm rounded-4 overflow-hidden border-start border-primary border-4">
+      <div class="card-body p-3 p-md-4">
+        <div class="row g-4 align-items-lg-center">
+          <div class="col-12 col-lg">
+            <div class="d-flex flex-wrap gap-2 mb-2">
+              <span class="badge bg-secondary">{{ act.get_activity_type_display }}</span>
+              <span class="badge {% if act.status == 'ACTIVE' %}bg-success{% else %}bg-secondary{% endif %}">{{ act.status }}</span>
+              <span class="badge bg-dark">G{{ act.target_year_level }}</span>
+              {% if act.subject %}<span class="badge bg-info text-dark">{{ act.subject.name }}</span>{% endif %}
+              {% if act.section_labels %}
+              <span class="badge bg-primary">{{ act.section_labels|join:", " }}</span>
+              {% else %}
+              <span class="badge bg-warning text-dark">No sections</span>
+              {% endif %}
+            </div>
+            <h4 class="fw-bold mb-2">{{ act.title }}</h4>
+            <p class="text-muted small mb-2">{{ act.description|default:"No short description."|truncatechars:160 }}</p>
+            {% if act.instructions %}
+            <p class="small mb-0 border-start border-3 ps-3 text-secondary">{{ act.instructions|truncatechars:200 }}</p>
+            {% endif %}
+            <div class="small text-muted mt-2"><i class="bi bi-lightning-charge me-1"></i>{{ act.xp_reward }} XP reward</div>
+          </div>
+          <div class="col-12 col-lg-auto">
+            <div class="d-flex flex-column flex-sm-row flex-wrap gap-2 justify-content-lg-end align-items-stretch">
+              <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3"
+                      data-bs-toggle="modal" data-bs-target="#editActivityModal{{ act.id }}">
+                <i class="bi bi-pencil me-1"></i>Edit
+              </button>
+              <form method="POST" action="{% url 'faculty_activity_toggle' act.id %}" class="d-flex flex-grow-1 flex-sm-grow-0">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm rounded-pill flex-grow-1
+                  {% if act.status == 'ACTIVE' %}btn-outline-warning{% else %}btn-outline-success{% endif %}">
+                  <i class="bi {% if act.status == 'ACTIVE' %}bi-pause-fill{% else %}bi-play-fill{% endif %} me-1"></i>
+                  {% if act.status == 'ACTIVE' %}Draft{% else %}Publish{% endif %}
+                </button>
+              </form>
+              <form method="POST" action="{% url 'faculty_activity_delete' act.id %}" class="d-flex flex-grow-1 flex-sm-grow-0"
+                    onsubmit="return confirm('Delete this activity?')">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill flex-grow-1">
+                  <i class="bi bi-trash me-1"></i>Delete
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="editActivityModal{{ act.id }}" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable mx-2 mx-sm-auto">
+      <div class="modal-content border-0 shadow" style="border-radius:24px;">
+        <div class="modal-header border-0 p-4">
+          <h5 class="modal-title auth-title faculty-text">EDIT ACTIVITY</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form method="POST" action="{% url 'faculty_activity_edit' act.id %}" enctype="multipart/form-data">
+          {% csrf_token %}
+          <input type="hidden" name="subject_id" value="{{ act.subject_id|default:'' }}" class="subject-id-field">
+          <div class="modal-body p-4 pt-0">
+            <div class="row g-3">
+              <div class="col-12">
+                <label class="form-label fw-bold">TITLE <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" name="title" value="{{ act.title }}" required>
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-bold">SHORT DESCRIPTION</label>
+                <input type="text" class="form-control" name="description" value="{{ act.description }}">
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-bold">INSTRUCTIONS FOR STUDENTS</label>
+                <textarea class="form-control" name="instructions" rows="4" placeholder="Prompt: what should they write or draw?">{{ act.instructions }}</textarea>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-bold">ACTIVITY TYPE</label>
+                <select class="form-select activity-type-select" name="activity_type" data-quiz-file-target="edit-quiz-file-field-{{ act.id }}">
+                  <option value="CREATIVE_WRITING" {% if act.activity_type == 'CREATIVE_WRITING' %}selected{% endif %}>Creative writing</option>
+                  <option value="DRAWING" {% if act.activity_type == 'DRAWING' %}selected{% endif %}>Drawing / image upload</option>
+                  <option value="FILE_QUIZ" {% if act.activity_type == 'FILE_QUIZ' %}selected{% endif %}>File quiz (PDF + answer upload)</option>
+                  <option value="OTHER" {% if act.activity_type == 'OTHER' %}selected{% endif %}>Open response (text and/or image)</option>
+                </select>
+              </div>
+              <div class="col-md-6 activity-quiz-file-field" id="edit-quiz-file-field-{{ act.id }}">
+                <label class="form-label fw-bold">PDF QUIZ FILE</label>
+                {% if act.quiz_file %}
+                <p class="small mb-2">Current file: <a href="{{ act.quiz_file.url }}" target="_blank" rel="noopener">View PDF quiz</a></p>
+                {% endif %}
+                <input type="file" class="form-control" name="quiz_file" accept="application/pdf,.pdf">
+                <div class="form-text">Required when Activity Type is File quiz. Leave empty to keep the current PDF.</div>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label fw-bold">TARGET YEAR</label>
+                <select class="form-select" name="year_level" id="edit-act-year-{{ act.id }}">
+                  <option value="ALL" {% if act.target_year_level == 'ALL' %}selected{% endif %}>All Levels</option>
+                  <option value="11" {% if act.target_year_level == '11' %}selected{% endif %}>Grade 11</option>
+                  <option value="12" {% if act.target_year_level == '12' %}selected{% endif %}>Grade 12</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-bold">TARGET SECTIONS</label>
+                <div class="row g-2">
+                  <div class="col-9">
+                    <select id="edit-act-section-select-{{ act.id }}" class="form-select">
+                      <option value="">Select a section</option>
+                      {% for section in faculty_sections %}
+                      <option value="{{ section.id }}" data-year="{{ section.year_level }}" {% if section.id in act.section_ids %}disabled{% endif %}>{{ section }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="col-3 d-grid">
+                    <button type="button" id="edit-add-section-btn-{{ act.id }}" class="btn btn-outline-primary rounded-pill">Add</button>
+                  </div>
+                  <div class="col-12">
+                    <div class="border rounded-3 p-3" id="edit-assigned-sections-list-{{ act.id }}">
+                      <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-bold">Assigned Sections</span>
+                        <small class="text-muted">Select target classes for this activity</small>
+                      </div>
+                      {% for section in act.sections.all %}
+                      <div class="d-flex align-items-center justify-content-between gap-2 py-2 border-bottom" data-section-id="{{ section.id }}" data-year="{{ section.year_level }}">
+                        <div><strong>{{ section }}</strong></div>
+                        <div class="d-flex align-items-center gap-2">
+                          <input type="hidden" name="section_ids" value="{{ section.id }}">
+                          <button type="button" class="btn btn-sm btn-outline-danger remove-section-btn">Remove</button>
+                        </div>
+                      </div>
+                      {% endfor %}
+                      <div id="edit-assigned-sections-placeholder-{{ act.id }}" class="text-muted py-3 text-center" {% if act.section_labels %}style="display:none;"{% endif %}>
+                        No sections assigned yet.
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="form-text">Leave unassigned to publish to all assigned sections for the selected year level.</div>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label fw-bold">XP REWARD</label>
+                <input type="number" class="form-control" name="xp_reward" value="{{ act.xp_reward }}" min="0">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label fw-bold">REQUIRED XP TO UNLOCK</label>
+                <input type="number" class="form-control" name="required_xp_to_unlock" value="{{ act.required_xp_to_unlock }}" min="0">
+              </div>
+              <div class="col-12">
+                <div class="form-check form-switch">
+                  <input class="form-check-input" type="checkbox" id="pub-act-{{ act.id }}"
+                         {% if act.status == 'ACTIVE' %}checked{% endif %}
+                         onchange="this.form.elements['status'].value = this.checked ? 'ACTIVE' : 'DRAFT'">
+                  <label class="form-check-label fw-bold" for="pub-act-{{ act.id }}">Published (visible on Quest Log)</label>
+                </div>
+                <input type="hidden" name="status" value="{{ act.status }}">
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer border-0 pt-0 px-4 pb-4 flex-column flex-sm-row gap-2">
+            <button type="button" class="btn btn-outline-secondary rounded-pill w-100 w-sm-auto" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-faculty rounded-pill px-4 flex-grow-1 flex-sm-grow-0">Save activity</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+<div id="subject-empty-prompt" class="text-center py-5 d-none">
+  <i class="bi bi-brush display-1 text-muted opacity-25"></i>
+  <h4 class="fw-bold text-muted mt-3">Add your first activity</h4>
+  <p class="text-muted">This subject has no activities yet.</p>
+</div>
+{% else %}
+{% if selected_subject %}
+<div class="text-center py-5">
+  <i class="bi bi-brush display-1 text-muted opacity-25"></i>
+  <h4 class="fw-bold text-muted mt-3">No Activities Yet</h4>
+  <p class="text-muted">Use <strong>New Activity</strong> above to add a writing or drawing task.</p>
+</div>
+{% endif %}
+{% endif %}
+
+<div class="modal fade" id="createActivityModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable mx-2 mx-sm-auto" style="max-height: 90vh;">
+    <div class="modal-content border-0 shadow" style="border-radius:24px; max-height: 100vh;">
+      <div class="modal-header border-0 p-4">
+        <h5 class="modal-title auth-title faculty-text">NEW INTERACTIVE ACTIVITY</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{% url 'faculty_activity_create' %}" enctype="multipart/form-data">
+        {% csrf_token %}
+        <input type="hidden" name="subject_id" id="create-activity-subject-id" class="subject-id-field" value="{{ selected_subject.id|default:'' }}">
+        <div class="modal-body p-4 pt-0" style="max-height: calc(90vh - 200px); overflow-y: auto;">
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label fw-bold">TITLE <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" name="title" placeholder="e.g. Editorial cartoon on climate" required>
+          </div>
+          <div class="col-12">
+            <label class="form-label fw-bold">SHORT DESCRIPTION</label>
+            <input type="text" class="form-control" name="description" placeholder="One line for the quest list">
+          </div>
+          <div class="col-12">
+            <label class="form-label fw-bold">INSTRUCTIONS FOR STUDENTS</label>
+            <textarea class="form-control" name="instructions" rows="4" placeholder="Full prompt: format, length, theme, or what to upload"></textarea>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-bold">ACTIVITY TYPE</label>
+            <select class="form-select activity-type-select" name="activity_type" data-quiz-file-target="create-quiz-file-field">
+              <option value="CREATIVE_WRITING">Creative writing</option>
+              <option value="DRAWING">Drawing / image upload</option>
+              <option value="FILE_QUIZ">File quiz (PDF + answer upload)</option>
+              <option value="OTHER">Open response (text and/or image)</option>
+            </select>
+          </div>
+          <div class="col-md-6 activity-quiz-file-field" id="create-quiz-file-field">
+            <label class="form-label fw-bold">PDF QUIZ FILE</label>
+            <input type="file" class="form-control" name="quiz_file" accept="application/pdf,.pdf">
+            <div class="form-text">Required when Activity Type is File quiz. Students will view this PDF before uploading answers.</div>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-bold">TARGET YEAR</label>
+            <select class="form-select" name="year_level" id="create-act-year">
+              <option value="ALL">All Levels</option>
+              <option value="11">Grade 11</option>
+              <option value="12">Grade 12</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-bold">TARGET SECTIONS</label>
+            <div class="row g-2">
+              <div class="col-9">
+                <select id="create-act-section-select" class="form-select">
+                  <option value="">Select a section</option>
+                  {% for section in faculty_sections %}
+                  <option value="{{ section.id }}" data-year="{{ section.year_level }}">{{ section }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-3 d-grid">
+                <button type="button" id="create-add-section-btn" class="btn btn-outline-primary rounded-pill">Add</button>
+              </div>
+              <div class="col-12">
+                <div class="border rounded-3 p-3" id="create-assigned-sections-list">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="fw-bold">Assigned Sections</span>
+                    <small class="text-muted">Select target classes for this activity</small>
+                  </div>
+                  <div id="create-assigned-sections-placeholder" class="text-muted py-3 text-center">
+                    No sections assigned yet.
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="form-text">Leave unassigned to publish to all assigned sections for the selected year level.</div>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-bold">XP REWARD</label>
+            <input type="number" class="form-control" name="xp_reward" value="100" min="0">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-bold">REQUIRED XP TO UNLOCK</label>
+            <input type="number" class="form-control" name="required_xp_to_unlock" value="0" min="0">
+          </div>
+          <div class="col-12">
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="create-act-publish"
+                     onchange="this.form.elements['status'].value = this.checked ? 'ACTIVE' : 'DRAFT'">
+              <label class="form-check-label fw-bold" for="create-act-publish">Publish immediately</label>
+            </div>
+            <input type="hidden" name="status" value="DRAFT">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer border-0 pt-0 px-4 pb-4 flex-column flex-sm-row gap-2">
+        <button type="button" class="btn btn-outline-secondary rounded-pill w-100 w-sm-auto" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-faculty rounded-pill px-4 flex-grow-1 flex-sm-grow-0">Create activity</button>
+      </div>
+      </form>
+    </div>
+  </div>
+</div>
+<script>
+function bindActivityTypeToggle(select) {
+  const target = document.getElementById(select.dataset.quizFileTarget);
+  if (!target) return;
+  const fileInput = target.querySelector('input[type="file"]');
+
+  function syncQuizFileField() {
+    const isFileQuiz = select.value === 'FILE_QUIZ';
+    target.classList.toggle('d-none', !isFileQuiz);
+    if (fileInput) {
+      fileInput.disabled = !isFileQuiz;
+      if (!isFileQuiz) {
+        fileInput.value = '';
+      }
+    }
+  }
+
+  select.addEventListener('change', syncQuizFileField);
+  syncQuizFileField();
+}
+
+document.querySelectorAll('.activity-type-select').forEach(bindActivityTypeToggle);
+
+function createSectionAssignmentManager(config) {
+  const yearSelect = document.getElementById(config.yearSelectId);
+  const sectionSelect = document.getElementById(config.sectionSelectId);
+  const addButton = document.getElementById(config.addButtonId);
+  const assignedList = document.getElementById(config.assignedListId);
+  const placeholder = document.getElementById(config.placeholderId);
+  if (!yearSelect || !sectionSelect || !addButton || !assignedList || !placeholder) return null;
+  const options = Array.from(sectionSelect.options);
+
+  function getSectionOption(sectionId) {
+    return sectionSelect.querySelector(`option[value="${sectionId}"]`);
+  }
+
+  function refreshPlaceholder() {
+    const hasAssigned = Boolean(assignedList.querySelector('[data-section-id]'));
+    placeholder.style.display = hasAssigned ? 'none' : 'block';
+  }
+
+  function createAssignmentRow(sectionId, sectionLabel, sectionYear) {
+    const row = document.createElement('div');
+    row.className = 'd-flex align-items-center justify-content-between gap-2 py-2 border-bottom';
+    row.dataset.sectionId = sectionId;
+    row.dataset.year = sectionYear || 'ALL';
+    row.innerHTML = `
+      <div><strong>${sectionLabel}</strong></div>
+      <div class="d-flex align-items-center gap-2">
+        <input type="hidden" name="section_ids" value="${sectionId}">
+        <button type="button" class="btn btn-sm btn-outline-danger remove-section-btn">Remove</button>
+      </div>
+    `;
+    return row;
+  }
+
+  function shouldShowOption(option) {
+    const year = yearSelect.value;
+    const optionYear = option.dataset.year || 'ALL';
+    return year === 'ALL' || year === optionYear;
+  }
+
+  function syncOption(option) {
+    if (!option.value) return;
+    const isAssigned = Boolean(assignedList.querySelector(`[data-section-id="${option.value}"]`));
+    const isAvailableForYear = shouldShowOption(option);
+    option.hidden = !isAvailableForYear;
+    option.disabled = !isAvailableForYear || isAssigned;
+  }
+
+  function updateAvailableSections() {
+    Array.from(assignedList.querySelectorAll('[data-section-id]')).forEach(row => {
+      if (yearSelect.value !== 'ALL' && row.dataset.year !== yearSelect.value) {
+        row.remove();
+      }
+    });
+
+    options.forEach(syncOption);
+
+    if (sectionSelect.value) {
+      const selectedOption = getSectionOption(sectionSelect.value);
+      if (!selectedOption || selectedOption.hidden || selectedOption.disabled) {
+        sectionSelect.value = '';
+      }
+    }
+
+    refreshPlaceholder();
+  }
+
+  function removeAssignedRow(row) {
+    row.remove();
+    updateAvailableSections();
+  }
+
+  addButton.addEventListener('click', () => {
+    const sectionId = sectionSelect.value;
+    if (!sectionId) return;
+    if (assignedList.querySelector(`[data-section-id="${sectionId}"]`)) return;
+    const option = getSectionOption(sectionId);
+    if (!option) return;
+    const sectionLabel = option.textContent.trim();
+    const sectionYear = option.dataset.year || 'ALL';
+    assignedList.appendChild(createAssignmentRow(sectionId, sectionLabel, sectionYear));
+    sectionSelect.value = '';
+    updateAvailableSections();
+  });
+
+  assignedList.addEventListener('click', (event) => {
+    const button = event.target.closest('.remove-section-btn');
+    if (!button) return;
+    const row = button.closest('[data-section-id]');
+    if (row) removeAssignedRow(row);
+  });
+
+  yearSelect.addEventListener('change', updateAvailableSections);
+  updateAvailableSections();
+  refreshPlaceholder();
+
+  return {
+    applyYearFilter: updateAvailableSections,
+  };
+}
+
+createSectionAssignmentManager({
+  yearSelectId: 'create-act-year',
+  sectionSelectId: 'create-act-section-select',
+  addButtonId: 'create-add-section-btn',
+  assignedListId: 'create-assigned-sections-list',
+  placeholderId: 'create-assigned-sections-placeholder',
+});
+
+{% for act in activities %}
+createSectionAssignmentManager({
+  yearSelectId: 'edit-act-year-{{ act.id }}',
+  sectionSelectId: 'edit-act-section-select-{{ act.id }}',
+  addButtonId: 'edit-add-section-btn-{{ act.id }}',
+  assignedListId: 'edit-assigned-sections-list-{{ act.id }}',
+  placeholderId: 'edit-assigned-sections-placeholder-{{ act.id }}',
+});
+{% endfor %}
+
+{% if auto_open_create_modal %}
+window.addEventListener('load', () => {
+  const modalNode = document.getElementById('createActivityModal');
+  if (modalNode && window.bootstrap) {
+    new bootstrap.Modal(modalNode).show();
+  }
+});
+{% endif %}
+</script>
+{% endblock %}

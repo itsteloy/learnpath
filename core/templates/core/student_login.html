@@ -1,0 +1,239 @@
+{% extends 'core/base.html' %}
+{% load static %}
+{% block body_class %}student-page{% endblock %}
+
+{% block title %}Student Login | LDM{% endblock %}
+{% block meta_description %}Log in to LDM Learn Path as a student and resume your learning quest.{% endblock %}
+
+{% block auth_head %}
+{% if user.is_authenticated and user.is_student %}
+<script>window.location.replace("{% url 'student_dashboard' %}");</script>
+{% endif %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .text-pink {
+        color: #003d82;
+    }
+
+    .btn-student {
+        background: linear-gradient(135deg, #003d82 0%, #1a7c5e 100%);
+        color: white;
+        border: none;
+        font-weight: bold;
+        padding: 10px 20px;
+        border-radius: 50px;
+    }
+
+    .btn-student:hover {
+        background: linear-gradient(135deg, #002d5c 0%, #155a47 100%);
+        color: white;
+    }
+
+    .student-border {
+        border-color: #cce0f4;
+    }
+
+    .auth-link {
+        color: #003d82;
+        text-decoration: none;
+    }
+
+    .auth-link:hover {
+        color: #1a7c5e;
+        text-decoration: underline;
+    }
+
+    .register-success-modal .modal-content {
+        border: 0;
+        border-radius: 24px;
+        padding: 0.5rem 0.75rem 1rem;
+    }
+
+    .register-success-modal .modal-header {
+        border: 0;
+        padding: 0.75rem 0.75rem 0;
+    }
+
+    .register-success-modal .register-success-check {
+        width: 88px;
+        height: 88px;
+        border-radius: 50%;
+        background: #28a745;
+        color: #fff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2.75rem;
+        margin-bottom: 1.25rem;
+    }
+
+    .register-success-modal .register-success-title {
+        font-weight: 700;
+        font-size: 1.35rem;
+        color: #1a1a1a;
+        margin-bottom: 0.75rem;
+        line-height: 1.35;
+    }
+
+    .register-success-modal .btn-register-success-ok {
+        background: #28a745;
+        color: #fff;
+        border: none;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        min-width: 140px;
+        padding: 0.65rem 1.5rem;
+        border-radius: 10px;
+    }
+
+    .register-success-modal .btn-register-success-ok:hover,
+    .register-success-modal .btn-register-success-ok:focus {
+        background: #218838;
+        color: #fff;
+    }
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="auth-container">
+    <div class="auth-card student-border">
+
+        <div class="mb-3">
+            <i class="bi bi-controller text-pink" style="font-size:3rem;"></i>
+        </div>
+        <h2 class="auth-title">LOGIN</h2>
+        <p class="text-muted mb-4">Enter your credentials to resume your journey</p>
+
+        <form action="{% url 'student_login' %}" method="POST" id="student-login-form">
+            {% csrf_token %}
+
+            <div class="mb-3">
+                <label for="student-id" class="form-label">LRN NUMBER</label>
+                <input type="text" class="form-control" id="student-id" name="student_id"
+                    placeholder="e.g. 123456789012" inputmode="numeric" pattern="[0-9]{12}" maxlength="12"
+                    title="LRN Number must be exactly 12 digits." autocomplete="username" required>
+            </div>
+
+            <div class="mb-3 password-toggle-wrapper">
+                <label for="student-password" class="form-label">PASSWORD</label>
+                <div class="position-relative">
+                    <input type="password" class="form-control pe-5" id="student-password" name="password"
+                        placeholder="••••••••" required>
+                    <button type="button"
+                        class="btn btn-link position-absolute top-50 end-0 translate-middle-y p-0 border-0"
+                        id="togglePasswordBtn" aria-label="Toggle password visibility">
+                        <img src="{% static 'core/img/hidden.png' %}" alt="Show password" id="togglePasswordIcon"
+                            height="20" style="padding-right: 10px;">
+                    </button>
+                </div>
+            </div>
+
+            <div class="text-end mb-3">
+                <a href="{% url 'student_forgot_password' %}" class="auth-link small">Forgot Password?</a>
+            </div>
+
+            <button type="submit" class="btn btn-student" id="btn-student-login">
+                START QUEST
+            </button>
+        </form>
+
+        <div class="mt-4">
+            <p class="small text-muted">
+                No account yet?
+                <a href="{% url 'student_register' %}" class="auth-link">Register here</a>
+            </p>
+            <p class="small text-muted">
+                <a href="{% url 'index' %}" class="auth-link">← Back to Home</a>
+            </p>
+        </div>
+    </div>
+</div>
+
+{% include 'core/partials/_login_session_guard.html' %}
+
+{% if show_register_success_modal %}
+<div class="modal fade register-success-modal" id="registerSuccessModal" tabindex="-1"
+     aria-labelledby="registerSuccessTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content text-center shadow">
+            <div class="modal-header justify-content-end">
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body px-4 pb-4 pt-0">
+                <div class="register-success-check" aria-hidden="true">
+                    <i class="bi bi-check-lg"></i>
+                </div>
+                <h3 class="register-success-title" id="registerSuccessTitle">
+                    Registration submitted successfully.
+                </h3>
+                <p class="text-muted mb-4">
+                    No worries! Your registration form was successfully processed.
+                    You can log in after admin approval.
+                </p>
+                <button type="button" class="btn btn-register-success-ok" data-bs-dismiss="modal">
+                    OK
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<script>
+    (function () {
+        const toggleBtn = document.getElementById('togglePasswordBtn');
+        const passwordInput = document.getElementById('student-password');
+        const icon = document.getElementById('togglePasswordIcon');
+
+        if (toggleBtn && passwordInput && icon) {
+            toggleBtn.addEventListener('click', function (e) {
+                e.preventDefault();
+                const isPassword = passwordInput.getAttribute('type') === 'password';
+                passwordInput.setAttribute('type', isPassword ? 'text' : 'password');
+                icon.src = isPassword
+                    ? "{% static 'core/img/show.png' %}"
+                    : "{% static 'core/img/hidden.png' %}";
+                icon.alt = isPassword ? 'Hide password' : 'Show password';
+            });
+        }
+
+        const studentIdInput = document.getElementById('student-id');
+        if (studentIdInput) {
+            const keepDigitsOnly = () => {
+                const cleaned = studentIdInput.value.replace(/\D/g, '');
+                if (studentIdInput.value !== cleaned) {
+                    studentIdInput.value = cleaned;
+                }
+            };
+
+            studentIdInput.addEventListener('input', keepDigitsOnly);
+            studentIdInput.addEventListener('paste', (event) => {
+                event.preventDefault();
+                const pasted = (event.clipboardData || window.clipboardData)
+                    .getData('text')
+                    .replace(/\D/g, '');
+                const start = studentIdInput.selectionStart ?? studentIdInput.value.length;
+                const end = studentIdInput.selectionEnd ?? studentIdInput.value.length;
+                studentIdInput.value =
+                    studentIdInput.value.slice(0, start) +
+                    pasted +
+                    studentIdInput.value.slice(end);
+                keepDigitsOnly();
+                const cursor = Math.min(start + pasted.length, studentIdInput.value.length);
+                studentIdInput.setSelectionRange(cursor, cursor);
+            });
+        }
+
+        {% if show_register_success_modal %}
+        document.addEventListener('DOMContentLoaded', function () {
+            var modalEl = document.getElementById('registerSuccessModal');
+            if (!modalEl || !window.bootstrap) return;
+            var modal = new bootstrap.Modal(modalEl);
+            modal.show();
+        });
+        {% endif %}
+    })();
+</script>
+{% endblock %}

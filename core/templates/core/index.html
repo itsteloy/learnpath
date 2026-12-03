@@ -1,0 +1,287 @@
+{% extends 'core/base.html' %}
+{% load static %}
+
+{% block title %}LDM Learn Path | Choose Your Avatar{% endblock %}
+
+{% block meta_description %}LDM Learn Path — The Gamified Learning Management System for Letran de davao of Maco. Choose
+your role to begin.{% endblock %}
+
+{% block body_class %}{% endblock %}
+
+{% block extra_css %}
+<style>
+    :root {
+        --primary-gradient: linear-gradient(135deg, #003d82 0%, #1a7c5e 100%);
+        --student-color: #003d82;
+        --faculty-color: #1a7c5e;
+        --accent-gold: #d4af37;
+        --bg-soft: #f0f4f8;
+    }
+
+    body {
+        background-color: var(--bg-soft);
+        background-image:
+            radial-gradient(#c9d6e8 1px, transparent 1px),
+            radial-gradient(#b8d4d1 1px, transparent 1px);
+        background-size: 40px 40px;
+        background-position: 0 0, 20px 20px;
+        min-height: 100vh;
+        overflow-x: hidden;
+    }
+
+    .header-banner {
+        background: var(--primary-gradient);
+        padding: 15px 30px;
+        box-shadow: 0 8px 30px rgba(0, 61, 130, .3);
+        border-bottom: 4px solid var(--accent-gold);
+    }
+
+    .school-title {
+        font-family: 'Bungee', sans-serif;
+        font-size: 1.2rem;
+        letter-spacing: 1px;
+        margin: 0;
+    }
+
+    .learn-path-logo {
+        font-family: 'Bungee', sans-serif;
+        text-align: right;
+        line-height: 1;
+    }
+
+    .hero-section {
+        padding-top: 120px;
+        padding-bottom: 50px;
+    }
+
+    .section-title {
+        font-family: 'Bungee', sans-serif;
+        color: #4a4a4a;
+        text-shadow: 2px 2px 0 #fff;
+        margin-bottom: 10px;
+    }
+
+    .game-card {
+        background: white;
+        border-radius: 40px;
+        width: 320px;
+        height: 400px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        cursor: pointer;
+        transition: all .4s cubic-bezier(.175, .885, .32, 1.275);
+        border: 10px solid #fff;
+        box-shadow: 0 20px 40px rgba(0, 0, 0, .08);
+        overflow: hidden;
+        text-decoration: none;
+    }
+
+    .game-card::after {
+        content: "";
+        position: absolute;
+        top: -50%;
+        left: -50%;
+        width: 200%;
+        height: 200%;
+        background: linear-gradient(45deg, transparent, rgba(255, 255, 255, .3), transparent);
+        transform: rotate(45deg);
+        transition: .6s;
+    }
+
+    .game-card:hover::after {
+        left: 100%;
+        top: 100%;
+    }
+
+    .game-card:hover {
+        transform: scale(1.08) translateY(-15px);
+        box-shadow: 0 30px 60px rgba(122, 86, 165, .2);
+    }
+
+    .student-theme {
+        border-color: #cce0f4;
+    }
+
+    .faculty-theme {
+        border-color: #c8e6dd;
+    }
+
+    .admin-theme {
+        border-color: #ffe8cc;
+    }
+
+    .icon-circle {
+        width: 120px;
+        height: 120px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 25px;
+        color: white;
+        font-size: 3.5rem;
+        animation: float 3s ease-in-out infinite;
+    }
+
+    .student-theme .icon-circle {
+        background: linear-gradient(135deg, #004ea8, #003d82);
+        box-shadow: 0 15px 25px rgba(0, 61, 130, .4);
+    }
+
+    .faculty-theme .icon-circle {
+        background: linear-gradient(135deg, #2da880, #1a7c5e);
+        box-shadow: 0 15px 25px rgba(26, 124, 94, .4);
+    }
+
+    .admin-theme .icon-circle {
+        background: linear-gradient(135deg, #d4af37, #c9963d);
+        box-shadow: 0 15px 25px rgba(212, 175, 55, .35);
+    }
+
+    .role-label {
+        font-family: 'Bungee', sans-serif;
+        font-size: 1.8rem;
+        margin-bottom: 10px;
+    }
+
+    .student-theme .role-label {
+        color: var(--student-color);
+    }
+
+    .faculty-theme .role-label {
+        color: var(--faculty-color);
+    }
+
+    .admin-theme .role-label {
+        color: #c9963d;
+    }
+
+    .quest-btn {
+        padding: 8px 25px;
+        border-radius: 50px;
+        font-weight: bold;
+        text-transform: uppercase;
+        font-size: .8rem;
+        border: none;
+        transition: .3s;
+    }
+
+    .student-theme .quest-btn {
+        background: #cce0f4;
+        color: #003d82;
+    }
+
+    .faculty-theme .quest-btn {
+        background: #c8e6dd;
+        color: #1a7c5e;
+    }
+
+    .admin-theme .quest-btn {
+        background: #ffe8cc;
+        color: #c9963d;
+    }
+
+    .game-card:hover .quest-btn {
+        background: var(--primary-gradient);
+        color: white;
+    }
+
+    @keyframes float {
+
+        0%,
+        100% {
+            transform: translateY(0) rotate(0deg);
+        }
+
+        50% {
+            transform: translateY(-15px) rotate(2deg);
+        }
+    }
+
+    @media(max-width:768px) {
+        .hero-section {
+            padding-top: 100px;
+        }
+
+        .game-card {
+            width: 280px;
+            height: 350px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block body %}
+
+{# ===== Fixed Header ===== #}
+<header class="header-banner d-flex align-items-center justify-content-between fixed-top">
+    <div class="d-flex align-items-center">
+        <div class="bg-white rounded-circle p-1 me-3 shadow-sm">
+            <img src="{% static 'core/img/letran_logo.png' %}" alt="LDM Logo" class="rounded-circle" width="45"
+                height="45">
+        </div>
+        <div class="text-white">
+            <h1 class="school-title">Letran de davao of Maco</h1>
+            <p class="small mb-0 opacity-75">Maco, Davao de Oro</p>
+        </div>
+    </div>
+    <div class="learn-path-logo text-white">
+        <div style="font-size:1.5rem;letter-spacing:6px;">LDM</div>
+        <div style="font-size:.7rem;opacity:.9;letter-spacing:2px;">LEARN PATH</div>
+    </div>
+</header>
+
+{# ===== Hero Section ===== #}
+<section class="container hero-section">
+    <div class="text-center mb-5">
+        <h2 class="section-title display-5">CHOOSE YOUR AVATAR</h2>
+        <p class="text-muted fw-bold">Are you ready to begin your next quest?</p>
+    </div>
+
+    <div class="row g-5 justify-content-center align-items-center">
+
+        {# Student Card #}
+        <div class="col-md-auto">
+            <a href="{% url 'student_login' %}" class="game-card student-theme" id="card-student">
+                <div class="icon-circle">
+                    <i class="bi bi-controller"></i>
+                </div>
+                <h3 class="role-label">STUDENT</h3>
+                <button class="quest-btn shadow-sm">Start Quest</button>
+            </a>
+        </div>
+
+        {# Faculty Card #}
+        <div class="col-md-auto">
+            <a href="{% url 'faculty_login' %}" class="game-card faculty-theme" id="card-faculty">
+                <div class="icon-circle">
+                    <i class="bi bi-shield-lock-fill"></i>
+                </div>
+                <h3 class="role-label">FACULTY</h3>
+                <button class="quest-btn shadow-sm">Command Hub</button>
+            </a>
+        </div>
+
+        {# Admin Card #}
+        <div class="col-md-auto">
+            <a href="{% url 'admin_portal_login' %}" class="game-card admin-theme" id="card-admin">
+                <div class="icon-circle">
+                    <i class="bi bi-person-gear"></i>
+                </div>
+                <h3 class="role-label">ADMIN</h3>
+                <button class="quest-btn shadow-sm">Admissions</button>
+            </a>
+        </div>
+
+    </div>
+</section>
+
+{# ===== Footer ===== #}
+<footer class="fixed-bottom p-3 text-center text-muted" style="pointer-events:none;">
+    <small>&copy; 2026 Letran de davao of Maco &bull; Gamified LMS v1.0</small>
+</footer>
+
+{% endblock %}

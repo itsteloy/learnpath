@@ -1,0 +1,41 @@
+{% comment %}
+   partials/_at_risk_students.html
+   Reusable "At-Risk Students" card.
+   Include with the include tag.
+{% endcomment %}
+<div class="bg-white p-4 rounded-4 shadow-sm h-100 border-top border-4 border-danger">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h5 class="fw-bold mb-0">At-Risk Students</h5>
+        <i class="bi bi-exclamation-triangle-fill text-danger"></i>
+    </div>
+
+    {% for item in dashboard_at_risk_students %}
+    <div class="alert-card">
+        <div class="d-flex justify-content-between">
+            <span class="fw-bold small">
+                {% if item.student.user.get_full_name %}{{ item.student.user.get_full_name }}{% else %}{{ item.student.user.username }}{% endif %}
+            </span>
+            <span class="text-danger fw-bold small">{{ item.average|floatformat:2 }}%</span>
+        </div>
+        <div class="improvement-badge mt-1">Needs: {{ item.needs }}</div>
+    </div>
+    {% empty %}
+    <div class="text-center text-muted py-4">
+        <i class="bi bi-check-circle display-5 opacity-25"></i>
+        <p class="mb-0 mt-2">No students below 80% right now.</p>
+    </div>
+    {% endfor %}
+
+    {% if dashboard_at_risk_count %}
+    <a class="btn btn-link text-danger small fw-bold p-0 mt-2 text-decoration-none"
+       href="{{ dashboard_performance_url|default:'/faculty/performance/' }}">
+        VIEW ALL {{ dashboard_at_risk_count }} AT-RISK STUDENT{{ dashboard_at_risk_count|pluralize }}
+        <i class="bi bi-arrow-right"></i>
+    </a>
+    {% else %}
+    <a class="btn btn-link text-success small fw-bold p-0 mt-2 text-decoration-none"
+       href="{{ dashboard_performance_url|default:'/faculty/performance/' }}">
+        VIEW STUDENT PERFORMANCE <i class="bi bi-arrow-right"></i>
+    </a>
+    {% endif %}
+</div>

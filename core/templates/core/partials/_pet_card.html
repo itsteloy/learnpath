@@ -1,0 +1,67 @@
+{% load static %}
+{% comment %}
+  Trading-card style display for the student's current highest-tier companion.
+  Expects in context: student_pet (dict or None), student_pet_unlocked,
+  student_next_pet_tier (dict or None), student_xp, student_xp_max.
+  Usage: {% include 'core/partials/_pet_card.html' %}
+{% endcomment %}
+<div class="pet-tcg-card {% if student_pet_unlocked %}is-unlocked{% else %}is-locked{% endif %}">
+    <div class="pet-tcg-card-inner">
+        <div class="pet-tcg-top">
+            <div>
+                <div class="pet-tcg-stage">
+                    {% if student_pet_unlocked %}{{ student_pet.rarity }} Companion{% else %}Companion Card{% endif %}
+                </div>
+                <div class="pet-tcg-name">
+                    {% if student_pet_unlocked %}{{ student_pet.name }}{% else %}???{% endif %}
+                </div>
+            </div>
+            <div class="pet-tcg-hp">
+                <i class="bi bi-lightning-charge-fill"></i>
+                {% if student_pet_unlocked %}{{ student_pet.xp_required }} XP{% else %}{{ student_next_pet_tier.xp_required|default:student_xp_max }} XP{% endif %}
+            </div>
+        </div>
+        <div class="pet-tcg-subtitle">
+            {% if student_pet_unlocked %}
+            The {{ student_pet.species }} Companion &bull; Tier {{ student_pet.tier }}
+            {% else %}
+            Locked Companion &bull; Keep earning XP to reveal
+            {% endif %}
+        </div>
+
+        <div class="pet-tcg-art">
+            {% if student_pet_unlocked %}
+            <img src="{% static student_pet.image %}" alt="{{ student_pet.name }} the {{ student_pet.species }}">
+            {% else %}
+            <i class="bi bi-lock-fill"></i>
+            {% endif %}
+        </div>
+
+        <div class="pet-tcg-ability">
+            <div class="pet-tcg-ability-title">
+                <span class="pet-tcg-pip"><i class="bi bi-lightning-charge-fill"></i></span>
+                {% if student_pet_unlocked %}{{ student_pet.ability_name }}{% else %}??? Ability{% endif %}
+            </div>
+            <p class="pet-tcg-ability-desc mb-0">
+                {% if student_pet_unlocked %}
+                {{ student_pet.tagline }}
+                {% else %}
+                Reach {{ student_next_pet_tier.xp_required|default:student_xp_max }} XP to reveal this companion's ability.
+                {% endif %}
+            </p>
+        </div>
+
+        <div class="pet-tcg-footer">
+            {% if student_pet_unlocked %}
+            <span>RARITY: {{ student_pet.rarity|upper }}</span>
+            <span>TIER: {{ student_pet.tier }}/{{ student_pet_tiers|length }}</span>
+            <span>RETREAT: FREE</span>
+            {% else %}
+            {% widthratio student_xp|default:0 student_next_pet_tier.xp_required|default:student_xp_max 100 as pet_pct %}
+            <span>PROGRESS: {{ pet_pct|default:0 }}%</span>
+            <span>{{ student_xp|default:0 }} / {{ student_next_pet_tier.xp_required|default:student_xp_max }} XP</span>
+            {% endif %}
+        </div>
+        <div class="pet-tcg-set">LDM LEARN PATH &bull; REWARD SET {{ student_pet.tier|default:"0" }}/{{ student_pet_tiers|length|default:3 }}</div>
+    </div>
+</div>

@@ -1,0 +1,35 @@
+<script>
+    (function () {
+        var dashboardUrl = "{{ dashboard_url|escapejs }}";
+        var loginPath = "{{ login_url|escapejs }}";
+
+        try {
+            loginPath = new URL(loginPath, window.location.origin).pathname;
+        } catch (error) {
+            loginPath = "{{ login_url|escapejs }}";
+        }
+
+        function isLoginPath() {
+            return window.location.pathname === loginPath;
+        }
+
+        function lockHistory() {
+            history.pushState({ ldmAuthGuard: true }, document.title, window.location.href);
+        }
+
+        if (!window.history || !window.history.pushState) {
+            return;
+        }
+
+        lockHistory();
+        lockHistory();
+
+        window.addEventListener("popstate", function () {
+            if (isLoginPath()) {
+                window.location.replace(dashboardUrl);
+                return;
+            }
+            lockHistory();
+        });
+    })();
+</script>

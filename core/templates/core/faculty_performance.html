@@ -1,0 +1,376 @@
+{% extends 'core/base_faculty.html' %}
+{% load static %}
+
+{% block title %}Student Performance | LDM Leaderboard{% endblock %}
+{% block meta_description %}Analyze class metrics, view grade trends, and monitor the student leaderboard.{% endblock %}
+
+{% block nav_performance %}active{% endblock %}
+
+{% block page_heading %}STUDENT PERFORMANCE{% endblock %}
+{% block page_subheading %}Analyze class metrics and honor top achievers.{% endblock %}
+
+{% block page_content %}
+
+<form method="GET" class="performance-filter mb-4">
+    <style>
+        .performance-filter .form-select,
+        .performance-filter .btn-clear-filters {
+            height: 42px;
+            min-height: 42px;
+            line-height: 1.2;
+            padding-top: 0.5rem;
+            padding-bottom: 0.5rem;
+        }
+    </style>
+    <div class="d-flex flex-wrap align-items-end gap-3">
+        <div style="min-width: 160px; max-width: 200px; flex: 1 1 160px;">
+            <label for="grade-filter" class="form-label small fw-bold">Grade Level</label>
+            <select id="grade-filter" name="grade" class="form-select rounded-pill"
+                onchange="document.getElementById('section-filter').value=''; this.form.submit();">
+                <option value="">All Levels</option>
+                <option value="11" {% if grade_filter == '11' %}selected{% endif %}>Grade 11</option>
+                <option value="12" {% if grade_filter == '12' %}selected{% endif %}>Grade 12</option>
+            </select>
+        </div>
+        <div style="min-width: 200px; max-width: 280px; flex: 1 1 200px;">
+            <label for="section-filter" class="form-label small fw-bold">Section</label>
+            <select id="section-filter" name="section" class="form-select rounded-pill"
+                onchange="this.form.submit();">
+                <option value="">All Sections</option>
+                {% for section in section_options %}
+                <option value="{{ section.id }}"
+                    data-year="{{ section.year_level }}"
+                    {% if section_filter == section.id|stringformat:"s" %}selected{% endif %}>
+                    {{ section }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        {% if grade_filter or section_filter %}
+        <div>
+            <label class="form-label small fw-bold invisible user-select-none d-block" aria-hidden="true">&nbsp;</label>
+            <a href="{% url 'faculty_performance' %}"
+               class="btn btn-outline-secondary rounded-pill fw-bold px-4 btn-clear-filters d-inline-flex align-items-center justify-content-center">
+                Clear
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</form>
+
+{# ===== Summary Stat Cards ===== #}
+<div class="row g-4 mb-5">
+    <div class="col-md-4">
+        <div class="stat-card border-primary">
+            <div class="stat-icon bg-light text-primary"><i class="bi bi-mortarboard-fill"></i></div>
+            <h3 class="h2 fw-bold text-primary">{{ leaderboard_class_average|default:0|floatformat:2 }} %</h3>
+            <p class="text-muted mb-0">Class Avg. Grade Performance</p>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card border-warning">
+            <div class="stat-icon bg-light text-warning"><i class="bi bi-award-fill"></i></div>
+            <h3 class="h2 fw-bold text-warning">
+                {% if leaderboard_top_student %}
+                    {{ leaderboard_top_student.student.user.first_name|default:leaderboard_top_student.student.user.username }}
+                {% else %}
+                    None
+                {% endif %}
+            </h3>
+            <p class="text-muted mb-0">Top Performing Student</p>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card border-danger">
+            <div class="stat-icon bg-light text-danger"><i class="bi bi-flag-fill"></i></div>
+            <h3 class="h2 fw-bold text-danger">{{ leaderboard_below_average_count|default:0 }} Students</h3>
+            <p class="text-muted mb-0">Below 80% Avg. Status</p>
+        </div>
+    </div>
+</div>
+
+{# ===== Grade Trend Chart ===== #}
+<div class="bg-white p-4 rounded-4 shadow-sm mb-5 border-top border-4 border-primary">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+        <div>
+            <h4 class="fw-bold mb-0 text-primary">Grade Distribution Trend</h4>
+            <p class="small text-muted mb-0" id="grade-chart-subtitle">Student counts by performance band</p>
+        </div>
+        <div class="btn-group" role="group" aria-label="Chart mode">
+            <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 me-1 active"
+                    id="chart-mode-distribution" data-mode="distribution">
+                Distribution
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3"
+                    id="chart-mode-trend" data-mode="trend">
+                Trend
+            </button>
+        </div>
+    </div>
+    <div class="position-relative" style="height:280px;">
+        <canvas id="grade-chart" aria-label="Grade distribution and trend chart"></canvas>
+        <div id="grade-chart-empty"
+             class="position-absolute top-0 start-0 w-100 h-100 d-none align-items-center justify-content-center rounded-4"
+             style="background:#fcfaff; border:2px dashed #d1c1e9;">
+            <span class="text-muted" id="grade-chart-empty-msg">No performance data for the selected filters.</span>
+        </div>
+    </div>
+</div>
+
+{{ grade_distribution|json_script:"grade-distribution-data" }}
+{{ grade_trend|json_script:"grade-trend-data" }}
+
+{# ===== Leaderboard ===== #}
+<div class="bg-white p-4 rounded-4 shadow-sm border-top border-4 border-warning">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+        <div>
+            <h4 class="fw-bold mb-0 text-warning">Student Leaderboard</h4>
+            <p class="small text-muted mb-0">
+                {% if grade_filter or section_filter %}
+                    Showing filtered results
+                    {% if grade_filter %}· Grade {{ grade_filter }}{% endif %}
+                    {% if section_filter %}
+                        {% for section in section_options %}
+                            {% if section_filter == section.id|stringformat:"s" %}· {{ section.name }}{% endif %}
+                        {% endfor %}
+                    {% endif %}
+                {% else %}
+                    Showing all assigned students
+                {% endif %}
+            </p>
+        </div>
+        <input type="text" id="search-student" class="form-control rounded-pill border-0 bg-light"
+               placeholder="Search Student…" style="width:250px; max-width:100%;">
+    </div>
+
+    <table class="table table-hover leaderboard-table">
+        <thead>
+            <tr>
+                <th>Rank</th>
+                <th>Student Name</th>
+                <th>ID Number</th>
+                <th>Quizzes</th>
+                <th>Activities</th>
+                <th>Final Grade</th>
+                <th>Status</th>
+                <th>Report</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in leaderboard_rows %}
+            <tr class="leaderboard-row">
+                <td>
+                    <div class="rank-badge {% if row.rank == 1 %}rank-1{% elif row.rank == 2 %}rank-2{% elif row.rank == 3 %}rank-3{% else %}rank-other{% endif %}">
+                        {{ row.rank }}
+                    </div>
+                </td>
+                <td>
+                    <span class="fw-bold text-dark">
+                        {% if row.student.user.get_full_name %}{{ row.student.user.get_full_name }}{% else %}{{ row.student.user.username }}{% endif %}
+                    </span>
+                    <div class="small text-muted">{% if row.student.section %}{{ row.student.section }}{% else %}No section{% endif %}</div>
+                </td>
+                <td>{{ row.student.user.username }}</td>
+                <td>{{ row.quiz_average|floatformat:2 }}%</td>
+                <td>{{ row.activity_average|floatformat:2 }}%</td>
+                <td><span class="h5 fw-bold text-warning">{{ row.final_average|floatformat:2 }}%</span></td>
+                <td><span class="badge status-badge {{ row.status_class }} rounded-pill">{{ row.status }}</span></td>
+                <td>
+                    <a href="{% url 'faculty_student_performance_report' row.student.id %}"
+                       class="btn btn-sm btn-primary rounded-pill px-3"
+                       title="Generate Student Performance Report">
+                        <i class="bi bi-file-earmark-pdf-fill me-1"></i>PDF
+                    </a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="8" class="text-center text-muted py-4">
+                    No student performance data for the selected level and section.
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<script>
+(function() {
+    const search = document.getElementById('search-student');
+    const rows = Array.from(document.querySelectorAll('.leaderboard-row'));
+    if (!search) return;
+    search.addEventListener('input', function() {
+        const term = this.value.toLowerCase().trim();
+        rows.forEach(row => {
+            row.style.display = !term || row.textContent.toLowerCase().includes(term) ? '' : 'none';
+        });
+    });
+})();
+</script>
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(function() {
+    const distributionEl = document.getElementById('grade-distribution-data');
+    const trendEl = document.getElementById('grade-trend-data');
+    const canvas = document.getElementById('grade-chart');
+    const emptyBox = document.getElementById('grade-chart-empty');
+    const emptyMsg = document.getElementById('grade-chart-empty-msg');
+    const subtitle = document.getElementById('grade-chart-subtitle');
+    const btnDistribution = document.getElementById('chart-mode-distribution');
+    const btnTrend = document.getElementById('chart-mode-trend');
+    if (!distributionEl || !trendEl || !canvas || typeof Chart === 'undefined') return;
+
+    const distribution = JSON.parse(distributionEl.textContent);
+    const trend = JSON.parse(trendEl.textContent);
+    let chart = null;
+    let mode = 'distribution';
+
+    function setActiveButton(activeBtn, inactiveBtn) {
+        activeBtn.classList.add('btn-primary', 'active');
+        activeBtn.classList.remove('btn-outline-primary');
+        inactiveBtn.classList.remove('btn-primary', 'active');
+        inactiveBtn.classList.add('btn-outline-primary');
+    }
+
+    function showEmpty(message) {
+        if (chart) {
+            chart.destroy();
+            chart = null;
+        }
+        canvas.classList.add('d-none');
+        emptyBox.classList.remove('d-none');
+        emptyBox.classList.add('d-flex');
+        emptyMsg.textContent = message;
+    }
+
+    function showChart() {
+        canvas.classList.remove('d-none');
+        emptyBox.classList.add('d-none');
+        emptyBox.classList.remove('d-flex');
+    }
+
+    function renderDistribution() {
+        subtitle.textContent = 'Student counts by performance band';
+        const total = distribution.reduce((sum, band) => sum + band.count, 0);
+        if (!total) {
+            showEmpty('No performance data for the selected filters.');
+            return;
+        }
+        showChart();
+        if (chart) chart.destroy();
+        chart = new Chart(canvas, {
+            type: 'bar',
+            data: {
+                labels: distribution.map(band => band.label),
+                datasets: [{
+                    label: 'Students',
+                    data: distribution.map(band => band.count),
+                    backgroundColor: distribution.map(band => band.color),
+                    borderRadius: 8,
+                    maxBarThickness: 64,
+                }],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: (ctx) => {
+                                const band = distribution[ctx.dataIndex];
+                                return `${ctx.parsed.y} student${ctx.parsed.y === 1 ? '' : 's'} (${band.percent}%)`;
+                            },
+                        },
+                    },
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: { precision: 0 },
+                        title: { display: true, text: 'Students' },
+                    },
+                    x: {
+                        grid: { display: false },
+                    },
+                },
+            },
+        });
+    }
+
+    function renderTrend() {
+        subtitle.textContent = 'Class quiz average by week (quiz attempts only)';
+        if (!trend.labels || !trend.labels.length) {
+            showEmpty('No quiz attempts yet to plot a trend.');
+            return;
+        }
+        showChart();
+        if (chart) chart.destroy();
+        chart = new Chart(canvas, {
+            type: 'line',
+            data: {
+                labels: trend.labels,
+                datasets: [{
+                    label: 'Quiz average %',
+                    data: trend.averages,
+                    borderColor: '#1a7c5e',
+                    backgroundColor: 'rgba(26, 124, 94, 0.15)',
+                    fill: true,
+                    tension: 0.3,
+                    pointRadius: 4,
+                    pointBackgroundColor: '#1a7c5e',
+                }],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: (ctx) => `Avg ${ctx.parsed.y}%`,
+                        },
+                    },
+                },
+                scales: {
+                    y: {
+                        min: 0,
+                        max: 100,
+                        title: { display: true, text: 'Average %' },
+                    },
+                    x: {
+                        grid: { display: false },
+                        title: { display: true, text: 'Week' },
+                    },
+                },
+            },
+        });
+    }
+
+    function render() {
+        if (mode === 'trend') {
+            setActiveButton(btnTrend, btnDistribution);
+            renderTrend();
+        } else {
+            setActiveButton(btnDistribution, btnTrend);
+            renderDistribution();
+        }
+    }
+
+    btnDistribution.addEventListener('click', function() {
+        mode = 'distribution';
+        render();
+    });
+    btnTrend.addEventListener('click', function() {
+        mode = 'trend';
+        render();
+    });
+
+    render();
+})();
+</script>
+{% endblock %}

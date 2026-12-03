@@ -1,0 +1,24 @@
+<div class="document-view-gate"
+     data-document-gate
+     data-lesson-id="{{ lesson.id }}"
+     data-viewed-url="{% url 'mark_lesson_document_viewed' lesson.id %}"
+     data-required-seconds="{{ document_min_view_seconds }}">
+  <div class="document-view-frame" data-document-frame>
+    <iframe src="{% url 'student_lesson_file_preview' lesson.id %}#toolbar=0"
+            title="{{ lesson.title }}"
+            loading="lazy"></iframe>
+    <div class="document-view-end" data-document-end>
+      <div class="text-center">
+        <i class="bi bi-check2-circle text-primary h4 d-block mb-1"></i>
+        <div class="fw-bold small">End of document viewer</div>
+        <div class="small text-muted">Stay here until the timer finishes to unlock verification.</div>
+      </div>
+    </div>
+  </div>
+  <div class="document-view-status">
+    <span data-document-status>Read the file and scroll to the end.</span>
+    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" data-document-verify disabled>
+      Verify reading
+    </button>
+  </div>
+</div>

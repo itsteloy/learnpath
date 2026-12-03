@@ -1,0 +1,186 @@
+{% extends 'core/base_faculty.html' %}
+{% load static %}
+
+{% block title %}Settings | LDM Command Hub{% endblock %}
+{% block meta_description %}Configure your instructor profile, classroom mechanics, and account security.{% endblock %}
+
+{% block nav_dashboard %}{% endblock %}
+
+{% block page_heading %}COMMAND CENTER SETTINGS{% endblock %}
+{% block page_subheading %}Update your profile photo, personal details, bio, and password.{% endblock %}
+
+{% block extra_css %}
+<style>
+  .avatar-placeholder {
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    background: #eef1f6;
+    color: #8b95a5;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 4px solid #0d6efd;
+    box-shadow: 0 .25rem .75rem rgba(0,0,0,.08);
+  }
+  .avatar-placeholder i { font-size: 3.25rem; }
+  .avatar-preview {
+    object-fit: cover;
+    width: 120px;
+    height: 120px;
+  }
+  .btn-camera {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+</style>
+{% endblock %}
+
+{% block page_content %}
+
+<form method="POST" action="{% url 'faculty_settings' %}" id="faculty-settings-form" enctype="multipart/form-data">
+    {% csrf_token %}
+    <input type="file" name="profile_image" id="profile-image-input" accept="image/png,image/jpeg,image/webp,image/gif" class="d-none">
+
+    <div class="row g-4">
+
+        <div class="col-lg-4">
+            <div class="settings-card text-center">
+                <div class="position-relative d-inline-block mb-3">
+                    {% if faculty_profile.profile_image %}
+                        <img src="{{ faculty_profile.profile_image.url }}"
+                             id="avatar-preview"
+                             class="rounded-circle border border-4 border-primary shadow avatar-preview"
+                             alt="{{ faculty_name }}'s photo">
+                    {% else %}
+                        <div class="avatar-placeholder" id="avatar-placeholder" aria-label="No profile photo yet">
+                            <i class="bi bi-person-fill"></i>
+                        </div>
+                        <img src="" id="avatar-preview" class="rounded-circle border border-4 border-primary shadow avatar-preview d-none" alt="Preview">
+                    {% endif %}
+                    <button type="button" class="btn btn-sm btn-primary btn-camera rounded-circle position-absolute bottom-0 end-0 shadow"
+                            id="btn-change-avatar" title="Upload profile photo">
+                        <i class="bi bi-camera-fill"></i>
+                    </button>
+                </div>
+                <p class="small text-muted mb-3">
+                    {% if faculty_profile.profile_image %}
+                        Tap the camera to change your photo.
+                    {% else %}
+                        No photo yet. Tap the camera to add one.
+                    {% endif %}
+                </p>
+                {% if faculty_profile.profile_image %}
+                <div class="form-check d-inline-flex align-items-center gap-2 mb-3">
+                    <input class="form-check-input" type="checkbox" name="remove_profile_image" value="1" id="remove-profile-image">
+                    <label class="form-check-label small text-muted" for="remove-profile-image">Remove current photo</label>
+                </div>
+                {% endif %}
+                <h4 class="fw-bold mb-1 text-uppercase">{{ faculty_name|default:"Instructor" }}</h4>
+                <div class="mb-4"><span class="instructor-badge">{{ faculty_instructor_badge|default:"INSTRUCTOR" }}</span></div>
+
+                <div class="text-start">
+                    <label for="bio" class="small fw-bold text-muted">PUBLIC BIO</label>
+                    <textarea class="form-control bg-light small" rows="3" id="bio"
+                              name="bio" placeholder="Introduce yourself to students...">{{ faculty_profile.bio|default:'' }}</textarea>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-8">
+            <div class="settings-card mb-4">
+                <h5 class="settings-section-header">Personal Information</h5>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="first-name" class="form-label small fw-bold">First Name</label>
+                        <input type="text" class="form-control rounded-pill border-light bg-light"
+                               id="first-name" name="first_name" value="{{ faculty_user.first_name|default:'' }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="last-name" class="form-label small fw-bold">Last Name</label>
+                        <input type="text" class="form-control rounded-pill border-light bg-light"
+                               id="last-name" name="last_name" value="{{ faculty_user.last_name|default:'' }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="middle-initial" class="form-label small fw-bold">Middle Initial</label>
+                        <input type="text" class="form-control rounded-pill border-light bg-light"
+                               id="middle-initial" name="middle_initial" maxlength="5"
+                               value="{{ faculty_profile.middle_initial|default:'' }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="employee_id" class="form-label small fw-bold">USERNAME / EMPLOYEE ID</label>
+                        <input type="text" class="form-control rounded-pill border-light bg-light"
+                               id="employee_id" name="employee_id" value="{{ request.user.username }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="email" class="form-label small fw-bold">Email Address</label>
+                        <input type="email" class="form-control rounded-pill border-light bg-light"
+                               id="email" name="email" value="{{ faculty_user.email|default:'' }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="department" class="form-label small fw-bold">Department</label>
+                        <input type="text" class="form-control rounded-pill border-light bg-light"
+                               id="department" value="{{ faculty_department|default:'HUMSS' }}" disabled>
+                    </div>
+                </div>
+            </div>
+
+            <div class="settings-card mb-4">
+                <h5 class="settings-section-header">Account Security</h5>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="new-pw" class="form-label small fw-bold">New Password</label>
+                        <input type="password" class="form-control rounded-pill border-light bg-light"
+                               id="new-pw" name="new_password" placeholder="Leave blank to keep current" autocomplete="new-password">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="confirm-pw" class="form-label small fw-bold">Confirm Password</label>
+                        <input type="password" class="form-control rounded-pill border-light bg-light"
+                               id="confirm-pw" name="confirm_password" placeholder="Confirm new password" autocomplete="new-password">
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-end gap-3">
+                <a href="{% url 'faculty_dashboard' %}" class="btn btn-light rounded-pill px-4 fw-bold border">DISCARD</a>
+                <button type="submit" class="btn btn-primary rounded-pill px-5" id="btn-save-profile">
+                    SAVE PROFILE
+                </button>
+            </div>
+        </div>
+
+    </div>
+</form>
+
+<script>
+(function () {
+  const fileInput = document.getElementById('profile-image-input');
+  const cameraBtn = document.getElementById('btn-change-avatar');
+  const preview = document.getElementById('avatar-preview');
+  const placeholder = document.getElementById('avatar-placeholder');
+  const removeCheckbox = document.getElementById('remove-profile-image');
+
+  if (cameraBtn && fileInput) {
+    cameraBtn.addEventListener('click', function () {
+      fileInput.click();
+    });
+  }
+
+  if (fileInput) {
+    fileInput.addEventListener('change', function () {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file || !preview) return;
+      if (removeCheckbox) removeCheckbox.checked = false;
+      preview.src = URL.createObjectURL(file);
+      preview.classList.remove('d-none');
+      if (placeholder) placeholder.classList.add('d-none');
+    });
+  }
+})();
+</script>
+
+{% endblock %}

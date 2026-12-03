@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LDM Learn Path — System Diagrams</title>
+  <script type="module">
+    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "neutral",
+      securityLevel: "loose",
+      flowchart: { htmlLabels: true, curve: "basis", nodeSpacing: 28, rankSpacing: 40 },
+      er: { layoutDirection: "TB", entityPadding: 12, fontSize: 12 },
+    });
+  </script>
+  <style>
+    :root {
+      --ink: #1a2332;
+      --muted: #5a6577;
+      --line: #d8dee8;
+      --bg: #f7f8fb;
+      --card: #ffffff;
+      --accent: #1e5a8a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.5;
+    }
+    header {
+      background: linear-gradient(135deg, #163a5f 0%, #1e5a8a 55%, #2a7ab0 100%);
+      color: #fff;
+      padding: 2.25rem 1.5rem 2rem;
+    }
+    header .wrap, main.wrap, footer.wrap {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    header h1 {
+      margin: 0 0 0.35rem;
+      font-size: 1.85rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    header p {
+      margin: 0;
+      opacity: 0.92;
+      max-width: 48rem;
+      font-size: 0.98rem;
+    }
+    nav.toc {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 1.25rem;
+    }
+    nav.toc a {
+      color: #fff;
+      text-decoration: none;
+      background: rgba(255,255,255,0.14);
+      border: 1px solid rgba(255,255,255,0.28);
+      padding: 0.35rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
+    }
+    nav.toc a:hover { background: rgba(255,255,255,0.24); }
+    main { padding: 1.5rem 1.25rem 3rem; }
+    section.diagram {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 1.25rem 1.25rem 1.5rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+    }
+    section.diagram h2 {
+      margin: 0 0 0.35rem;
+      font-size: 1.25rem;
+      color: var(--accent);
+    }
+    section.diagram .lead {
+      margin: 0 0 1rem;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    .mermaid {
+      background: #fafbfd;
+      border: 1px dashed var(--line);
+      border-radius: 8px;
+      padding: 1rem;
+      overflow-x: auto;
+    }
+    .legend {
+      margin-top: 1rem;
+      padding: 0.85rem 1rem;
+      background: #f0f4f8;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+    .legend strong { color: var(--ink); }
+    .legend ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
+    .legend li { margin: 0.15rem 0; }
+    footer {
+      border-top: 1px solid var(--line);
+      padding: 1.25rem 1.5rem 2rem;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+    @media print {
+      header { break-after: avoid; }
+      section.diagram { break-inside: avoid; box-shadow: none; }
+      nav.toc { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>LDM Learn Path — System Diagrams</h1>
+      <p>
+        Documentation diagrams for the HUMSS + STEM senior high learning platform:
+        authentication &amp; admission, lessons, timed quizzes, interactive activities,
+        XP gamification, notifications, performance reporting, AI quiz authoring,
+        and career recommendations.
+      </p>
+      <nav class="toc" aria-label="Diagram sections">
+        <a href="#uc">1. Use Case</a>
+        <a href="#dfd0">2. DFD Level 0</a>
+        <a href="#dfd1">3. DFD Level 1</a>
+        <a href="#erd">4. Entity Relationship</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+
+    <!-- ===================== USE CASE ===================== -->
+    <section class="diagram" id="uc">
+      <h2>1. Use Case Diagram</h2>
+      <p class="lead">
+        Classical UML use case diagram for LDM Learn Path. Stick-figure actors sit outside
+        the system boundary; light-blue ovals are use cases. Solid lines are associations;
+        dashed arrows show <em>«include»</em> and <em>«extend»</em> relationships.
+      </p>
+      <div class="uc-svg-wrap" style="overflow-x:auto; background:#fafbfd; border:1px dashed var(--line); border-radius:8px; padding:0.75rem;">
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1180 920" width="100%" height="auto" role="img" aria-label="LDM Learn Path use case diagram">
+          <defs>
+            <marker id="uc-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#222" />
+            </marker>
+            <g id="stick-actor">
+              <circle cx="0" cy="-28" r="10" fill="none" stroke="#222" stroke-width="2" />
+              <line x1="0" y1="-18" x2="0" y2="8" stroke="#222" stroke-width="2" />
+              <line x1="-16" y1="-6" x2="16" y2="-6" stroke="#222" stroke-width="2" />
+              <line x1="0" y1="8" x2="-14" y2="28" stroke="#222" stroke-width="2" />
+              <line x1="0" y1="8" x2="14" y2="28" stroke="#222" stroke-width="2" />
+            </g>
+            <style>
+              .uc-boundary { fill: #fff; stroke: #222; stroke-width: 2; }
+              .uc-title { font: 700 18px "Segoe UI", Arial, sans-serif; fill: #111; text-anchor: middle; }
+              .uc-oval { fill: #cfe8f5; stroke: #222; stroke-width: 1.6; }
+              .uc-label { font: 600 12px "Segoe UI", Arial, sans-serif; fill: #111; text-anchor: middle; dominant-baseline: middle; }
+              .uc-actor-name { font: 600 13px "Segoe UI", Arial, sans-serif; fill: #111; text-anchor: middle; }
+              .uc-assoc { stroke: #222; stroke-width: 1.5; fill: none; }
+              .uc-dep { stroke: #222; stroke-width: 1.4; fill: none; stroke-dasharray: 6 4; marker-end: url(#uc-arrow); }
+              .uc-stereo { font: italic 11px "Segoe UI", Arial, sans-serif; fill: #222; text-anchor: middle; }
+            </style>
+          </defs>
+
+          <!-- System boundary -->
+          <rect class="uc-boundary" x="170" y="36" width="820" height="850" rx="2" ry="2" />
+          <text class="uc-title" x="580" y="62">LDM Learn Path System</text>
+
+          <!-- ========== Actors (left) ========== -->
+          <g transform="translate(75, 160)">
+            <use href="#stick-actor" xlink:href="#stick-actor" />
+            <text class="uc-actor-name" y="48">Student</text>
+          </g>
+          <g transform="translate(75, 620)">
+            <use href="#stick-actor" xlink:href="#stick-actor" />
+            <text class="uc-actor-name" y="48">Faculty</text>
+          </g>
+
+          <!-- ========== Actors (right) ========== -->
+          <g transform="translate(1095, 160)">
+            <use href="#stick-actor" xlink:href="#stick-actor" />
+            <text class="uc-actor-name" y="48">Admin</text>
+          </g>
+          <g transform="translate(1095, 430)">
+            <use href="#stick-actor" xlink:href="#stick-actor" />
+            <text class="uc-actor-name" y="48">OpenRouter AI</text>
+          </g>
+          <g transform="translate(1095, 720)">
+            <use href="#stick-actor" xlink:href="#stick-actor" />
+            <text class="uc-actor-name" y="48">Gmail SMTP</text>
+          </g>
+
+          <!-- ========== Association lines (behind ovals) ========== -->
+          <!-- Student -->
+          <line class="uc-assoc" x1="95" y1="160" x2="255" y2="120" />
+          <line class="uc-assoc" x1="95" y1="160" x2="255" y2="195" />
+          <line class="uc-assoc" x1="95" y1="160" x2="255" y2="290" />
+          <line class="uc-assoc" x1="95" y1="160" x2="255" y2="385" />
+          <line class="uc-assoc" x1="95" y1="160" x2="255" y2="480" />
+          <line class="uc-assoc" x1="95" y1="160" x2="255" y2="575" />
+          <!-- Faculty -->
+          <line class="uc-assoc" x1="95" y1="620" x2="255" y2="210" />
+          <line class="uc-assoc" x1="95" y1="620" x2="705" y2="195" />
+          <line class="uc-assoc" x1="95" y1="620" x2="705" y2="290" />
+          <line class="uc-assoc" x1="95" y1="620" x2="705" y2="520" />
+          <line class="uc-assoc" x1="95" y1="620" x2="705" y2="600" />
+          <!-- Admin -->
+          <line class="uc-assoc" x1="1075" y1="160" x2="445" y2="195" />
+          <line class="uc-assoc" x1="1075" y1="160" x2="905" y2="760" />
+          <line class="uc-assoc" x1="1075" y1="160" x2="905" y2="840" />
+          <!-- OpenRouter AI -->
+          <line class="uc-assoc" x1="1075" y1="430" x2="905" y2="445" />
+          <!-- Gmail SMTP -->
+          <line class="uc-assoc" x1="1075" y1="720" x2="905" y2="680" />
+
+          <!-- ========== Include / extend dependencies ========== -->
+          <!-- Log in include Authenticate -->
+          <path class="uc-dep" d="M 445,195 C 480,175 500,160 515,150" />
+          <text class="uc-stereo" x="490" y="158">&#171;include&#187;</text>
+          <!-- Log in include Check admission -->
+          <path class="uc-dep" d="M 445,210 C 480,220 500,225 515,230" />
+          <text class="uc-stereo" x="490" y="238">&#171;include&#187;</text>
+          <!-- Verify lesson gates extend Complete lesson -->
+          <path class="uc-dep" d="M 515,310 C 480,305 460,300 445,290" />
+          <text class="uc-stereo" x="490" y="318">&#171;extend&#187;</text>
+          <!-- Auto-submit extend Take quiz -->
+          <path class="uc-dep" d="M 515,400 C 480,395 460,390 445,385" />
+          <text class="uc-stereo" x="490" y="412">&#171;extend&#187;</text>
+          <!-- Generate AI quiz extend Manage quizzes -->
+          <path class="uc-dep" d="M 755,355 C 755,340 755,320 755,315" />
+          <text class="uc-stereo" x="800" y="335">&#171;extend&#187;</text>
+          <!-- Generate AI quiz include Call OpenRouter -->
+          <path class="uc-dep" d="M 755,390 C 755,405 755,420 755,425" />
+          <text class="uc-stereo" x="810" y="412">&#171;include&#187;</text>
+          <!-- Manage lessons include Notify students -->
+          <path class="uc-dep" d="M 665,220 C 620,280 600,360 585,475" />
+          <text class="uc-stereo" x="600" y="360">&#171;include&#187;</text>
+          <!-- Manage quizzes include Notify students -->
+          <path class="uc-dep" d="M 680,315 C 640,360 610,420 585,475" />
+          <!-- Approve admission include Send email -->
+          <path class="uc-dep" d="M 755,745 C 755,720 755,705 755,695" />
+          <text class="uc-stereo" x="815" y="725">&#171;include&#187;</text>
+          <!-- Manage faculty accounts include Send email -->
+          <path class="uc-dep" d="M 745,825 C 720,780 730,720 745,695" />
+          <text class="uc-stereo" x="695" y="775">&#171;include&#187;</text>
+
+          <!-- ========== Use case ovals — column 1 (left) ========== -->
+          <ellipse class="uc-oval" cx="350" cy="120" rx="95" ry="28" />
+          <text class="uc-label" x="350" y="120">Register account</text>
+
+          <ellipse class="uc-oval" cx="350" cy="195" rx="95" ry="28" />
+          <text class="uc-label" x="350" y="195">Log in</text>
+
+          <ellipse class="uc-oval" cx="350" cy="290" rx="95" ry="28" />
+          <text class="uc-label" x="350" y="290">Complete lesson</text>
+
+          <ellipse class="uc-oval" cx="350" cy="385" rx="95" ry="28" />
+          <text class="uc-label" x="350" y="385">Take quiz</text>
+
+          <ellipse class="uc-oval" cx="350" cy="480" rx="95" ry="28" />
+          <text class="uc-label" x="350" y="480">Submit activity</text>
+
+          <ellipse class="uc-oval" cx="350" cy="575" rx="110" ry="32" />
+          <text class="uc-label" x="350" y="575">View career recommendations</text>
+
+          <!-- ========== Use case ovals — column 2 (middle) ========== -->
+          <ellipse class="uc-oval" cx="560" cy="140" rx="105" ry="28" />
+          <text class="uc-label" x="560" y="140">Authenticate credentials</text>
+
+          <ellipse class="uc-oval" cx="560" cy="230" rx="105" ry="28" />
+          <text class="uc-label" x="560" y="230">Check admission status</text>
+
+          <ellipse class="uc-oval" cx="560" cy="320" rx="100" ry="28" />
+          <text class="uc-label" x="560" y="320">Verify lesson gates</text>
+
+          <ellipse class="uc-oval" cx="560" cy="410" rx="105" ry="28" />
+          <text class="uc-label" x="560" y="410">Auto-submit quiz session</text>
+
+          <ellipse class="uc-oval" cx="560" cy="500" rx="95" ry="28" />
+          <text class="uc-label" x="560" y="500">Notify students</text>
+
+          <!-- ========== Use case ovals — column 3 (right) ========== -->
+          <ellipse class="uc-oval" cx="800" cy="195" rx="95" ry="28" />
+          <text class="uc-label" x="800" y="195">Manage lessons</text>
+
+          <ellipse class="uc-oval" cx="800" cy="290" rx="95" ry="28" />
+          <text class="uc-label" x="800" y="290">Manage quizzes</text>
+
+          <ellipse class="uc-oval" cx="800" cy="370" rx="95" ry="28" />
+          <text class="uc-label" x="800" y="370">Generate AI quiz</text>
+
+          <ellipse class="uc-oval" cx="800" cy="445" rx="95" ry="28" />
+          <text class="uc-label" x="800" y="445">Call OpenRouter</text>
+
+          <ellipse class="uc-oval" cx="800" cy="520" rx="95" ry="28" />
+          <text class="uc-label" x="800" y="520">Review submissions</text>
+
+          <ellipse class="uc-oval" cx="800" cy="600" rx="110" ry="28" />
+          <text class="uc-label" x="800" y="600">Generate performance report</text>
+
+          <ellipse class="uc-oval" cx="800" cy="680" rx="85" ry="26" />
+          <text class="uc-label" x="800" y="680">Send email</text>
+
+          <ellipse class="uc-oval" cx="800" cy="760" rx="95" ry="28" />
+          <text class="uc-label" x="800" y="760">Approve admission</text>
+
+          <ellipse class="uc-oval" cx="800" cy="840" rx="105" ry="28" />
+          <text class="uc-label" x="800" y="840">Manage faculty accounts</text>
+        </svg>
+      </div>
+      <div class="legend">
+        <strong>Legend</strong>
+        <ul>
+          <li><strong>Actors</strong> — Student, Faculty (left); Admin, OpenRouter AI, Gmail SMTP (right)</li>
+          <li><strong>Solid line</strong> — association between an actor and a use case</li>
+          <li><strong>«include»</strong> — required behavior (e.g. Log in includes Authenticate; Generate AI quiz includes Call OpenRouter)</li>
+          <li><strong>«extend»</strong> — optional/conditional behavior (e.g. Verify lesson gates extends Complete lesson; Generate AI quiz extends Manage quizzes)</li>
+          <li>Guest registration/login is shown under Student; Chat is omitted (no active routes)</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ===================== DFD LEVEL 0 ===================== -->
+    <section class="diagram" id="dfd0">
+      <h2>2. Data Flow Diagram — Level 0 (Context)</h2>
+      <p class="lead">
+        External entities exchange data with the single process
+        <em>0.0 LDM Learn Path System</em>. Internal stores are hidden at this level.
+      </p>
+      <pre class="mermaid">
+flowchart LR
+  Student(["Student"])
+  Faculty(["Faculty"])
+  Admin(["Admin"])
+  SMTP(["Gmail SMTP"])
+  OpenRouter(["OpenRouter AI"])
+  MediaHosts(["YouTube / Google Drive"])
+
+  System["0.0<br/>LDM Learn Path System"]
+
+  Student -->|"Registration, login credentials,<br/>lesson / quiz / activity inputs"| System
+  System -->|"Dashboards, lessons, quiz UI,<br/>results, career paths, notifications"| Student
+
+  Faculty -->|"Login, curriculum content,<br/>AI quiz requests, report filters"| System
+  System -->|"Submissions, analytics,<br/>draft AI questions, PDF reports"| Faculty
+
+  Admin -->|"Admission decisions,<br/>faculty accounts, report filters"| System
+  System -->|"Portal lists, PDF reports"| Admin
+
+  System -->|"Admission, account,<br/>password-reset emails"| SMTP
+  SMTP -->|"Delivered email"| Student
+  SMTP -->|"Faculty credentials email"| Faculty
+
+  System -->|"PDF lesson text + prompt"| OpenRouter
+  OpenRouter -->|"Generated MCQ JSON"| System
+
+  System -->|"Embed video / Drive URLs"| MediaHosts
+  MediaHosts -->|"Streamed lesson media"| Student
+      </pre>
+      <div class="legend">
+        <strong>External entities</strong>
+        <ul>
+          <li><strong>Student / Faculty / Admin</strong> — human users of the web app</li>
+          <li><strong>Gmail SMTP</strong> — admission, faculty account, and password-reset email delivery</li>
+          <li><strong>OpenRouter AI</strong> — LLM used for faculty AI quiz generation from PDF modules</li>
+          <li><strong>YouTube / Google Drive</strong> — external hosts for linked lesson video media</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ===================== DFD LEVEL 1 ===================== -->
+    <section class="diagram" id="dfd1">
+      <h2>3. Data Flow Diagram — Level 1</h2>
+      <p class="lead">
+        Library-style Level 1 DFD: data stores on the left, processes in the center,
+        external entities on the right. All seven processes and four stores are shown;
+        arrows are orthogonal and labeled.
+      </p>
+      <div class="dfd1-svg-wrap" style="overflow-x:auto; background:#fafbfd; border:1px dashed var(--line); border-radius:8px; padding:0.75rem;">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1520 1080" width="100%" height="auto" role="img" aria-label="LDM Learn Path DFD Level 1">
+          <defs>
+            <marker id="dfd1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#222" />
+            </marker>
+            <style>
+              .d1-fill { fill: #f5d9b8; stroke: #222; stroke-width: 1.5; }
+              .d1-strip { fill: #efc89a; stroke: #222; stroke-width: 1.5; }
+              .d1-band { fill: #efc89a; stroke: #222; stroke-width: 1.5; }
+              .d1-title { font: 700 12px "Segoe UI", Arial, sans-serif; fill: #111; text-anchor: middle; }
+              .d1-sub { font: 600 11px "Segoe UI", Arial, sans-serif; fill: #222; text-anchor: middle; }
+              .d1-id { font: 700 12px "Segoe UI", Arial, sans-serif; fill: #111; text-anchor: middle; }
+              .d1-flow { fill: none; stroke: #222; stroke-width: 1.2; marker-end: url(#dfd1-arrow); }
+              .d1-bus { fill: none; stroke: #222; stroke-width: 1.2; }
+              .d1-label { font: 9px "Segoe UI", Arial, sans-serif; fill: #333; }
+              .d1-col { font: 700 12px "Segoe UI", Arial, sans-serif; fill: #555; text-anchor: middle; }
+            </style>
+          </defs>
+
+          <text class="d1-col" x="130" y="24">Data Stores</text>
+          <text class="d1-col" x="620" y="24">Processes</text>
+          <text class="d1-col" x="1320" y="24">External Entities</text>
+
+          <!-- ===== STORES (left, spaced to align with related processes) ===== -->
+          <g id="store-d1">
+            <rect class="d1-fill" x="30" y="50" width="200" height="50" rx="8" />
+            <rect class="d1-strip" x="30" y="50" width="36" height="50" rx="8" />
+            <rect class="d1-strip" x="48" y="50" width="18" height="50" />
+            <text class="d1-id" x="48" y="80">D1</text>
+            <text class="d1-sub" x="145" y="80">Application Database</text>
+          </g>
+          <g id="store-d2">
+            <rect class="d1-fill" x="30" y="280" width="200" height="50" rx="8" />
+            <rect class="d1-strip" x="30" y="280" width="36" height="50" rx="8" />
+            <rect class="d1-strip" x="48" y="280" width="18" height="50" />
+            <text class="d1-id" x="48" y="310">D2</text>
+            <text class="d1-sub" x="145" y="310">Media Files</text>
+          </g>
+          <g id="store-d3">
+            <rect class="d1-fill" x="30" y="150" width="200" height="50" rx="8" />
+            <rect class="d1-strip" x="30" y="150" width="36" height="50" rx="8" />
+            <rect class="d1-strip" x="48" y="150" width="18" height="50" />
+            <text class="d1-id" x="48" y="180">D3</text>
+            <text class="d1-sub" x="145" y="180">Sessions</text>
+          </g>
+          <g id="store-d4">
+            <rect class="d1-fill" x="30" y="480" width="200" height="50" rx="8" />
+            <rect class="d1-strip" x="30" y="480" width="36" height="50" rx="8" />
+            <rect class="d1-strip" x="48" y="480" width="18" height="50" />
+            <text class="d1-id" x="48" y="510">D4</text>
+            <text class="d1-sub" x="145" y="510">Realtime Cache</text>
+          </g>
+
+          <!-- ===== PROCESSES (center) ===== -->
+          <!-- y centers: 1=90, 2=210, 3=330, 4=450, 5=570, 6=690, 7=810 -->
+          <g id="proc-1">
+            <rect class="d1-fill" x="480" y="55" width="280" height="70" rx="10" />
+            <rect class="d1-band" x="480" y="55" width="280" height="22" rx="10" />
+            <rect class="d1-band" x="480" y="65" width="280" height="12" />
+            <text class="d1-id" x="620" y="71">1.0</text>
+            <text class="d1-title" x="620" y="100">Authenticate &amp; Manage Accounts</text>
+          </g>
+          <g id="proc-2">
+            <rect class="d1-fill" x="480" y="175" width="280" height="70" rx="10" />
+            <rect class="d1-band" x="480" y="175" width="280" height="22" rx="10" />
+            <rect class="d1-band" x="480" y="185" width="280" height="12" />
+            <text class="d1-id" x="620" y="191">2.0</text>
+            <text class="d1-title" x="620" y="220">Manage Curriculum Content</text>
+          </g>
+          <g id="proc-3">
+            <rect class="d1-fill" x="480" y="295" width="280" height="70" rx="10" />
+            <rect class="d1-band" x="480" y="295" width="280" height="22" rx="10" />
+            <rect class="d1-band" x="480" y="305" width="280" height="12" />
+            <text class="d1-id" x="620" y="311">3.0</text>
+            <text class="d1-title" x="620" y="340">Deliver Lessons &amp; Track Progress</text>
+          </g>
+          <g id="proc-4">
+            <rect class="d1-fill" x="480" y="415" width="280" height="70" rx="10" />
+            <rect class="d1-band" x="480" y="415" width="280" height="22" rx="10" />
+            <rect class="d1-band" x="480" y="425" width="280" height="12" />
+            <text class="d1-id" x="620" y="431">4.0</text>
+            <text class="d1-title" x="620" y="460">Conduct Assessments &amp; Award XP</text>
+          </g>
+          <g id="proc-5">
+            <rect class="d1-fill" x="480" y="535" width="280" height="70" rx="10" />
+            <rect class="d1-band" x="480" y="535" width="280" height="22" rx="10" />
+            <rect class="d1-band" x="480" y="545" width="280" height="12" />
+            <text class="d1-id" x="620" y="551">5.0</text>
+            <text class="d1-title" x="620" y="580">Notify Users</text>
+          </g>
+          <g id="proc-6">
+            <rect class="d1-fill" x="480" y="655" width="280" height="70" rx="10" />
+            <rect class="d1-band" x="480" y="655" width="280" height="22" rx="10" />
+            <rect class="d1-band" x="480" y="665" width="280" height="12" />
+            <text class="d1-id" x="620" y="671">6.0</text>
+            <text class="d1-title" x="620" y="700">Analyze Performance &amp; Reports</text>
+          </g>
+          <g id="proc-7">
+            <rect class="d1-fill" x="480" y="775" width="280" height="70" rx="10" />
+            <rect class="d1-band" x="480" y="775" width="280" height="22" rx="10" />
+            <rect class="d1-band" x="480" y="785" width="280" height="12" />
+            <text class="d1-id" x="620" y="791">7.0</text>
+            <text class="d1-title" x="620" y="820">Recommend Career Paths</text>
+          </g>
+
+          <!-- ===== ENTITIES (right) ===== -->
+          <rect class="d1-fill" x="1200" y="60" width="190" height="44" rx="8" />
+          <text class="d1-title" x="1295" y="88">Student</text>
+
+          <rect class="d1-fill" x="1200" y="190" width="190" height="44" rx="8" />
+          <text class="d1-title" x="1295" y="218">Faculty</text>
+
+          <rect class="d1-fill" x="1200" y="320" width="190" height="44" rx="8" />
+          <text class="d1-title" x="1295" y="348">Admin</text>
+
+          <rect class="d1-fill" x="1200" y="450" width="190" height="44" rx="8" />
+          <text class="d1-title" x="1295" y="478">OpenRouter AI</text>
+
+          <rect class="d1-fill" x="1200" y="580" width="190" height="44" rx="8" />
+          <text class="d1-title" x="1295" y="608">Gmail SMTP</text>
+
+          <rect class="d1-fill" x="1200" y="780" width="190" height="44" rx="8" />
+          <text class="d1-title" x="1295" y="808">YouTube / Drive</text>
+
+          <!-- ========== STORE FLOWS (left gutter) ========== -->
+          <!-- D1 vertical bus at x=270; stubs to each process -->
+          <path class="d1-flow" d="M 230,75 H 270" />
+          <path class="d1-bus" d="M 270,75 V 810" />
+          <!-- D1 <-> 1.0 -->
+          <path class="d1-flow" d="M 270,80 H 480" />
+          <text class="d1-label" x="300" y="74">User / profile / admission</text>
+          <path class="d1-flow" d="M 480,100 H 278" />
+          <text class="d1-label" x="300" y="112">Auth data</text>
+          <!-- D1 <-> 2.0 -->
+          <path class="d1-flow" d="M 270,200 H 480" />
+          <text class="d1-label" x="300" y="194">Curriculum records</text>
+          <path class="d1-flow" d="M 480,220 H 278" />
+          <text class="d1-label" x="300" y="232">Lesson / quiz / activity</text>
+          <!-- D1 <-> 3.0 -->
+          <path class="d1-flow" d="M 270,320 H 480" />
+          <text class="d1-label" x="300" y="314">Progress / XP</text>
+          <path class="d1-flow" d="M 480,340 H 278" />
+          <text class="d1-label" x="300" y="352">Lesson progress</text>
+          <!-- D1 <-> 4.0 -->
+          <path class="d1-flow" d="M 270,440 H 480" />
+          <text class="d1-label" x="300" y="434">Attempts / submissions</text>
+          <path class="d1-flow" d="M 480,460 H 278" />
+          <text class="d1-label" x="300" y="472">Assessment history</text>
+          <!-- D1 <-> 5.0 -->
+          <path class="d1-flow" d="M 270,560 H 480" />
+          <text class="d1-label" x="300" y="554">Notification records</text>
+          <path class="d1-flow" d="M 480,580 H 278" />
+          <text class="d1-label" x="300" y="592">Notification data</text>
+          <!-- D1 <-> 6.0 -->
+          <path class="d1-flow" d="M 270,680 H 480" />
+          <text class="d1-label" x="300" y="674">Performance aggregates</text>
+          <path class="d1-flow" d="M 480,700 H 278" />
+          <text class="d1-label" x="300" y="712">Report query data</text>
+          <!-- D1 <-> 7.0 -->
+          <path class="d1-flow" d="M 270,800 H 480" />
+          <text class="d1-label" x="300" y="794">Performance inputs</text>
+          <path class="d1-flow" d="M 480,820 H 278" />
+          <text class="d1-label" x="300" y="832">Career match data</text>
+          <!-- close bus into D1 bottom read arrow -->
+          <path class="d1-flow" d="M 270,90 H 230" />
+
+          <!-- D3 <-> 1.0 (sessions) at x=320 -->
+          <path class="d1-flow" d="M 230,165 H 320 V 90 H 480" />
+          <text class="d1-label" x="330" y="150">Session data</text>
+          <path class="d1-flow" d="M 480,110 H 330 V 185 H 230" />
+          <text class="d1-label" x="340" y="175">Write session</text>
+
+          <!-- D2 <-> 2.0, 3.0, 4.0 at x=360 -->
+          <path class="d1-flow" d="M 230,295 H 360" />
+          <path class="d1-bus" d="M 360,210 V 460" />
+          <path class="d1-flow" d="M 360,210 H 480" />
+          <text class="d1-label" x="370" y="204">Lesson / activity files</text>
+          <path class="d1-flow" d="M 480,230 H 368" />
+          <text class="d1-label" x="370" y="242">Uploaded media</text>
+          <path class="d1-flow" d="M 360,330 H 480" />
+          <text class="d1-label" x="370" y="324">Serve lesson files</text>
+          <path class="d1-flow" d="M 480,350 H 368" />
+          <text class="d1-label" x="370" y="362">File requests</text>
+          <path class="d1-flow" d="M 360,450 H 480" />
+          <text class="d1-label" x="370" y="444">Submission files</text>
+          <path class="d1-flow" d="M 480,470 H 368" />
+          <text class="d1-label" x="370" y="482">Store submissions</text>
+          <path class="d1-flow" d="M 360,305 H 230" />
+
+          <!-- D4 <- 2.0, 3.0, 4.0 at x=400 -->
+          <path class="d1-flow" d="M 480,240 H 400 V 505 H 230" />
+          <text class="d1-label" x="405" y="400">Realtime bump</text>
+          <path class="d1-bus" d="M 480,360 H 410 V 505" />
+          <path class="d1-flow" d="M 410,505 H 230" />
+          <path class="d1-bus" d="M 480,480 H 420 V 505" />
+          <path class="d1-flow" d="M 420,505 H 230" />
+          <text class="d1-label" x="250" y="498">Version updates (2.0–4.0)</text>
+
+          <!-- ========== ENTITY FLOWS (right gutter) ========== -->
+          <!-- Student bus x=800 -->
+          <path class="d1-bus" d="M 1200,82 H 800" />
+          <path class="d1-bus" d="M 800,82 V 820" />
+          <path class="d1-flow" d="M 800,80 H 760" />
+          <text class="d1-label" x="820" y="74">Login credentials</text>
+          <path class="d1-flow" d="M 760,100 H 810 V 90 H 1200" />
+          <text class="d1-label" x="820" y="112">Auth response</text>
+
+          <path class="d1-flow" d="M 800,320 H 760" />
+          <text class="d1-label" x="820" y="314">Lesson actions</text>
+          <path class="d1-flow" d="M 760,340 H 810 V 95 H 1200" />
+          <text class="d1-label" x="820" y="200">Content &amp; progress</text>
+
+          <path class="d1-flow" d="M 800,440 H 760" />
+          <text class="d1-label" x="820" y="434">Quiz / activity inputs</text>
+          <path class="d1-flow" d="M 760,460 H 820 V 100 H 1200" />
+          <text class="d1-label" x="830" y="280">Results &amp; XP</text>
+
+          <path class="d1-flow" d="M 800,560 H 760" />
+          <text class="d1-label" x="820" y="554">Open notification</text>
+          <path class="d1-flow" d="M 760,580 H 830 V 105 H 1200" />
+          <text class="d1-label" x="840" y="390">Notification payload</text>
+
+          <path class="d1-flow" d="M 800,800 H 760" />
+          <text class="d1-label" x="820" y="794">Career request</text>
+          <path class="d1-flow" d="M 760,820 H 840 V 110 H 1200" />
+          <text class="d1-label" x="850" y="500">Ranked career paths</text>
+
+          <!-- Faculty bus x=900 -->
+          <path class="d1-bus" d="M 1200,212 H 900" />
+          <path class="d1-bus" d="M 900,90 V 700" />
+          <path class="d1-flow" d="M 900,90 H 760" />
+          <text class="d1-label" x="910" y="84">Login credentials</text>
+          <path class="d1-flow" d="M 760,110 H 910 V 220 H 1200" />
+          <text class="d1-label" x="920" y="140">Auth response</text>
+
+          <path class="d1-flow" d="M 900,210 H 760" />
+          <text class="d1-label" x="910" y="204">Curriculum content</text>
+          <path class="d1-flow" d="M 760,230 H 910 V 225 H 1200" />
+          <text class="d1-label" x="920" y="240">Publish confirmation</text>
+
+          <path class="d1-flow" d="M 900,450 H 760" />
+          <text class="d1-label" x="910" y="444">Review submissions</text>
+          <path class="d1-flow" d="M 760,470 H 920 V 230 H 1200" />
+          <text class="d1-label" x="930" y="350">Submission lists</text>
+
+          <path class="d1-flow" d="M 900,570 H 760" />
+          <text class="d1-label" x="910" y="564">Open notification</text>
+          <path class="d1-flow" d="M 760,590 H 930 V 235 H 1200" />
+          <text class="d1-label" x="940" y="430">Notification payload</text>
+
+          <path class="d1-flow" d="M 900,680 H 760" />
+          <text class="d1-label" x="910" y="674">Performance filters</text>
+          <path class="d1-flow" d="M 760,700 H 940 V 240 H 1200" />
+          <text class="d1-label" x="950" y="520">Leaderboards &amp; PDFs</text>
+
+          <!-- Admin bus x=1000 -->
+          <path class="d1-bus" d="M 1200,342 H 1000" />
+          <path class="d1-bus" d="M 1000,95 V 700" />
+          <path class="d1-flow" d="M 1000,95 H 760" />
+          <text class="d1-label" x="1010" y="88">Login / admission / faculty CRUD</text>
+          <path class="d1-flow" d="M 760,120 H 1010 V 350 H 1200" />
+          <text class="d1-label" x="1020" y="250">Portal / auth response</text>
+
+          <path class="d1-flow" d="M 1000,690 H 760" />
+          <text class="d1-label" x="1010" y="684">Report filters</text>
+          <path class="d1-flow" d="M 760,710 H 1020 V 355 H 1200" />
+          <text class="d1-label" x="1030" y="600">School PDF reports</text>
+
+          <!-- OpenRouter <-> 2.0 at x=1080 -->
+          <path class="d1-flow" d="M 1200,472 H 1080 V 210 H 760" />
+          <text class="d1-label" x="1090" y="400">PDF text + prompt</text>
+          <path class="d1-flow" d="M 760,240 H 1090 V 480 H 1200" />
+          <text class="d1-label" x="1100" y="500">Draft MCQ JSON</text>
+
+          <!-- Gmail SMTP <-> 5.0 at x=1100 -->
+          <path class="d1-flow" d="M 760,560 H 1100 V 595 H 1200" />
+          <text class="d1-label" x="1110" y="580">Email messages</text>
+          <path class="d1-flow" d="M 1200,610 H 1110 V 590 H 760" />
+          <text class="d1-label" x="1120" y="625">Delivery status</text>
+
+          <!-- YouTube/Drive <-> 3.0 at x=1120 -->
+          <path class="d1-flow" d="M 760,350 H 1120 V 795 H 1200" />
+          <text class="d1-label" x="1130" y="760">Embed URLs</text>
+          <path class="d1-flow" d="M 1200,810 H 1130 V 365 H 760" />
+          <text class="d1-label" x="1140" y="830">Streamed media</text>
+        </svg>
+      </div>
+      <div class="legend">
+        <strong>Layout</strong>
+        <ul>
+          <li><strong>Left — Data stores:</strong> D1 Application Database · D2 Media Files · D3 Sessions · D4 Realtime Cache</li>
+          <li><strong>Center — Processes:</strong> 1.0 Auth · 2.0 Curriculum · 3.0 Lessons · 4.0 Assessments · 5.0 Notify · 6.0 Reports · 7.0 Career</li>
+          <li><strong>Right — External entities:</strong> Student, Faculty, Admin, OpenRouter AI, Gmail SMTP, YouTube / Drive</li>
+          <li>Orthogonal labeled arrows; shared vertical buses per store/entity keep crossings organized</li>
+          <li>External services also appear on the Level 0 context diagram</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ===================== ERD ===================== -->
+    <section class="diagram" id="erd">
+      <h2>4. Entity Relationship Diagram</h2>
+      <p class="lead">
+        All 22 Django models in <code>core/models.py</code>. ChatSession / ChatMessage are schema-only
+        (no active views). Cardinalities follow ForeignKey, OneToOne, and ManyToMany definitions.
+      </p>
+      <pre class="mermaid">
+erDiagram
+  User ||--o| StudentProfile : "has"
+  User ||--o| FacultyProfile : "has"
+  User ||--o{ Notification : "receives"
+  User ||--o{ PasswordResetToken : "requests"
+  User ||--o{ ChatSession : "owns"
+
+  StudentProfile }o--o| Section : "enrolled in"
+  FacultyProfile ||--o{ Section : "advises"
+  FacultyProfile }o--o{ Section : "teaches"
+  FacultyProfile }o--o{ SubjectContainer : "assigned"
+
+  FacultyProfile ||--o{ Lesson : "authors"
+  FacultyProfile ||--o{ Quiz : "authors"
+  FacultyProfile ||--o{ InteractiveActivity : "authors"
+
+  SubjectContainer ||--o{ Lesson : "contains"
+  SubjectContainer ||--o{ Quiz : "contains"
+  SubjectContainer ||--o{ InteractiveActivity : "contains"
+
+  Lesson }o--o{ Section : "targets"
+  Lesson ||--o{ LessonProgress : "tracked by"
+  Lesson ||--o{ LessonQuickCheckQuestion : "has"
+  Lesson ||--o{ LessonQuickCheckAttempt : "attempted"
+  Lesson ||--o{ LessonDocumentView : "viewed"
+
+  StudentProfile ||--o{ LessonProgress : "completes"
+  StudentProfile ||--o{ LessonQuickCheckAttempt : "submits"
+  StudentProfile ||--o{ LessonDocumentView : "views"
+
+  Quiz }o--o{ Section : "assigned via"
+  QuizSectionAssignment }o--|| Quiz : "links"
+  QuizSectionAssignment }o--|| Section : "links"
+
+  Quiz ||--o{ Question : "has"
+  Quiz ||--o{ QuizAttempt : "attempted"
+  Quiz ||--o{ QuizSession : "session"
+
+  StudentProfile ||--o{ QuizAttempt : "takes"
+  StudentProfile ||--o{ QuizSession : "runs"
+
+  QuizAttempt ||--o{ QuizAttemptAnswer : "records"
+  Question ||--o{ QuizAttemptAnswer : "answered as"
+  QuizSession |o--o| QuizAttempt : "finalizes to"
+
+  InteractiveActivity }o--o{ Section : "targets"
+  InteractiveActivity ||--o{ ActivitySubmission : "receives"
+  StudentProfile ||--o{ ActivitySubmission : "submits"
+
+  ChatSession ||--o{ ChatMessage : "contains"
+
+  User {
+    string username
+    string email
+    bool is_student
+    bool is_faculty
+    bool is_staff
+  }
+
+  StudentProfile {
+    string year_level
+    string strand
+    int xp
+    int level
+    string admission_status
+  }
+
+  FacultyProfile {
+    string employee_id
+    string department
+    string handled_year_level
+    string handled_sections
+  }
+
+  Section {
+    string strand
+    string year_level
+    string name
+  }
+
+  SubjectContainer {
+    string strand
+    string year_level
+    string quarter
+    string name
+    bool is_archived
+  }
+
+  Lesson {
+    string title
+    string lesson_type
+    int xp_reward
+    string target_year_level
+    bool is_published
+  }
+
+  LessonProgress {
+    datetime completed_at
+  }
+
+  LessonQuickCheckQuestion {
+    string text
+    string correct_option
+    int order
+  }
+
+  LessonQuickCheckAttempt {
+    int score
+    bool passed
+  }
+
+  LessonDocumentView {
+    int viewed_seconds
+    bool reached_end
+  }
+
+  Quiz {
+    string title
+    string status
+    string difficulty
+    int time_limit_minutes
+    int xp_reward
+    int required_xp_to_unlock
+  }
+
+  QuizSectionAssignment {
+    string status
+    datetime available_from
+    datetime available_until
+  }
+
+  Question {
+    string text
+    string correct_option
+    int order
+  }
+
+  QuizAttempt {
+    int score
+    int total_questions
+    int xp_earned
+  }
+
+  QuizAttemptAnswer {
+    string chosen_option
+    bool is_correct
+  }
+
+  QuizSession {
+    uuid public_id
+    string status
+    json answers_json
+    datetime ends_at
+  }
+
+  InteractiveActivity {
+    string title
+    string activity_type
+    string status
+    int xp_reward
+    int required_xp_to_unlock
+  }
+
+  ActivitySubmission {
+    text response_text
+    int xp_awarded
+  }
+
+  Notification {
+    string title
+    string message
+    bool is_read
+  }
+
+  PasswordResetToken {
+    string token
+    datetime expires_at
+    bool is_used
+  }
+
+  ChatSession {
+    string session_key
+    datetime created_at
+  }
+
+  ChatMessage {
+    string role
+    text content
+  }
+      </pre>
+      <div class="legend">
+        <strong>Domain clusters</strong>
+        <ul>
+          <li><strong>Identity</strong> — User, StudentProfile, FacultyProfile, PasswordResetToken, Notification</li>
+          <li><strong>Organization</strong> — Section, SubjectContainer</li>
+          <li><strong>Lessons</strong> — Lesson, LessonProgress, LessonQuickCheckQuestion/Attempt, LessonDocumentView</li>
+          <li><strong>Quizzes</strong> — Quiz, QuizSectionAssignment, Question, QuizSession, QuizAttempt, QuizAttemptAnswer</li>
+          <li><strong>Activities</strong> — InteractiveActivity, ActivitySubmission (unique per student + activity)</li>
+          <li><strong>Chat (dormant)</strong> — ChatSession, ChatMessage — persisted schema only; no routes</li>
+        </ul>
+        <strong>Notation:</strong> ||—|| one-to-one · ||—o{ one-to-many · }o—o{ many-to-many · |o—o| optional one-to-one
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Generated from the LDM Learn Path codebase (<code>core/models.py</code>, <code>core/urls.py</code>,
+      <code>core/views.py</code>, <code>core/services/</code>). Open this file in a browser to view or print the diagrams.
+    </div>
+  </footer>
+</body>
+</html>

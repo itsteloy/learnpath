@@ -1,0 +1,76 @@
+{% extends 'core/base.html' %}
+{% load static %}
+{% block body_class %}admin-page{% endblock %}
+
+{% block title %}Admin Portal Login | LDM{% endblock %}
+{% block meta_description %}Admin authentication for LDM Learn Path admissions and faculty management.{% endblock %}
+
+{% block auth_head %}
+{% if user.is_authenticated and user.is_staff or user.is_authenticated and user.is_superuser %}
+<script>window.location.replace("{% url 'admin_portal' %}");</script>
+{% endif %}
+{% endblock %}
+
+{% block body %}
+<div class="auth-container">
+    <div class="auth-card admin-border">
+        <div class="mb-3">
+            <i class="bi bi-person-gear text-warning" style="font-size:3rem;"></i>
+        </div>
+        <h2 class="auth-title admin-text">ADMIN</h2>
+        <p class="text-muted mb-4">Admissions and account management</p>
+
+        <form action="{% url 'admin_portal_login' %}" method="POST">
+            {% csrf_token %}
+            <div class="mb-3">
+                <label for="admin-username" class="form-label">ADMIN USERNAME</label>
+                <input type="text" class="form-control" id="admin-username" name="username" required>
+            </div>
+            <div class="mb-3 password-toggle-wrapper">
+                <label for="student-password" class="form-label">PASSWORD</label>
+                <div class="position-relative">
+                    <input type="password" class="form-control pe-5" id="admin-password" name="password" placeholder="••••••••"
+                        required>
+                    <button type="button" class="btn btn-link position-absolute top-50 end-0 translate-middle-y p-0 border-0"
+                        id="togglePasswordBtn" aria-label="Toggle password visibility">
+                        <img src="{% static 'core/img/hidden.png' %}" alt="Show password" id="togglePasswordIcon" height="20"
+                            style="padding-right: 10px;">
+                    </button>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-admin">LOGIN TO PORTAL</button>
+        </form>
+
+        <div class="mt-4">
+            <p class="small text-muted mb-0">
+                Return <a href="{% url 'index' %}" class="auth-link admin-text">Home</a>.
+            </p>
+        </div>
+    </div>
+</div>
+
+{% include 'core/partials/_login_session_guard.html' %}
+
+<script>
+    (function () {
+        const toggleBtn = document.getElementById('togglePasswordBtn');
+        const passwordInput = document.getElementById('admin-password');
+        const icon = document.getElementById('togglePasswordIcon');
+
+        if (!toggleBtn || !passwordInput || !icon) return;
+
+        toggleBtn.addEventListener('click', function (e) {
+            e.preventDefault(); // avoid any possible form submission
+            const isPassword = passwordInput.getAttribute('type') === 'password';
+            passwordInput.setAttribute('type', isPassword ? 'text' : 'password');
+            // Swap the image
+            icon.src = isPassword
+                ? "{% static 'core/img/show.png' %}"
+                : "{% static 'core/img/hidden.png' %}";
+            icon.alt = isPassword ? 'Hide password' : 'Show password';
+        });
+    })();
+</script>
+{% endblock %}
+
+

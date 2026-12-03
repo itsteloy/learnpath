@@ -1,0 +1,1315 @@
+/* --- SHARED VARIABLES --- */
+:root {
+    --primary-gradient: linear-gradient(135deg, #003d82 0%, #1a7c5e 100%);
+    --student-grad: linear-gradient(135deg, #003d82 0%, #1a7c5e 100%);
+    --student-color: #003d82;
+    --faculty-color: #1a7c5e;
+    --admin-color: #d4af37;
+    --bg-soft: #f0f4f8;
+    --text-dark: #4a4a4a;
+    --accent-gold: #d4af37;
+}
+
+body {
+    font-family: 'Inter', sans-serif;
+    background-color: var(--bg-soft);
+    background-image:
+        radial-gradient(#c9d6e8 1px, transparent 1px),
+        radial-gradient(#b8d4d1 1px, transparent 1px);
+    background-size: 40px 40px;
+    background-position: 0 0, 20px 20px;
+    min-height: 100vh;
+    margin: 0;
+}
+
+/* --- HEADER --- */
+.header-banner {
+    background: var(--primary-gradient);
+    padding: 15px 30px;
+    box-shadow: 0 8px 30px rgba(0, 61, 130, 0.3);
+    border-bottom: 4px solid var(--accent-gold);
+}
+
+.school-title,
+.learn-path-logo,
+.auth-title,
+.role-label {
+    font-family: 'Bungee', sans-serif;
+}
+
+/* --- LANDING PAGE CARDS --- */
+.game-card {
+    background: white;
+    border-radius: 40px;
+    width: 320px;
+    height: 400px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    border: 10px solid #fff;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.08);
+    position: relative;
+    overflow: hidden;
+}
+
+.game-card:hover {
+    transform: scale(1.08) translateY(-15px);
+}
+
+.icon-circle {
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 25px;
+    color: white;
+    font-size: 3.5rem;
+    animation: float 3s ease-in-out infinite;
+}
+
+/* --- LOGIN & REGISTER CARDS --- */
+.auth-container {
+    padding-top: 100px;
+    /* Offset for fixed header */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+}
+
+.auth-card {
+    background: white;
+    border-radius: 30px;
+    padding: 40px;
+    border: 8px solid #cce0f4;
+    box-shadow: 0 20px 40px rgba(0, 61, 130, 0.15);
+    text-align: center;
+    width: 100%;
+    max-width: 450px;
+}
+
+.form-label {
+    font-weight: 700;
+    color: var(--text-dark);
+    display: block;
+    text-align: left;
+    font-size: 0.9rem;
+}
+
+.form-control,
+.form-select {
+    border-radius: 15px;
+    padding: 12px 20px;
+    border: 2px solid #eee;
+}
+
+.btn-gamified {
+    background: var(--student-grad);
+    color: white;
+    border: none;
+    border-radius: 15px;
+    padding: 12px;
+    width: 100%;
+    font-family: 'Bungee', sans-serif;
+    transition: 0.3s;
+}
+
+@keyframes float {
+
+    0%,
+    100% {
+        transform: translateY(0px) rotate(0deg);
+    }
+
+    50% {
+        transform: translateY(-15px) rotate(2deg);
+    }
+}
+
+/* --- ADMIN THEME OVERRIDES --- */
+.admin-page {
+    background-image: radial-gradient(#e8d5b7 1px, transparent 1px) !important;
+}
+
+.auth-card.admin-border {
+    border-color: #ffe8cc;
+    box-shadow: 0 20px 40px rgba(212, 175, 55, 0.15);
+}
+
+
+.admin-text {
+    color: #c9963d !important;
+}
+
+.btn-admin {
+    background: linear-gradient(135deg, #d4af37 0%, #c9963d 100%);
+    color: white;
+    border: none;
+    border-radius: 15px;
+    padding: 15px;
+    width: 100%;
+    font-family: 'Bungee', sans-serif;
+    font-size: 1.2rem;
+    margin-top: 20px;
+    box-shadow: 0 5px 15px rgba(212, 175, 55, 0.4);
+    transition: 0.3s;
+}
+
+.btn-admin:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 20px rgba(212, 175, 55, 0.6);
+    color: white;
+}
+
+/* --- STUDENT THEME OVERRIDES --- */
+.student-page {
+    background-image: radial-gradient(#cce0f4 1px, transparent 1px) !important;
+}
+
+.auth-card.student-border {
+    border-color: #cce0f4;
+    box-shadow: 0 20px 40px rgba(0, 61, 130, 0.15);
+}
+
+.student-text {
+    color: #003d82 !important;
+}
+
+.btn-student {
+    background: linear-gradient(135deg, #003d82 0%, #1a7c5e 100%);
+    color: white;
+    border: none;
+    border-radius: 15px;
+    padding: 15px;
+    width: 100%;
+    font-family: 'Bungee', sans-serif;
+    font-size: 1.2rem;
+    margin-top: 20px;
+    box-shadow: 0 5px 15px rgba(0, 61, 130, 0.4);
+    transition: 0.3s;
+}
+
+.btn-student:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 20px rgba(0, 61, 130, 0.6);
+    color: white;
+}
+
+/* --- FACULTY THEME OVERRIDES --- */
+.faculty-page {
+    background-image: radial-gradient(#c8e6dd 1px, transparent 1px) !important;
+}
+
+.auth-card.faculty-border {
+    border-color: #c8e6dd;
+    box-shadow: 0 20px 40px rgba(26, 124, 94, 0.15);
+}
+
+.faculty-text {
+    color: #1a7c5e !important;
+}
+
+.btn-faculty {
+    background: linear-gradient(135deg, #2da880 0%, #1a7c5e 100%);
+    color: white;
+    border: none;
+    border-radius: 15px;
+    padding: 15px;
+    width: 100%;
+    font-family: 'Bungee', sans-serif;
+    font-size: 1.2rem;
+    margin-top: 20px;
+    box-shadow: 0 5px 15px rgba(26, 124, 94, 0.4);
+    transition: 0.3s;
+}
+
+.btn-faculty:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 20px rgba(26, 124, 94, 0.6);
+    color: white;
+}
+
+/* --- DASHBOARD STYLES --- */
+.dashboard-wrapper {
+    display: flex;
+    min-height: 100vh;
+}
+
+/* Sidebar Styling */
+.sidebar {
+    width: 280px;
+    background: white;
+    border-right: 4px solid #c8e6dd;
+    padding: 20px;
+    position: fixed;
+    height: 100vh;
+    z-index: 100;
+}
+
+.main-content {
+    margin-left: 280px;
+    padding: 40px;
+    width: 100%;
+}
+
+.nav-link-gamified {
+    display: flex;
+    align-items: center;
+    padding: 15px 20px;
+    border-radius: 15px;
+    color: #1a7c5e;
+    font-weight: bold;
+    text-decoration: none;
+    margin-bottom: 10px;
+    transition: 0.3s;
+}
+
+.nav-link-gamified i {
+    font-size: 1.4rem;
+    margin-right: 15px;
+}
+
+.nav-link-gamified:hover,
+.nav-link-gamified.active {
+    background: #c8e6dd;
+    color: #1a7c5e;
+    transform: translateX(5px);
+}
+
+/* Dashboard Stat Cards */
+.stat-card {
+    background: white;
+    border-radius: 25px;
+    padding: 25px;
+    border-bottom: 5px solid #1a7c5e;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+    transition: 0.3s;
+}
+
+.stat-card:hover {
+    transform: translateY(-5px);
+}
+
+.stat-icon {
+    width: 50px;
+    height: 50px;
+    border-radius: 12px;
+    background: #c8e6dd;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #1a7c5e;
+    font-size: 1.5rem;
+    margin-bottom: 15px;
+}
+
+/* --- PERFORMANCE / LEADERBOARD STYLES --- */
+.leaderboard-table {
+    border-collapse: separate;
+    border-spacing: 0 10px;
+    /* Gap between rows */
+}
+
+.leaderboard-table thead th {
+    border: none;
+    color: #1a7c5e;
+    font-weight: 800;
+    text-transform: uppercase;
+    font-size: 0.8rem;
+    padding: 15px 20px;
+}
+
+.leaderboard-table tbody tr {
+    background: white;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.03);
+    border-radius: 15px;
+    transition: 0.3s;
+}
+
+.leaderboard-table tbody tr:hover {
+    transform: scale(1.02);
+    box-shadow: 0 10px 25px rgba(26, 124, 94, 0.1);
+}
+
+.leaderboard-table tbody td {
+    border: none;
+    padding: 20px;
+    vertical-align: middle;
+}
+
+/* Rounded corners for the rows */
+.leaderboard-table tbody tr td:first-child {
+    border-radius: 15px 0 0 15px;
+}
+
+.leaderboard-table tbody tr td:last-child {
+    border-radius: 0 15px 15px 0;
+}
+
+/* Medal / Rank Styling */
+.rank-badge {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    color: white;
+    font-family: 'Bungee', sans-serif;
+}
+
+.rank-1 {
+    background: linear-gradient(135deg, #d4af37, #c9963d);
+    box-shadow: 0 4px 10px rgba(212, 175, 55, 0.5);
+}
+
+/* Gold */
+.rank-2 {
+    background: linear-gradient(135deg, #c0c0c0, #808080);
+    box-shadow: 0 4px 10px rgba(192, 192, 192, 0.5);
+}
+
+/* Silver */
+.rank-3 {
+    background: linear-gradient(135deg, #cd7f32, #8b4513);
+    box-shadow: 0 4px 10px rgba(205, 127, 50, 0.5);
+}
+
+/* Bronze */
+.rank-other {
+    background: #eee;
+    color: #555;
+}
+
+/* Status Badges */
+.status-badge {
+    font-weight: bold;
+    text-transform: uppercase;
+    font-size: 0.7rem;
+    padding: 5px 12px;
+}
+
+/* --- LESSONS PAGE STYLES --- */
+.lesson-card {
+    background: white;
+    border-radius: 25px;
+    padding: 0;
+    /* Let the image or header fill the top */
+    overflow: hidden;
+    border: none;
+    border-bottom: 6px solid #ece6f7;
+    transition: 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.05);
+}
+
+.lesson-card:hover {
+    transform: translateY(-10px);
+    border-color: #a482d9;
+    box-shadow: 0 15px 30px rgba(122, 86, 165, 0.2);
+}
+
+.lesson-type-icon {
+    height: 100px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 3rem;
+    background: #fcfaff;
+}
+
+.lesson-meta {
+    padding: 20px;
+}
+
+.badge-lesson {
+    font-size: 0.7rem;
+    padding: 5px 10px;
+    border-radius: 10px;
+}
+
+/* Create New Lesson Card */
+.create-lesson-card {
+    border: 3px dashed #d1c1e9;
+    background: transparent;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    min-height: 250px;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+.create-lesson-card:hover {
+    background: #fcfaff;
+    border-color: #7a56a5;
+    color: #7a56a5;
+}
+
+/* --- ACTIVITIES PAGE STYLES --- */
+.mission-card {
+    background: white;
+    border-radius: 25px;
+    border-left: 8px solid #7a56a5;
+    /* Theme Color */
+    padding: 20px;
+    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.05);
+    transition: 0.3s;
+    margin-bottom: 20px;
+}
+
+/* When mission uses Bootstrap .card + .card-body, avoid double padding */
+.mission-card.card {
+    padding: 0;
+}
+
+.mission-card:hover {
+    transform: translateX(10px);
+    box-shadow: 0 15px 30px rgba(122, 86, 165, 0.15);
+}
+
+.xp-badge {
+    background: #fff8e1;
+    color: #ffb300;
+    font-family: 'Bungee', sans-serif;
+    padding: 5px 15px;
+    border-radius: 50px;
+    font-size: 0.9rem;
+    border: 2px solid #ffb300;
+}
+
+.difficulty-tag {
+    font-size: 0.7rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.diff-easy {
+    color: #2ecc71;
+}
+
+.diff-medium {
+    color: #f1c40f;
+}
+
+.diff-hard {
+    color: #e74c3c;
+}
+
+/* --- QUIZZES PAGE STYLES --- */
+.quiz-card {
+    background: white;
+    border-radius: 25px;
+    padding: 25px;
+    border: 2px solid #eee;
+    transition: 0.3s;
+    position: relative;
+    overflow: hidden;
+}
+
+.quiz-card.active-battle {
+    border: 3px solid #7a56a5;
+    box-shadow: 0 0 20px rgba(122, 86, 165, 0.2);
+}
+
+.quiz-card.active-battle::before {
+    content: "LIVE NOW";
+    position: absolute;
+    top: 15px;
+    right: -30px;
+    background: #ff5eb0;
+    color: white;
+    font-family: 'Bungee', sans-serif;
+    font-size: 0.6rem;
+    padding: 5px 40px;
+    transform: rotate(45deg);
+}
+
+.quiz-stat-mini {
+    background: #f8f9ff;
+    border-radius: 15px;
+    padding: 10px;
+    text-align: center;
+}
+
+.timer-icon {
+    color: #ff5eb0;
+    animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+    0% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.5;
+    }
+
+    100% {
+        opacity: 1;
+    }
+}
+
+/* Custom background colors for notification icons */
+.bg-light-primary {
+    background-color: #ece6f7;
+}
+
+.bg-light-warning {
+    background-color: #fff8e1;
+}
+
+/* Pulse animation for the red dot */
+.bg-danger.rounded-circle {
+    animation: pulseRed 2s infinite;
+}
+
+@keyframes pulseRed {
+    0% {
+        box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.7);
+    }
+
+    70% {
+        box-shadow: 0 0 0 6px rgba(220, 53, 69, 0);
+    }
+
+    100% {
+        box-shadow: 0 0 0 0 rgba(220, 53, 69, 0);
+    }
+}
+
+/* Hover effect for the bell */
+#notificationDropdown:hover {
+    background-color: #f8f9ff !important;
+    transform: rotate(15deg);
+    transition: 0.2s;
+}
+
+/* Settings Layout */
+.settings-section-header {
+    font-family: 'Bungee', sans-serif;
+    font-size: 1.1rem;
+    color: #7a56a5;
+    border-bottom: 2px solid #ece6f7;
+    padding-bottom: 10px;
+    margin-bottom: 20px;
+}
+
+.settings-card {
+    background: white;
+    border-radius: 25px;
+    padding: 30px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+    border: 1px solid #f0f0f0;
+}
+
+.pref-item {
+    padding: 15px;
+    border-radius: 15px;
+    transition: 0.3s;
+}
+
+.pref-item:hover {
+    background-color: #fcfaff;
+}
+
+.instructor-badge {
+    background: linear-gradient(135deg, #7a56a5 0%, #a482d9 100%);
+    color: white;
+    padding: 5px 15px;
+    border-radius: 10px;
+    font-family: 'Bungee', sans-serif;
+    font-size: 0.7rem;
+}
+
+/* Monitoring & Analytics Styles */
+.alert-card {
+    background: #fff5f5;
+    border-left: 5px solid #ff5e5e;
+    border-radius: 15px;
+    padding: 15px;
+    margin-bottom: 15px;
+    transition: 0.3s;
+}
+
+.alert-card:hover {
+    transform: scale(1.02);
+}
+
+.report-btn {
+    background: #f0f4f8;
+    border: 2px solid #c8e6dd;
+    color: #1a7c5e;
+    font-weight: bold;
+    padding: 12px 20px;
+    border-radius: 15px;
+    transition: 0.3s;
+    width: 100%;
+    text-align: left;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.report-btn:hover {
+    background: #1a7c5e;
+    color: white;
+}
+
+.improvement-badge {
+    background: #e1f5fe;
+    color: #0288d1;
+    font-size: 0.7rem;
+    padding: 3px 8px;
+    border-radius: 5px;
+    font-weight: bold;
+}
+
+/* --- CORE STUDENT THEME (BLUE/GREEN) --- */
+:root {
+    --primary-pink: #003d82;
+    --dark-pink: #002d5c;
+    --soft-pink: #cce0f4;
+    --accent-gold: #d4af37;
+}
+
+body {
+    font-family: 'Inter', sans-serif;
+    background-color: #f0f4f8;
+    color: #2d3436;
+    margin: 0;
+}
+
+.auth-title {
+    font-family: 'Bungee', cursive;
+    letter-spacing: 1px;
+}
+
+/* --- SIDEBAR NAV --- */
+.dashboard-wrapper {
+    display: flex;
+    min-height: 100vh;
+}
+
+.sidebar {
+    width: 280px;
+    background: white;
+    padding: 30px 20px;
+    position: fixed;
+    height: 100vh;
+    border-right: 2px solid #c8e6dd;
+    z-index: 1000;
+}
+
+.main-content {
+    flex: 1;
+    margin-left: 280px;
+    padding: 40px;
+}
+
+.nav-link-gamified {
+    display: flex;
+    align-items: center;
+    padding: 12px 20px;
+    color: #636e72;
+    text-decoration: none;
+    border-radius: 12px;
+    margin-bottom: 8px;
+    font-weight: 600;
+    transition: 0.3s;
+}
+
+.nav-link-gamified:hover,
+.nav-link-gamified.active {
+    background: #cce0f4;
+    color: #003d82;
+}
+
+/* --- STUDENT GAMIFICATION STYLES (BLUE/GREEN EDITION) --- */
+.player-card {
+    background: linear-gradient(135deg, #003d82 0%, #1a7c5e 100%);
+    color: white;
+    border-radius: 30px;
+    padding: 30px;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 15px 30px rgba(0, 61, 130, 0.2);
+}
+
+.level-badge {
+    background: var(--accent-gold);
+    color: #fff;
+    font-family: 'Bungee', sans-serif;
+    width: 60px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    border: 4px solid rgba(255, 255, 255, 0.4);
+    font-size: 1.2rem;
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+}
+
+.xp-progress-container {
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 20px;
+    height: 15px;
+    margin: 15px 0;
+}
+
+.xp-bar {
+    background: #ffffff;
+    /* White bar looks better on pink gradient */
+    height: 100%;
+    border-radius: 20px;
+    box-shadow: 0 0 15px rgba(255, 255, 255, 0.5);
+}
+
+.quest-card {
+    background: white;
+    border-radius: 20px;
+    border: none;
+    border-bottom: 5px solid #cce0f4;
+    transition: 0.3s;
+}
+
+.quest-card:hover {
+    transform: translateY(-5px);
+    border-color: #003d82;
+}
+
+.strand-tag {
+    font-family: 'Bungee', sans-serif;
+    font-size: 0.7rem;
+    color: rgba(255, 255, 255, 0.8);
+    letter-spacing: 1px;
+}
+
+/* --- UTILITIES --- */
+.text-pink {
+    color: #003d82 !important;
+}
+
+.bg-pink {
+    background-color: #003d82 !important;
+}
+
+.btn-pink {
+    background: #003d82;
+    color: white;
+    border-radius: 50px;
+    font-weight: bold;
+    border: none;
+    padding: 10px 25px;
+    transition: 0.3s;
+}
+
+.btn-pink:hover {
+    background: #002d5c;
+    color: white;
+    transform: scale(1.05);
+}
+
+/* --- SETTINGS & FORM STYLING --- */
+.form-control:focus {
+    border-color: #003d82;
+    box-shadow: 0 0 0 0.25rem rgba(0, 61, 130, 0.25);
+    background-color: #fff !important;
+}
+
+.admin-page .form-control:focus {
+    border-color: #d4af37;
+    box-shadow: 0 0 0 0.25rem rgba(212, 175, 55, 0.25);
+    background-color: #fff !important;
+}
+
+.student-page .form-control:focus {
+    border-color: #003d82;
+    box-shadow: 0 0 0 0.25rem rgba(0, 61, 130, 0.25);
+    background-color: #fff !important;
+}
+
+.faculty-page .form-control:focus {
+    border-color: #1a7c5e;
+    box-shadow: 0 0 0 0.25rem rgba(26, 124, 94, 0.25);
+    background-color: #fff !important;
+}
+
+.bg-soft-pink {
+    background-color: #cce0f4;
+    color: #003d82;
+}
+
+/* Custom rounded inputs to match the gamified theme */
+.form-control {
+    border-radius: 12px;
+    padding: 0.75rem 1rem;
+    transition: all 0.3s ease;
+}
+
+/* Style for the 'Locked' fields like Strand/Section */
+.form-control:disabled {
+    background-color: #f8f9fa !important;
+    cursor: not-allowed;
+    opacity: 0.7;
+    border: 1px dashed #dee2e6;
+}
+
+/* Avatar upload button positioning */
+.btn-camera {
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 3px solid white;
+}
+
+/* Section Header styling within the cards */
+h5.text-pink {
+    letter-spacing: 0.5px;
+    font-size: 1.1rem;
+    border-bottom: 2px solid #cce0f4;
+    padding-bottom: 10px;
+}
+
+/* --- MULTIMEDIA LESSON STYLES --- */
+.ratio-16x9 {
+    border-radius: 30px 0 0 30px;
+    overflow: hidden;
+}
+
+@media (max-width: 991px) {
+    .ratio-16x9 {
+        border-radius: 30px 30px 0 0;
+    }
+}
+
+.btn-outline-pink {
+    color: #003d82;
+    border-color: #003d82;
+    font-weight: 600;
+}
+
+.btn-outline-pink:hover {
+    background-color: #003d82;
+    color: white;
+}
+
+.w-fit-content {
+    width: fit-content;
+}
+
+/* Hover effect for video thumbnails */
+.quest-card img {
+    transition: transform 0.5s ease;
+}
+
+.quest-card:hover img {
+    transform: scale(1.1);
+}
+
+/* --- QUEST SPECIFIC STYLES --- */
+.bg-soft-pink {
+    background-color: #cce0f4;
+}
+
+.animate-pulse {
+    animation: pulse-red 2s infinite;
+}
+
+@keyframes pulse-red {
+    0% {
+        transform: scale(0.95);
+        box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.7);
+    }
+
+    70% {
+        transform: scale(1);
+        box-shadow: 0 0 0 10px rgba(220, 53, 69, 0);
+    }
+
+    100% {
+        transform: scale(0.95);
+        box-shadow: 0 0 0 0 rgba(220, 53, 69, 0);
+    }
+}
+
+.quest-card hr {
+    opacity: 0.1;
+}
+
+.quest-card .btn-pink:hover {
+    transform: scale(1.05);
+    box-shadow: 0 5px 15px rgba(255, 71, 126, 0.4);
+}
+
+/* --- RECOMMENDATION PAGE STYLES --- */
+.bg-white.bg-opacity-25 {
+    background-color: rgba(255, 255, 255, 0.25) !important;
+}
+
+.list-unstyled li {
+    position: relative;
+}
+
+/* Connect the roadmap steps with a line */
+.list-unstyled li:not(:last-child):after {
+    content: '';
+    position: absolute;
+    left: 20px;
+    top: 40px;
+    bottom: -20px;
+    width: 2px;
+    background: #cce0f4;
+    z-index: 1;
+}
+
+.list-unstyled li div:first-child {
+    z-index: 2;
+    position: relative;
+    font-family: 'Bungee', cursive;
+}
+
+/* --- NOTIFICATION STYLES --- */
+.dropdown-menu {
+    animation: slideDown 0.3s ease-out;
+}
+
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.dropdown-item {
+    white-space: normal;
+    /* Allows text to wrap */
+    transition: 0.2s;
+}
+
+.dropdown-item:hover {
+    background-color: #cce0f4;
+}
+
+.dropdown-item small {
+    display: block;
+    line-height: 1.2;
+}
+
+/* Ensure the red notification dot isn't too big */
+.bg-danger.p-1 {
+    width: 10px;
+    height: 10px;
+}
+
+/* --- COMPANION PET REWARD (100% XP) --- */
+@keyframes petFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+}
+
+/* Header companion pill */
+.pet-header-pill {
+    width: 24px;
+    height: 24px;
+    object-fit: cover;
+    border-radius: 50%;
+    animation: petFloat 3s ease-in-out infinite;
+}
+
+/* --- POKEMON-STYLE COMPANION TRADING CARD --- */
+.pet-tcg-card {
+    width: 280px;
+    max-width: 100%;
+    margin: 0 auto;
+    border-radius: 20px;
+    padding: 10px;
+    background: linear-gradient(135deg, #a9721f 0%, #e0b23c 45%, #f8dd82 100%);
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.22), inset 0 0 0 2px rgba(255, 255, 255, 0.45);
+    transition: transform 0.3s, box-shadow 0.3s;
+}
+
+.pet-tcg-card.is-unlocked:hover {
+    transform: translateY(-6px) rotate(-0.5deg);
+    box-shadow: 0 20px 36px rgba(0, 0, 0, 0.28), inset 0 0 0 2px rgba(255, 255, 255, 0.5);
+}
+
+.pet-tcg-card.is-locked {
+    background: linear-gradient(135deg, #8b93a1 0%, #b9c1cc 45%, #e2e6eb 100%);
+}
+
+.pet-tcg-card-inner {
+    background: #fffaf0;
+    border-radius: 15px;
+    padding: 14px;
+    border: 2px solid rgba(0, 0, 0, 0.08);
+}
+
+.pet-tcg-card.is-locked .pet-tcg-card-inner {
+    background: #f4f5f7;
+}
+
+.pet-tcg-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.pet-tcg-stage {
+    font-size: 0.6rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #a9721f;
+}
+
+.pet-tcg-card.is-locked .pet-tcg-stage {
+    color: #6b7280;
+}
+
+.pet-tcg-name {
+    font-family: 'Bungee', sans-serif;
+    font-size: 1.05rem;
+    color: #2c2c2c;
+    line-height: 1.2;
+}
+
+.pet-tcg-hp {
+    font-family: 'Bungee', sans-serif;
+    font-size: 0.8rem;
+    color: #c0392b;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    padding-top: 2px;
+}
+
+.pet-tcg-subtitle {
+    font-size: 0.65rem;
+    font-style: italic;
+    color: #6b7280;
+    margin: 2px 0 10px;
+}
+
+.pet-tcg-art {
+    aspect-ratio: 4 / 3;
+    border-radius: 12px;
+    background: radial-gradient(circle, #fff3cc 0%, #ffe28a 60%, #f4b400 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 4.2rem;
+    border: 3px solid rgba(0, 0, 0, 0.08);
+    margin-bottom: 10px;
+    overflow: hidden;
+}
+
+.pet-tcg-art img {
+    width: 88%;
+    height: 88%;
+    object-fit: contain;
+    filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.18));
+}
+
+.pet-tcg-card.is-unlocked .pet-tcg-art img {
+    animation: petFloat 3s ease-in-out infinite;
+}
+
+.pet-tcg-card.is-locked .pet-tcg-art {
+    background: radial-gradient(circle, #f4f5f7 0%, #d7dce2 100%);
+    color: #9aa3af;
+    font-size: 3rem;
+}
+
+/* --- COMPANION COLLECTION STRIP --- */
+.pet-collection-strip {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-top: 16px;
+}
+
+.pet-collection-item {
+    width: 88px;
+    text-align: center;
+    background: #fff;
+    border-radius: 14px;
+    padding: 10px 6px;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+    transition: transform 0.2s;
+}
+
+.pet-collection-item.is-unlocked {
+    border-color: rgba(244, 180, 0, 0.4);
+    background: linear-gradient(160deg, #fff 60%, #fff8e6 100%);
+}
+
+.pet-collection-item.is-unlocked:hover {
+    transform: translateY(-3px);
+}
+
+.pet-collection-thumb {
+    width: 56px;
+    height: 56px;
+    margin: 0 auto 6px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f1f5fb;
+    overflow: hidden;
+}
+
+.pet-collection-item.is-unlocked .pet-collection-thumb {
+    background: radial-gradient(circle, #fff3cc 0%, #ffe28a 100%);
+}
+
+.pet-collection-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.pet-collection-item.is-locked .pet-collection-thumb {
+    color: #9aa3af;
+    font-size: 1.3rem;
+}
+
+.pet-collection-label {
+    font-size: 0.62rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #374151;
+}
+
+.pet-collection-sub {
+    font-size: 0.56rem;
+    color: #9ca3af;
+    font-weight: 700;
+}
+
+.pet-tcg-ability {
+    background: rgba(0, 0, 0, 0.035);
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    min-height: 62px;
+}
+
+.pet-tcg-ability-title {
+    font-weight: 800;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #a9721f;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 3px;
+}
+
+.pet-tcg-card.is-locked .pet-tcg-ability-title {
+    color: #6b7280;
+}
+
+.pet-tcg-pip {
+    width: 16px;
+    height: 16px;
+    min-width: 16px;
+    border-radius: 50%;
+    background: #f4b400;
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.55rem;
+}
+
+.pet-tcg-card.is-locked .pet-tcg-pip {
+    background: #9aa3af;
+}
+
+.pet-tcg-ability-desc {
+    font-size: 0.72rem;
+    color: #374151;
+    line-height: 1.35;
+}
+
+.pet-tcg-footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 4px;
+    font-size: 0.58rem;
+    font-weight: 700;
+    color: #6b7280;
+    border-top: 1px dashed rgba(0, 0, 0, 0.15);
+    padding-top: 6px;
+    margin-top: 4px;
+    flex-wrap: wrap;
+}
+
+.pet-tcg-set {
+    font-size: 0.55rem;
+    color: #9ca3af;
+    text-align: right;
+    margin-top: 6px;
+    letter-spacing: 0.03em;
+}
+
+/* --- PET REWARD CELEBRATION MODAL --- */
+#petRewardModal .modal-content {
+    border: none;
+    border-radius: 24px;
+    overflow: hidden;
+    background: linear-gradient(160deg, #fff 0%, #fff8e6 100%);
+}
+
+.pet-reward-confetti {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1200;
+    overflow: hidden;
+}
+
+.pet-reward-confetti span {
+    position: absolute;
+    top: -10%;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    opacity: 0.9;
+    animation-name: petConfettiFall;
+    animation-timing-function: linear;
+    animation-iteration-count: 1;
+}
+
+@keyframes petConfettiFall {
+    0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(105vh) rotate(540deg); opacity: 0; }
+}

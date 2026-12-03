@@ -1,0 +1,750 @@
+{% extends 'core/base_faculty.html' %}
+{% load static %}
+
+{% block title %}Quest Archive | LDM Faculty{% endblock %}
+{% block meta_description %}Manage and deploy multimedia lessons for your students.{% endblock %}
+{% block nav_lessons %}active{% endblock %}
+{% block page_heading %}QUEST ARCHIVE{% endblock %}
+{% block page_subheading %}Create, manage, and publish your multimedia lessons.{% endblock %}
+
+{% block page_content %}
+
+<style>
+  .curriculum-stage{min-height:52vh;display:flex;flex-direction:column;justify-content:center;padding:1rem 0 3rem}
+  .curriculum-title{font-weight:900;color:#3b3344;margin:0 0 1.5rem;font-size:clamp(1.35rem,2.4vw,2rem)}
+  .curriculum-kicker{font-size:.72rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#1a7c5e;margin-bottom:.4rem}
+  .grade-grid,.semester-grid{display:grid;grid-template-columns:repeat(2,minmax(260px,420px));gap:1.5rem;justify-content:center;width:100%}
+  .grade-card,.semester-card{min-height:210px;background:#fff;border:1px solid #ece6f7;border-radius:24px;color:#3b3344;text-decoration:none;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.5rem 1.75rem;box-shadow:0 18px 42px rgba(26,124,94,.10);transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+  .grade-card:hover,.semester-card:hover{color:#3b3344;transform:translateY(-4px);border-color:#b7e0d1;box-shadow:0 22px 50px rgba(26,124,94,.18)}
+  .grade-main,.semester-main{min-width:0}
+  .grade-title,.semester-title{font-family:'Bungee',sans-serif;font-size:clamp(1.55rem,2.6vw,2.25rem);line-height:1.08;letter-spacing:0}
+  .grade-subtitle,.semester-subtitle{color:#7b8794;font-weight:700;margin-top:.45rem}
+  .grade-icon,.semester-icon{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;background:linear-gradient(135deg,#67c89a,#1a7c5e);color:#fff;font-size:1.8rem;flex:0 0 auto}
+  .grade-card.grade-12 .grade-icon{background:linear-gradient(135deg,#1a7c5e,#114032)}
+  .subject-list{display:grid;grid-template-columns:1fr;gap:1rem}
+  .subject-row{min-height:88px;background:#fff;border:1px solid #ece6f7;border-left:7px solid:#b7e0d1;border-radius:18px;color:#3b3344;text-decoration:none;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 1.35rem;box-shadow:0 12px 28px rgba(40,49,59,.06);font-weight:900;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+  .subject-row:hover{color:#3b3344;transform:translateX(4px);border-left-color:#1a7c5e;box-shadow:0 16px 36px rgba(26,124,94,.13)}
+  .subject-name{font-size:clamp(1rem,1.7vw,1.35rem);line-height:1.25}
+  .subject-open{color:#1a7c5e;font-size:1.25rem}
+  .workspace-subject{cursor:default;border-left-color:#1a7c5e}
+  .workspace-subject:hover{transform:none}
+  @media (max-width:991px){.grade-grid,.semester-grid{grid-template-columns:1fr}.grade-card,.semester-card{min-height:170px}}
+  @media (max-width:575px){.grade-card,.semester-card{padding:1.2rem}.grade-icon,.semester-icon{width:54px;height:54px;border-radius:16px}.subject-row{align-items:flex-start}.subject-open{display:none}}
+</style>
+
+{% if not selected_grade %}
+<section class="curriculum-stage">
+  <div class="grade-grid">
+    <a href="?grade=11" class="grade-card">
+      <span class="grade-main">
+        <span class="curriculum-kicker d-block">Senior High</span>
+        <span class="grade-title d-block">Grade 11</span>
+        <span class="grade-subtitle d-block">Core subjects and first-year tracks</span>
+      </span>
+      <span class="grade-icon"><i class="bi bi-mortarboard-fill"></i></span>
+    </a>
+    <a href="?grade=12" class="grade-card grade-12">
+      <span class="grade-main">
+        <span class="curriculum-kicker d-block">Senior High</span>
+        <span class="grade-title d-block">Grade 12</span>
+        <span class="grade-subtitle d-block">Advanced subjects and applied tracks</span>
+      </span>
+      <span class="grade-icon"><i class="bi bi-award-fill"></i></span>
+    </a>
+  </div>
+</section>
+{% elif not selected_quarter %}
+<section class="curriculum-stage">
+  {% url 'faculty_lessons' as faculty_lessons_url %}
+  {% include 'core/partials/_curriculum_back.html' with back_url=faculty_lessons_url back_label="Back to grades" theme="faculty" %}
+  <div class="curriculum-kicker">Grade {{ selected_grade }}</div>
+  <h2 class="curriculum-title">Choose Quarter</h2>
+  <div class="semester-grid">
+    <a href="?grade={{ selected_grade }}&quarter=FIRST" class="semester-card">
+      <span class="semester-main">
+        <span class="semester-title d-block">1st Quarter</span>
+        <span class="semester-subtitle d-block">Open 1st quarter subjects</span>
+      </span>
+      <span class="semester-icon"><i class="bi bi-calendar2-week-fill"></i></span>
+    </a>
+    <a href="?grade={{ selected_grade }}&quarter=SECOND" class="semester-card">
+      <span class="semester-main">
+        <span class="semester-title d-block">2nd Quarter</span>
+        <span class="semester-subtitle d-block">Open 2nd quarter subjects</span>
+      </span>
+      <span class="semester-icon"><i class="bi bi-calendar2-check-fill"></i></span>
+    </a>
+    <a href="?grade={{ selected_grade }}&quarter=THIRD" class="semester-card">
+      <span class="semester-main">
+        <span class="semester-title d-block">3rd Quarter</span>
+        <span class="semester-subtitle d-block">Open 3rd quarter subjects</span>
+      </span>
+      <span class="semester-icon"><i class="bi bi-calendar2-month-fill"></i></span>
+    </a>
+    <a href="?grade={{ selected_grade }}&quarter=FOURTH" class="semester-card">
+      <span class="semester-main">
+        <span class="semester-title d-block">4th Quarter</span>
+        <span class="semester-subtitle d-block">Open 4th quarter subjects</span>
+      </span>
+      <span class="semester-icon"><i class="bi bi-calendar2-event-fill"></i></span>
+    </a>
+  </div>
+</section>
+{% elif not selected_subject %}
+<section class="curriculum-stage justify-content-start py-5">
+  {% url 'faculty_lessons' as faculty_lessons_url %}
+  {% include 'core/partials/_curriculum_back.html' with back_url=faculty_lessons_url|add:"?grade="|add:selected_grade back_label="Back to quarters" theme="faculty" %}
+  <div class="curriculum-kicker">Grade {{ selected_grade }}</div>
+  <h2 class="curriculum-title">{% if selected_quarter == "FIRST" %}1st Quarter{% elif selected_quarter == "SECOND" %}2nd Quarter{% elif selected_quarter == "THIRD" %}3rd Quarter{% else %}4th Quarter{% endif %}</h2>
+  {% include 'core/partials/_faculty_create_subject.html' with next_path=request.get_full_path %}
+  <div class="subject-list">
+    {% for subject in quarter_subjects %}
+    <div class="d-flex align-items-center gap-2 mb-2">
+      <a href="?grade={{ selected_grade }}&quarter={{ selected_quarter }}&subject={{ subject.id }}&open=create" class="subject-row flex-grow-1 mb-0">
+        <span class="subject-name">{{ subject.name }}</span>
+        <span class="subject-open"><i class="bi bi-arrow-right-circle-fill"></i></span>
+      </a>
+      <form method="POST" action="{% url 'faculty_archive_subject' subject.id %}" class="flex-shrink-0"
+            onsubmit="return confirm('Archive this subject? It will be hidden from the curriculum picker.');">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button type="submit" class="btn btn-sm btn-outline-secondary rounded-pill" title="Archive subject">
+          <i class="bi bi-archive"></i>
+        </button>
+      </form>
+    </div>
+    {% empty %}
+    <div class="empty-state text-muted py-4 text-center">
+      No subjects yet. Create one to get started.
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if selected_subject %}
+{% url 'faculty_lessons' as faculty_lessons_url %}
+{% include 'core/partials/_curriculum_back.html' with back_url=faculty_lessons_url|add:"?grade="|add:selected_grade|add:"&quarter="|add:selected_quarter back_label="Back to subjects" theme="faculty" %}
+<section class="mb-4">
+  <div class="subject-row workspace-subject">
+    <span>
+      <span class="curriculum-kicker d-block">Grade {{ selected_grade }} · {% if selected_quarter == "FIRST" %}1st Quarter{% elif selected_quarter == "SECOND" %}2nd Quarter{% elif selected_quarter == "THIRD" %}3rd Quarter{% else %}4th Quarter{% endif %}</span>
+      <span class="subject-name">{{ selected_subject.name }}</span>
+    </span>
+    <span class="subject-open"><i class="bi bi-folder2-open"></i></span>
+  </div>
+</section>
+<div class="faculty-toolbar card border-0 shadow-sm rounded-4 p-3 p-md-4 mb-4">
+  <div class="d-flex flex-column flex-md-row align-items-stretch align-items-md-center justify-content-md-between gap-3">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <span class="badge bg-primary rounded-pill px-3 py-2 fs-6">{{ lessons|length }} Lesson{{ lessons|length|pluralize }}</span>
+      <span class="text-muted small d-none d-sm-inline">Create and publish multimedia quests for students.</span>
+    </div>
+    <button type="button" class="btn btn-faculty px-4 py-2 rounded-pill fw-bold order-first order-md-last w-100 w-md-auto subject-add-btn"
+            data-bs-toggle="modal" data-bs-target="#createLessonModal" id="btn-add-new-quest">
+      <i class="bi bi-plus-lg me-2"></i><span class="d-none d-sm-inline">New </span>Quest
+    </button>
+  </div>
+</div>
+{% endif %}
+
+{% if lessons %}
+<div class="row row-cols-1 row-cols-sm-2 row-cols-xl-3 g-4">
+  {% for lesson in lessons %}
+  <div class="col subject-content-item" data-subject-id="{{ lesson.subject_id|default:'' }}">
+    <div class="lesson-card h-100 d-flex flex-column rounded-4 overflow-hidden shadow-sm border-0">
+      <div class="lesson-type-icon
+        {% if 'VIDEO' in lesson.lesson_type %}text-danger
+        {% elif lesson.lesson_type == 'PDF' %}text-primary
+        {% elif lesson.lesson_type == 'SLIDES' %}text-warning
+        {% else %}text-secondary{% endif %}">
+        <i class="bi {% if 'VIDEO' in lesson.lesson_type %}bi-play-btn-fill
+          {% elif lesson.lesson_type == 'PDF' %}bi-file-earmark-pdf-fill
+          {% elif lesson.lesson_type == 'SLIDES' %}bi-file-earmark-slides-fill
+          {% else %}bi-diagram-3-fill{% endif %}"></i>
+      </div>
+      <div class="lesson-meta flex-grow-1">
+        <div class="d-flex gap-1 flex-wrap mb-2">
+          <span class="badge {% if 'VIDEO' in lesson.lesson_type %}bg-danger
+            {% elif lesson.lesson_type == 'PDF' %}bg-primary
+            {% elif lesson.lesson_type == 'SLIDES' %}bg-warning text-dark
+            {% else %}bg-secondary{% endif %}">{{ lesson.source_label }}</span>
+          <span class="badge bg-dark">G{{ lesson.target_year_level }}</span>
+          {% if lesson.subject %}<span class="badge bg-info text-dark">{{ lesson.subject.name }}</span>{% endif %}
+          {% if lesson.section_labels %}
+          <span class="badge bg-primary">{{ lesson.section_labels|join:", " }}</span>
+          {% else %}
+          <span class="badge bg-warning text-dark">No sections</span>
+          {% endif %}
+          {% if not lesson.is_published %}<span class="badge bg-warning text-dark">DRAFT</span>{% endif %}
+        </div>
+        <h5 class="fw-bold text-dark mb-1">{{ lesson.title }}</h5>
+        <p class="small text-muted mb-2">{{ lesson.description|truncatechars:70 }}</p>
+        <p class="small text-muted mb-0">
+          <i class="bi bi-lightning-fill text-warning me-1"></i>{{ lesson.xp_reward }} XP
+          <span class="d-none d-sm-inline">&bull;</span>
+          <span class="d-block d-sm-inline mt-1 mt-sm-0">{{ lesson.created_at|date:"M d, Y" }}</span>
+        </p>
+      </div>
+      <div class="border-top bg-light bg-opacity-50 px-3 py-3 mt-auto">
+        <div class="d-grid d-sm-flex flex-sm-wrap gap-2 justify-content-sm-between align-items-stretch">
+          <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 order-sm-0"
+                  data-bs-toggle="modal" data-bs-target="#editModal{{ lesson.id }}"
+                  title="Edit lesson">
+            <i class="bi bi-pencil me-sm-1"></i><span class="d-none d-sm-inline">Edit</span>
+          </button>
+          <div class="d-flex gap-2 justify-content-sm-end flex-grow-1 flex-sm-grow-0">
+            {% if lesson.video_url %}
+              <a href="{{ lesson.get_embed_url }}" target="_blank" rel="noopener"
+                 class="btn btn-sm btn-outline-secondary rounded-pill flex-fill flex-sm-grow-0" title="Preview">
+                <i class="bi bi-eye me-sm-1"></i><span class="d-none d-sm-inline">Preview</span>
+              </a>
+            {% elif lesson.uploaded_video %}
+              <a href="{{ lesson.uploaded_video.url }}" target="_blank" rel="noopener"
+                 class="btn btn-sm btn-outline-secondary rounded-pill flex-fill flex-sm-grow-0" title="Preview">
+                <i class="bi bi-eye me-sm-1"></i><span class="d-none d-sm-inline">Preview</span>
+              </a>
+            {% elif lesson.file_attachment %}
+              <a href="{{ lesson.file_attachment.url }}" target="_blank" rel="noopener"
+                 class="btn btn-sm btn-outline-secondary rounded-pill flex-fill flex-sm-grow-0" title="Preview">
+                <i class="bi bi-eye me-sm-1"></i><span class="d-none d-sm-inline">Preview</span>
+              </a>
+            {% else %}
+              <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill flex-fill flex-sm-grow-0" disabled title="No preview">
+                <i class="bi bi-eye"></i>
+              </button>
+            {% endif %}
+            <form method="POST" action="{% url 'faculty_lesson_delete' lesson.id %}" class="d-inline flex-fill flex-sm-grow-0"
+                  onsubmit="return confirm('Delete this lesson?')">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill w-100" title="Delete">
+                <i class="bi bi-trash me-sm-1"></i><span class="d-none d-sm-inline">Delete</span>
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# Edit Modal #}
+  <div class="modal fade" id="editModal{{ lesson.id }}" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable mx-2 mx-sm-auto">
+      <div class="modal-content border-0 shadow" style="border-radius:24px;">
+        <div class="modal-header border-0 p-4">
+          <h5 class="modal-title auth-title faculty-text">EDIT QUEST</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4 pt-0">
+          <form method="POST" action="{% url 'faculty_lesson_edit' lesson.id %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <input type="hidden" name="subject_id" value="{{ lesson.subject_id|default:'' }}" class="subject-id-field">
+            <div class="row g-3">
+              <div class="col-12">
+                <label class="form-label fw-bold">TITLE</label>
+                <input type="text" class="form-control" name="title" value="{{ lesson.title }}" required>
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-bold">DESCRIPTION</label>
+                <textarea class="form-control" name="description" rows="2">{{ lesson.description }}</textarea>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label fw-bold">CONTENT TYPE</label>
+                <select class="form-select edit-lesson-type" name="lesson_type" onchange="toggleEditQuickCheck(this)">
+                  <option value="VIDEO_YOUTUBE" {% if lesson.lesson_type == 'VIDEO_YOUTUBE' %}selected{% endif %}>YouTube Video</option>
+                  <option value="VIDEO_DRIVE"   {% if lesson.lesson_type == 'VIDEO_DRIVE'   %}selected{% endif %}>Google Drive Video</option>
+                  <option value="VIDEO_UPLOAD"  {% if lesson.lesson_type == 'VIDEO_UPLOAD'  %}selected{% endif %}>Upload Video File</option>
+                  <option value="PDF"           {% if lesson.lesson_type == 'PDF'           %}selected{% endif %}>PDF Document</option>
+                  <option value="SLIDES"        {% if lesson.lesson_type == 'SLIDES'        %}selected{% endif %}>Slide Deck</option>
+                  <option value="DIAGRAM"       {% if lesson.lesson_type == 'DIAGRAM'       %}selected{% endif %}>Diagram</option>
+                </select>
+              </div>
+            <div class="col-md-3">
+                <label class="form-label fw-bold">TARGET YEAR</label>
+                <select class="form-select" name="year_level" id="edit-lesson-year-{{ lesson.id }}">
+                  <option value="ALL" {% if lesson.target_year_level == 'ALL' %}selected{% endif %}>All Levels</option>
+                  <option value="11"  {% if lesson.target_year_level == '11'  %}selected{% endif %}>Grade 11</option>
+                  <option value="12"  {% if lesson.target_year_level == '12'  %}selected{% endif %}>Grade 12</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-bold">TARGET SECTIONS</label>
+                <div class="row g-2">
+                  <div class="col-9">
+                    <select id="edit-lesson-section-select-{{ lesson.id }}" class="form-select">
+                      <option value="">Select a section</option>
+                      {% for section in faculty_sections %}
+                      <option value="{{ section.id }}" data-year="{{ section.year_level }}" {% if section.id in lesson.section_ids %}disabled{% endif %}>{{ section }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="col-3 d-grid">
+                    <button type="button" id="edit-lesson-add-section-btn-{{ lesson.id }}" class="btn btn-outline-primary rounded-pill">Add</button>
+                  </div>
+                  <div class="col-12">
+                    <div class="border rounded-3 p-3" id="edit-lesson-assigned-sections-list-{{ lesson.id }}">
+                      <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-bold">Assigned Sections</span>
+                        <small class="text-muted">Select target classes for this quest</small>
+                      </div>
+                      {% for section in lesson.sections.all %}
+                      <div class="d-flex align-items-center justify-content-between gap-2 py-2 border-bottom" data-section-id="{{ section.id }}" data-year="{{ section.year_level }}">
+                        <div><strong>{{ section }}</strong></div>
+                        <div class="d-flex align-items-center gap-2">
+                          <input type="hidden" name="section_ids" value="{{ section.id }}">
+                          <button type="button" class="btn btn-sm btn-outline-danger remove-section-btn">Remove</button>
+                        </div>
+                      </div>
+                      {% endfor %}
+                      <div id="edit-lesson-assigned-sections-placeholder-{{ lesson.id }}" class="text-muted py-3 text-center" {% if lesson.section_labels %}style="display:none;"{% endif %}>
+                        No sections assigned yet.
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="form-text">Leave unassigned to publish to all assigned sections for the selected year level.</div>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label fw-bold">XP REWARD</label>
+                <input type="number" class="form-control" name="xp_reward" value="{{ lesson.xp_reward }}" min="0">
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-bold">VIDEO URL (YouTube / Drive)</label>
+                <input type="url" class="form-control" name="video_url" value="{{ lesson.video_url|default:'' }}">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-bold">REPLACE VIDEO FILE</label>
+                <input type="file" class="form-control" name="uploaded_video" accept="video/mp4,video/webm,video/ogg">
+              </div>
+              {% if lesson.lesson_type != 'DIAGRAM' %}
+              <div class="col-md-6">
+                <label class="form-label fw-bold">REPLACE ATTACHMENT</label>
+                <input type="file" class="form-control" name="file_attachment">
+              </div>
+              {% endif %}
+              <div class="col-12 quick-check-field {% if lesson.lesson_type != 'PDF' %}d-none{% endif %}">
+                <label class="form-label fw-bold">{% if lesson.lesson_type == 'DIAGRAM' %}REPLACE {% endif %}DIAGRAM / ANIMATED MEDIA</label>
+                <input type="file" class="form-control" name="diagram_media"
+                       accept=".svg,.xml,.pdf,.png,.jpg,.jpeg,.gif,.webp,.mp4,.webm,.ogg,image/*,application/pdf,video/*">
+                <div class="form-text">
+                  {% if lesson.lesson_type == 'DIAGRAM' %}Leave empty to keep the current file.{% else %}
+                  Use when you set content type to <strong>Diagram / animated media</strong>.{% endif %}
+                  SVG, XML, PDF, images, or video (MP4 / WebM / OGG) for animated diagrams.
+                </div>
+              </div>
+              <div class="col-12">
+                <div class="border rounded-3 p-3 bg-light bg-opacity-50">
+                  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                    <div>
+                      <div class="small text-muted fw-bold text-uppercase">Required Verification</div>
+                      <h6 class="fw-bold mb-0">2 Quick Check Questions</h6>
+                    </div>
+                    <span class="badge bg-primary rounded-pill">Required</span>
+                  </div>
+
+                  <div class="row g-3">
+                    <div class="col-12">
+                      <label class="form-label fw-bold">Quick Check 1 <span class="text-danger">*</span></label>
+                      <textarea class="form-control quick-check-input" name="quick_check_1_text" rows="2" {% if lesson.lesson_type == 'PDF' %}required{% endif %}>{{ lesson.quick_check_1.text|default:'' }}</textarea>
+                    </div>
+                    <div class="col-md-6"><input class="form-control quick-check-input" name="quick_check_1_option_a" value="{{ lesson.quick_check_1.option_a|default:'' }}" placeholder="Option A" {% if lesson.lesson_type == 'PDF' %}required{% endif %}></div>
+                    <div class="col-md-6"><input class="form-control quick-check-input" name="quick_check_1_option_b" value="{{ lesson.quick_check_1.option_b|default:'' }}" placeholder="Option B" {% if lesson.lesson_type == 'PDF' %}required{% endif %}></div>
+                    <div class="col-md-6"><input class="form-control quick-check-input" name="quick_check_1_option_c" value="{{ lesson.quick_check_1.option_c|default:'' }}" placeholder="Option C" {% if lesson.lesson_type == 'PDF' %}required{% endif %}></div>
+                    <div class="col-md-6"><input class="form-control quick-check-input" name="quick_check_1_option_d" value="{{ lesson.quick_check_1.option_d|default:'' }}" placeholder="Option D" {% if lesson.lesson_type == 'PDF' %}required{% endif %}></div>
+                    <div class="col-md-4">
+                      <select class="form-select quick-check-input" name="quick_check_1_correct_option" {% if lesson.lesson_type == 'PDF' %}required{% endif %}>
+                        <option value="" disabled {% if not lesson.quick_check_1 %}selected{% endif %}>Correct answer</option>
+                        <option value="A" {% if lesson.quick_check_1.correct_option == 'A' %}selected{% endif %}>Option A</option>
+                        <option value="B" {% if lesson.quick_check_1.correct_option == 'B' %}selected{% endif %}>Option B</option>
+                        <option value="C" {% if lesson.quick_check_1.correct_option == 'C' %}selected{% endif %}>Option C</option>
+                        <option value="D" {% if lesson.quick_check_1.correct_option == 'D' %}selected{% endif %}>Option D</option>
+                      </select>
+                    </div>
+
+                    <div class="col-12 pt-2 border-top">
+                      <label class="form-label fw-bold">Quick Check 2 <span class="text-danger">*</span></label>
+                      <textarea class="form-control quick-check-input" name="quick_check_2_text" rows="2" {% if lesson.lesson_type == 'PDF' %}required{% endif %}>{{ lesson.quick_check_2.text|default:'' }}</textarea>
+                    </div>
+                    <div class="col-md-6"><input class="form-control quick-check-input" name="quick_check_2_option_a" value="{{ lesson.quick_check_2.option_a|default:'' }}" placeholder="Option A" {% if lesson.lesson_type == 'PDF' %}required{% endif %}></div>
+                    <div class="col-md-6"><input class="form-control quick-check-input" name="quick_check_2_option_b" value="{{ lesson.quick_check_2.option_b|default:'' }}" placeholder="Option B" {% if lesson.lesson_type == 'PDF' %}required{% endif %}></div>
+                    <div class="col-md-6"><input class="form-control quick-check-input" name="quick_check_2_option_c" value="{{ lesson.quick_check_2.option_c|default:'' }}" placeholder="Option C" {% if lesson.lesson_type == 'PDF' %}required{% endif %}></div>
+                    <div class="col-md-6"><input class="form-control quick-check-input" name="quick_check_2_option_d" value="{{ lesson.quick_check_2.option_d|default:'' }}" placeholder="Option D" {% if lesson.lesson_type == 'PDF' %}required{% endif %}></div>
+                    <div class="col-md-4">
+                      <select class="form-select quick-check-input" name="quick_check_2_correct_option" {% if lesson.lesson_type == 'PDF' %}required{% endif %}>
+                        <option value="" disabled {% if not lesson.quick_check_2 %}selected{% endif %}>Correct answer</option>
+                        <option value="A" {% if lesson.quick_check_2.correct_option == 'A' %}selected{% endif %}>Option A</option>
+                        <option value="B" {% if lesson.quick_check_2.correct_option == 'B' %}selected{% endif %}>Option B</option>
+                        <option value="C" {% if lesson.quick_check_2.correct_option == 'C' %}selected{% endif %}>Option C</option>
+                        <option value="D" {% if lesson.quick_check_2.correct_option == 'D' %}selected{% endif %}>Option D</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="col-12">
+                <div class="form-check form-switch">
+                  <input class="form-check-input" type="checkbox" name="is_published" id="pub{{ lesson.id }}"
+                         {% if lesson.is_published %}checked{% endif %}>
+                  <label class="form-check-label fw-bold" for="pub{{ lesson.id }}">Published (visible to students)</label>
+                </div>
+              </div>
+            </div>
+            <div class="d-grid d-sm-flex gap-2 justify-content-sm-end mt-4 pt-2 border-top">
+              <button type="button" class="btn btn-outline-secondary rounded-pill order-sm-0" data-bs-dismiss="modal">Cancel</button>
+              <button type="submit" class="btn btn-faculty rounded-pill px-4 flex-grow-1 flex-sm-grow-0">Save changes</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+<div id="subject-empty-prompt" class="text-center py-5 d-none">
+  <i class="bi bi-journal-plus display-1 text-muted opacity-25"></i>
+  <h4 class="fw-bold text-muted mt-3">Add your first lesson</h4>
+  <p class="text-muted">This subject has no lessons yet.</p>
+</div>
+{% else %}
+{% if selected_subject %}
+<div class="text-center py-5">
+  <i class="bi bi-journal-x display-1 text-muted opacity-25"></i>
+  <h4 class="fw-bold text-muted mt-3">No Quests Yet</h4>
+  <p class="text-muted">Use <strong>New Quest</strong> above to create your first lesson.</p>
+</div>
+{% endif %}
+{% endif %}
+
+{# ===== Create Modal ===== #}
+<div class="modal fade" id="createLessonModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable mx-2 mx-sm-auto">
+    <div class="modal-content border-0 shadow" style="border-radius:24px;">
+      <div class="modal-header border-0 p-4">
+        <h5 class="modal-title auth-title faculty-text" style="font-size:1.4rem;">CREATE NEW QUEST</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-4 pt-0">
+        <form method="POST" action="{% url 'faculty_lesson_create' %}" enctype="multipart/form-data" id="create-lesson-form">
+          {% csrf_token %}
+          <input type="hidden" name="subject_id" id="create-lesson-subject-id" class="subject-id-field" value="{{ selected_subject.id|default:'' }}">
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label fw-bold">QUEST TITLE <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" name="title" placeholder="e.g. Applied Economics: Market Structures" required>
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-bold">DESCRIPTION</label>
+              <textarea class="form-control" name="description" rows="2" placeholder="Brief summary..."></textarea>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-bold">CONTENT TYPE <span class="text-danger">*</span></label>
+              <select class="form-select" name="lesson_type" id="create-lesson-type" onchange="toggleFields(this.value)">
+                <option value="VIDEO_YOUTUBE">🎬 YouTube Video</option>
+                <option value="VIDEO_DRIVE">📁 Google Drive Video</option>
+                <option value="VIDEO_UPLOAD">⬆️ Upload Video File</option>
+                <option value="PDF">📄 PDF Document</option>
+                <option value="SLIDES">📊 Slide Deck</option>
+                <option value="DIAGRAM">🗂️ Diagram / animated media</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-bold">TARGET YEAR</label>
+              <select class="form-select" name="year_level" id="create-lesson-year">
+                <option value="ALL">All Levels</option>
+                <option value="11">Grade 11</option>
+                <option value="12">Grade 12</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-bold">TARGET SECTIONS</label>
+              <div class="row g-2">
+                <div class="col-9">
+                  <select id="create-lesson-section-select" class="form-select">
+                    <option value="">Select a section</option>
+                    {% for section in faculty_sections %}
+                    <option value="{{ section.id }}" data-year="{{ section.year_level }}">{{ section }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="col-3 d-grid">
+                  <button type="button" id="create-lesson-add-section-btn" class="btn btn-outline-primary rounded-pill">Add</button>
+                </div>
+                <div class="col-12">
+                  <div class="border rounded-3 p-3" id="create-lesson-assigned-sections-list">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                      <span class="fw-bold">Assigned Sections</span>
+                      <small class="text-muted">Select target classes for this quest</small>
+                    </div>
+                    <div id="create-lesson-assigned-sections-placeholder" class="text-muted py-3 text-center">
+                      No sections assigned yet.
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="form-text">Leave unassigned to publish to all assigned sections for the selected year level.</div>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-bold">XP REWARD</label>
+              <input type="number" class="form-control" name="xp_reward" value="100" min="0">
+            </div>
+
+            <div class="col-12" id="url-field">
+              <label class="form-label fw-bold">VIDEO URL</label>
+              <input type="url" class="form-control" name="video_url"
+                     placeholder="https://www.youtube.com/watch?v=... or Google Drive link">
+              <div class="form-text">Paste a YouTube URL or Google Drive shareable link.</div>
+            </div>
+            <div class="col-12 d-none" id="video-upload-field">
+              <label class="form-label fw-bold">VIDEO FILE <span class="text-danger">*</span></label>
+              <input type="file" class="form-control" name="uploaded_video"
+                     accept="video/mp4,video/webm,video/ogg" onchange="showProgress(this)">
+              <div class="form-text">MP4, WEBM, OGG only &bull; Max 100 MB</div>
+              <div class="progress mt-2 d-none" id="upload-progress" style="height:6px;border-radius:4px;">
+                <div class="progress-bar progress-bar-striped progress-bar-animated bg-warning w-0" id="upload-bar"></div>
+              </div>
+            </div>
+            <div class="col-12 d-none" id="file-field">
+              <label class="form-label fw-bold">UPLOAD FILE</label>
+              <input type="file" class="form-control" name="file_attachment">
+            </div>
+            <div class="col-12 d-none" id="diagram-upload-field">
+              <label class="form-label fw-bold">DIAGRAM / ANIMATED MEDIA <span class="text-danger">*</span></label>
+              <input type="file" class="form-control" id="diagram-media-input" name="diagram_media"
+                     accept=".svg,.xml,.pdf,.png,.jpg,.jpeg,.gif,.webp,.mp4,.webm,.ogg,image/*,application/pdf,video/*">
+              <div class="form-text">
+                Upload one file: <strong>SVG</strong> or <strong>XML</strong> (vector/animation markup),
+                <strong>PDF</strong>, <strong>images</strong> (PNG, JPEG, GIF, WebP), or
+                <strong>video</strong> (MP4, WEBM, OGG) for animated diagrams.
+                Max 100 MB. Students will view this directly on the lesson page.
+              </div>
+            </div>
+
+            <div class="col-12 d-none" id="quick-check-field">
+              <div class="border rounded-3 p-3 bg-light bg-opacity-50">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                  <div>
+                    <div class="small text-muted fw-bold text-uppercase">Required Verification</div>
+                    <h6 class="fw-bold mb-0">2 Quick Check Questions</h6>
+                  </div>
+                  <span class="badge bg-primary rounded-pill">Required</span>
+                </div>
+
+                <div class="row g-3">
+                  <div class="col-12">
+                    <label class="form-label fw-bold">Quick Check 1 <span class="text-danger">*</span></label>
+                    <textarea class="form-control quick-check-input" name="quick_check_1_text" rows="2" placeholder="Question 1"></textarea>
+                  </div>
+                  <div class="col-md-6"><input class="form-control quick-check-input" name="quick_check_1_option_a" placeholder="Option A"></div>
+                  <div class="col-md-6"><input class="form-control quick-check-input" name="quick_check_1_option_b" placeholder="Option B"></div>
+                  <div class="col-md-6"><input class="form-control quick-check-input" name="quick_check_1_option_c" placeholder="Option C"></div>
+                  <div class="col-md-6"><input class="form-control quick-check-input" name="quick_check_1_option_d" placeholder="Option D"></div>
+                  <div class="col-md-4">
+                    <select class="form-select quick-check-input" name="quick_check_1_correct_option">
+                      <option value="" selected disabled>Correct answer</option>
+                      <option value="A">Option A</option>
+                      <option value="B">Option B</option>
+                      <option value="C">Option C</option>
+                      <option value="D">Option D</option>
+                    </select>
+                  </div>
+
+                  <div class="col-12 pt-2 border-top">
+                    <label class="form-label fw-bold">Quick Check 2 <span class="text-danger">*</span></label>
+                    <textarea class="form-control quick-check-input" name="quick_check_2_text" rows="2" placeholder="Question 2"></textarea>
+                  </div>
+                  <div class="col-md-6"><input class="form-control quick-check-input" name="quick_check_2_option_a" placeholder="Option A"></div>
+                  <div class="col-md-6"><input class="form-control quick-check-input" name="quick_check_2_option_b" placeholder="Option B"></div>
+                  <div class="col-md-6"><input class="form-control quick-check-input" name="quick_check_2_option_c" placeholder="Option C"></div>
+                  <div class="col-md-6"><input class="form-control quick-check-input" name="quick_check_2_option_d" placeholder="Option D"></div>
+                  <div class="col-md-4">
+                    <select class="form-select quick-check-input" name="quick_check_2_correct_option">
+                      <option value="" selected disabled>Correct answer</option>
+                      <option value="A">Option A</option>
+                      <option value="B">Option B</option>
+                      <option value="C">Option C</option>
+                      <option value="D">Option D</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-12">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" name="is_published" id="create-pub" checked>
+                <label class="form-check-label fw-bold" for="create-pub">Publish immediately</label>
+              </div>
+            </div>
+          </div>
+          <div class="d-grid d-sm-flex gap-2 justify-content-sm-end mt-4 pt-3 border-top">
+            <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-faculty rounded-pill px-4 fw-bold flex-grow-1 flex-sm-grow-0" id="btn-launch-quest">
+              <i class="bi bi-rocket-takeoff me-2"></i>Launch quest
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function createSectionAssignmentManager(config) {
+  const yearSelect = document.getElementById(config.yearSelectId);
+  const sectionSelect = document.getElementById(config.sectionSelectId);
+  const addButton = document.getElementById(config.addButtonId);
+  const assignedList = document.getElementById(config.assignedListId);
+  const placeholder = document.getElementById(config.placeholderId);
+  if (!yearSelect || !sectionSelect || !addButton || !assignedList || !placeholder) return null;
+  const options = Array.from(sectionSelect.options);
+
+  function getSectionOption(sectionId) {
+    return sectionSelect.querySelector(`option[value="${sectionId}"]`);
+  }
+
+  function refreshPlaceholder() {
+    const hasAssigned = Boolean(assignedList.querySelector('[data-section-id]'));
+    placeholder.style.display = hasAssigned ? 'none' : 'block';
+  }
+
+  function createAssignmentRow(sectionId, sectionLabel, sectionYear) {
+    const row = document.createElement('div');
+    row.className = 'd-flex align-items-center justify-content-between gap-2 py-2 border-bottom';
+    row.dataset.sectionId = sectionId;
+    row.dataset.year = sectionYear || 'ALL';
+    row.innerHTML = `
+      <div><strong>${sectionLabel}</strong></div>
+      <div class="d-flex align-items-center gap-2">
+        <input type="hidden" name="section_ids" value="${sectionId}">
+        <button type="button" class="btn btn-sm btn-outline-danger remove-section-btn">Remove</button>
+      </div>
+    `;
+    return row;
+  }
+
+  function shouldShowOption(option) {
+    const year = yearSelect.value;
+    const optionYear = option.dataset.year || 'ALL';
+    return year === 'ALL' || year === optionYear;
+  }
+
+  function syncOption(option) {
+    if (!option.value) return;
+    const isAssigned = Boolean(assignedList.querySelector(`[data-section-id="${option.value}"]`));
+    const isAvailableForYear = shouldShowOption(option);
+    option.hidden = !isAvailableForYear;
+    option.disabled = !isAvailableForYear || isAssigned;
+  }
+
+  function updateAvailableSections() {
+    Array.from(assignedList.querySelectorAll('[data-section-id]')).forEach(row => {
+      if (yearSelect.value !== 'ALL' && row.dataset.year !== yearSelect.value) {
+        row.remove();
+      }
+    });
+
+    options.forEach(syncOption);
+
+    if (sectionSelect.value) {
+      const selectedOption = getSectionOption(sectionSelect.value);
+      if (!selectedOption || selectedOption.hidden || selectedOption.disabled) {
+        sectionSelect.value = '';
+      }
+    }
+
+    refreshPlaceholder();
+  }
+
+  function removeAssignedRow(row) {
+    row.remove();
+    updateAvailableSections();
+  }
+
+  addButton.addEventListener('click', () => {
+    const sectionId = sectionSelect.value;
+    if (!sectionId) return;
+    if (assignedList.querySelector(`[data-section-id="${sectionId}"]`)) return;
+    const option = getSectionOption(sectionId);
+    if (!option) return;
+    const sectionLabel = option.textContent.trim();
+    const sectionYear = option.dataset.year || 'ALL';
+    assignedList.appendChild(createAssignmentRow(sectionId, sectionLabel, sectionYear));
+    sectionSelect.value = '';
+    updateAvailableSections();
+  });
+
+  assignedList.addEventListener('click', (event) => {
+    const button = event.target.closest('.remove-section-btn');
+    if (!button) return;
+    const row = button.closest('[data-section-id]');
+    if (row) removeAssignedRow(row);
+  });
+
+  yearSelect.addEventListener('change', updateAvailableSections);
+  updateAvailableSections();
+  refreshPlaceholder();
+
+  return {
+    applyYearFilter: updateAvailableSections,
+  };
+}
+
+createSectionAssignmentManager({
+  yearSelectId: 'create-lesson-year',
+  sectionSelectId: 'create-lesson-section-select',
+  addButtonId: 'create-lesson-add-section-btn',
+  assignedListId: 'create-lesson-assigned-sections-list',
+  placeholderId: 'create-lesson-assigned-sections-placeholder',
+});
+
+{% for lesson in lessons %}
+createSectionAssignmentManager({
+  yearSelectId: 'edit-lesson-year-{{ lesson.id }}',
+  sectionSelectId: 'edit-lesson-section-select-{{ lesson.id }}',
+  addButtonId: 'edit-lesson-add-section-btn-{{ lesson.id }}',
+  assignedListId: 'edit-lesson-assigned-sections-list-{{ lesson.id }}',
+  placeholderId: 'edit-lesson-assigned-sections-placeholder-{{ lesson.id }}',
+});
+{% endfor %}
+
+function toggleFields(t) {
+  ['url-field','video-upload-field','file-field','diagram-upload-field'].forEach(id =>
+    document.getElementById(id).classList.add('d-none'));
+  if (t==='VIDEO_YOUTUBE'||t==='VIDEO_DRIVE') document.getElementById('url-field').classList.remove('d-none');
+  else if (t==='VIDEO_UPLOAD') document.getElementById('video-upload-field').classList.remove('d-none');
+  else if (t==='DIAGRAM') document.getElementById('diagram-upload-field').classList.remove('d-none');
+  else document.getElementById('file-field').classList.remove('d-none');
+  toggleQuickCheckField(document.getElementById('create-lesson-form'), t === 'PDF');
+}
+function toggleQuickCheckField(form, show) {
+  if (!form) return;
+  const field = form.querySelector('.quick-check-field, #quick-check-field');
+  if (!field) return;
+  field.classList.toggle('d-none', !show);
+  field.querySelectorAll('.quick-check-input').forEach(input => {
+    input.required = show;
+    input.disabled = !show;
+  });
+}
+function toggleEditQuickCheck(select) {
+  toggleQuickCheckField(select.closest('form'), select.value === 'PDF');
+}
+function showProgress(inp) {
+  const p = document.getElementById('upload-progress');
+  const b = document.getElementById('upload-bar');
+  p.classList.remove('d-none'); let v=0;
+  const iv = setInterval(()=>{ v=Math.min(v+Math.random()*20,90); b.style.width=v+'%'; if(v>=90)clearInterval(iv); },200);
+}
+toggleFields('VIDEO_YOUTUBE');
+document.querySelectorAll('.edit-lesson-type').forEach(select => toggleEditQuickCheck(select));
+
+{% if auto_open_create_modal %}
+window.addEventListener('load', () => {
+  const modalNode = document.getElementById('createLessonModal');
+  if (modalNode && window.bootstrap) {
+    new bootstrap.Modal(modalNode).show();
+  }
+});
+{% endif %}
+</script>
+{% endblock %}

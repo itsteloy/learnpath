@@ -1,0 +1,1318 @@
+{% extends 'core/base_faculty.html' %}
+{% load static %}
+
+{% block title %}Multiple-choice quizzes | LDM Faculty{% endblock %}
+{% block meta_description %}Build timed multiple-choice quizzes and publish them to your students.{% endblock %}
+{% block nav_quizzes %}active{% endblock %}
+{% block page_heading %}QUIZ BANK{% endblock %}
+{% block page_subheading %}Create timed multiple-choice quests and deploy them to your classes.{% endblock %}
+
+{% block extra_css %}
+<style>
+  .mode-tabs {
+    background: #f8f9ff;
+    border: 1px solid #ece6f7;
+    border-radius: 999px;
+    padding: .35rem;
+  }
+  .mode-tab {
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: #1a7c5e;
+    font-weight: 800;
+    padding: .55rem 1rem;
+  }
+  .mode-tab.active {
+    background: #1a7c5e;
+    color: #fff;
+    box-shadow: 0 8px 18px rgba(26,124,94,.18);
+  }
+  .ai-mode-panel {
+    display: none;
+  }
+  .ai-mode-panel.active {
+    display: block;
+  }
+  .ai-hero {
+    background: linear-gradient(135deg, #0b3d2b, #1a7c5e 56%, #67c89a);
+    color: #fff;
+    border-radius: 18px;
+    padding: 1.25rem;
+    box-shadow: 0 18px 38px rgba(26,124,94,.22);
+    overflow: hidden;
+    position: relative;
+  }
+  .ai-hero::after {
+    content: "";
+    position: absolute;
+    right: -80px;
+    bottom: -95px;
+    width: 240px;
+    height: 240px;
+    border-radius: 50%;
+    border: 32px solid rgba(255,255,255,.12);
+  }
+  .ai-card {
+    background: #fff;
+    border: 1px solid #eceef3;
+    border-radius: 14px;
+    box-shadow: 0 12px 26px rgba(40,49,59,.06);
+  }
+  .ai-label {
+    color: #7b8794;
+    font-size: .68rem;
+    font-weight: 900;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  .btn-faculty-reject {
+    background: #ffe5e9;
+    color: #b02a37;
+    border: 1px solid #dc3545;
+  }
+  .btn-faculty-reject:hover,
+  .btn-faculty-reject:focus {
+    background: #dc3545;
+    color: #fff;
+    border-color: #b02a37;
+  }
+  .module-option {
+    border: 2px solid #eceef3;
+    border-radius: 12px;
+    padding: .85rem;
+    cursor: pointer;
+    transition: .2s ease;
+  }
+  .module-option:hover,
+  .module-option.active {
+    border-color: #1a7c5e;
+    background: #fcfffb;
+  }
+  .ai-question {
+    border: 1px solid #eceef3;
+    border-left: 5px solid #1a7c5e;
+    border-radius: 12px;
+    padding: 1rem;
+    background: #fff;
+  }
+  .confidence-bar {
+    height: 8px;
+    border-radius: 999px;
+    background: #eceef3;
+    overflow: hidden;
+  }
+  .confidence-bar span {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, #20c997, #1a7c5e);
+  }
+  .curriculum-stage{min-height:52vh;display:flex;flex-direction:column;justify-content:center;padding:1rem 0 3rem}
+  .curriculum-title{font-weight:900;color:#3b3344;margin:0 0 1.5rem;font-size:clamp(1.35rem,2.4vw,2rem)}
+  .curriculum-kicker{font-size:.72rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#1a7c5e;margin-bottom:.4rem}
+  .grade-grid,.semester-grid{display:grid;grid-template-columns:repeat(2,minmax(260px,420px));gap:1.5rem;justify-content:center;width:100%}
+  .grade-card,.semester-card{min-height:210px;background:#fff;border:1px solid #ece6f7;border-radius:24px;color:#3b3344;text-decoration:none;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.5rem 1.75rem;box-shadow:0 18px 42px rgba(26,124,94,.10);transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+  .grade-card:hover,.semester-card:hover{color:#3b3344;transform:translateY(-4px);border-color:#b7e0d1;box-shadow:0 22px 50px rgba(26,124,94,.18)}
+  .grade-main,.semester-main{min-width:0}
+  .grade-title,.semester-title{font-family:'Bungee',sans-serif;font-size:clamp(1.55rem,2.6vw,2.25rem);line-height:1.08;letter-spacing:0}
+  .grade-subtitle,.semester-subtitle{color:#7b8794;font-weight:700;margin-top:.45rem}
+  .grade-icon,.semester-icon{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;background:linear-gradient(135deg,#67c89a,#1a7c5e);color:#fff;font-size:1.8rem;flex:0 0 auto}
+  .grade-card.grade-12 .grade-icon{background:linear-gradient(135deg,#1a7c5e,#114032)}
+  .subject-list{display:grid;grid-template-columns:1fr;gap:1rem}
+  .subject-row{min-height:88px;background:#fff;border:1px solid #ece6f7;border-left:7px solid:#b7e0d1;border-radius:18px;color:#3b3344;text-decoration:none;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 1.35rem;box-shadow:0 12px 28px rgba(40,49,59,.06);font-weight:900;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+  .subject-row:hover{color:#3b3344;transform:translateX(4px);border-left-color:#1a7c5e;box-shadow:0 16px 36px rgba(26,124,94,.13)}
+  .subject-name{font-size:clamp(1rem,1.7vw,1.35rem);line-height:1.25}
+  .subject-open{color:#7a56a5;font-size:1.25rem}
+  .workspace-subject{cursor:default;border-left-color:#7a56a5}
+  .workspace-subject:hover{transform:none}
+  @media (max-width:991px){.grade-grid,.semester-grid{grid-template-columns:1fr}.grade-card,.semester-card{min-height:170px}}
+  @media (max-width:575px){.grade-card,.semester-card{padding:1.2rem}.grade-icon,.semester-icon{width:54px;height:54px;border-radius:16px}.subject-row{align-items:flex-start}.subject-open{display:none}}
+</style>
+{% endblock %}
+
+{% block page_content %}
+
+{% if not selected_grade %}
+<section class="curriculum-stage">
+  <div class="grade-grid">
+    <a href="?grade=11" class="grade-card">
+      <span class="grade-main">
+        <span class="curriculum-kicker d-block">Senior High</span>
+        <span class="grade-title d-block">Grade 11</span>
+        <span class="grade-subtitle d-block">Core subjects and first-year tracks</span>
+      </span>
+      <span class="grade-icon"><i class="bi bi-mortarboard-fill"></i></span>
+    </a>
+    <a href="?grade=12" class="grade-card grade-12">
+      <span class="grade-main">
+        <span class="curriculum-kicker d-block">Senior High</span>
+        <span class="grade-title d-block">Grade 12</span>
+        <span class="grade-subtitle d-block">Advanced subjects and applied tracks</span>
+      </span>
+      <span class="grade-icon"><i class="bi bi-award-fill"></i></span>
+    </a>
+  </div>
+</section>
+{% elif not selected_quarter %}
+<section class="curriculum-stage">
+  {% url 'faculty_quizzes' as faculty_quizzes_url %}
+  {% include 'core/partials/_curriculum_back.html' with back_url=faculty_quizzes_url back_label="Back to grades" theme="faculty" %}
+  <div class="curriculum-kicker">Grade {{ selected_grade }}</div>
+  <h2 class="curriculum-title">Choose Quarter</h2>
+  <div class="semester-grid">
+    <a href="?grade={{ selected_grade }}&quarter=FIRST" class="semester-card">
+      <span class="semester-main">
+        <span class="semester-title d-block">1st Quarter</span>
+        <span class="semester-subtitle d-block">Open 1st quarter subjects</span>
+      </span>
+      <span class="semester-icon"><i class="bi bi-calendar2-week-fill"></i></span>
+    </a>
+    <a href="?grade={{ selected_grade }}&quarter=SECOND" class="semester-card">
+      <span class="semester-main">
+        <span class="semester-title d-block">2nd Quarter</span>
+        <span class="semester-subtitle d-block">Open 2nd quarter subjects</span>
+      </span>
+      <span class="semester-icon"><i class="bi bi-calendar2-check-fill"></i></span>
+    </a>
+    <a href="?grade={{ selected_grade }}&quarter=THIRD" class="semester-card">
+      <span class="semester-main">
+        <span class="semester-title d-block">3rd Quarter</span>
+        <span class="semester-subtitle d-block">Open 3rd quarter subjects</span>
+      </span>
+      <span class="semester-icon"><i class="bi bi-calendar2-month-fill"></i></span>
+    </a>
+    <a href="?grade={{ selected_grade }}&quarter=FOURTH" class="semester-card">
+      <span class="semester-main">
+        <span class="semester-title d-block">4th Quarter</span>
+        <span class="semester-subtitle d-block">Open 4th quarter subjects</span>
+      </span>
+      <span class="semester-icon"><i class="bi bi-calendar2-event-fill"></i></span>
+    </a>
+  </div>
+</section>
+{% elif not selected_subject %}
+<section class="curriculum-stage justify-content-start py-5">
+  {% url 'faculty_quizzes' as faculty_quizzes_url %}
+  {% include 'core/partials/_curriculum_back.html' with back_url=faculty_quizzes_url|add:"?grade="|add:selected_grade back_label="Back to quarters" theme="faculty" %}
+  <div class="curriculum-kicker">Grade {{ selected_grade }}</div>
+  <h2 class="curriculum-title">{% if selected_quarter == "FIRST" %}1st Quarter{% elif selected_quarter == "SECOND" %}2nd Quarter{% elif selected_quarter == "THIRD" %}3rd Quarter{% else %}4th Quarter{% endif %}</h2>
+  {% include 'core/partials/_faculty_create_subject.html' with next_path=request.get_full_path %}
+  <div class="subject-list">
+    {% for subject in quarter_subjects %}
+    <div class="d-flex align-items-center gap-2 mb-2">
+      <a href="?grade={{ selected_grade }}&quarter={{ selected_quarter }}&subject={{ subject.id }}&open=create" class="subject-row flex-grow-1 mb-0">
+        <span class="subject-name">{{ subject.name }}</span>
+        <span class="subject-open"><i class="bi bi-arrow-right-circle-fill"></i></span>
+      </a>
+      <form method="POST" action="{% url 'faculty_archive_subject' subject.id %}" class="flex-shrink-0"
+            onsubmit="return confirm('Archive this subject? It will be hidden from the curriculum picker.');">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button type="submit" class="btn btn-sm btn-outline-secondary rounded-pill" title="Archive subject">
+          <i class="bi bi-archive"></i>
+        </button>
+      </form>
+    </div>
+    {% empty %}
+    <div class="empty-state text-muted py-4 text-center">
+      No subjects yet. Create one to get started.
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if selected_subject %}
+{% url 'faculty_quizzes' as faculty_quizzes_url %}
+{% include 'core/partials/_curriculum_back.html' with back_url=faculty_quizzes_url|add:"?grade="|add:selected_grade|add:"&quarter="|add:selected_quarter back_label="Back to subjects" theme="faculty" %}
+<section class="mb-4">
+  <div class="subject-row workspace-subject">
+    <span>
+      <span class="curriculum-kicker d-block">Grade {{ selected_grade }} · {% if selected_quarter == "FIRST" %}1st Quarter{% elif selected_quarter == "SECOND" %}2nd Quarter{% elif selected_quarter == "THIRD" %}3rd Quarter{% else %}4th Quarter{% endif %}</span>
+      <span class="subject-name">{{ selected_subject.name }}</span>
+    </span>
+    <span class="subject-open"><i class="bi bi-folder2-open"></i></span>
+  </div>
+</section>
+<div class="faculty-toolbar card border-0 shadow-sm rounded-4 p-3 p-md-4 mb-4">
+  <div class="d-flex flex-column flex-md-row align-items-stretch align-items-md-center justify-content-md-between gap-3">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <span class="badge bg-primary rounded-pill px-3 py-2 fs-6">{{ quizzes|length }} Quiz{{ quizzes|length|pluralize }}</span>
+      <span class="text-muted small d-none d-sm-inline">Multiple-choice, timed, with XP rewards.</span>
+    </div>
+    <div class="d-flex flex-column flex-sm-row gap-2 align-items-stretch align-items-sm-center order-first order-md-last">
+      <button type="button" class="btn btn-faculty px-4 py-2 rounded-pill fw-bold w-100 w-sm-auto subject-add-btn"
+              data-bs-toggle="modal" data-bs-target="#createQuizModal" id="btn-new-quiz">
+        <i class="bi bi-plus-lg me-2"></i><span class="d-none d-sm-inline">New </span>Quiz
+      </button>
+      <div class="mode-tabs d-flex">
+        <button type="button" class="mode-tab active" id="btn-manual-mode" onclick="setQuizMode('manual')">
+          <i class="bi bi-pencil-square me-1"></i>Manual
+        </button>
+        <button type="button" class="mode-tab" id="btn-ai-mode" onclick="setQuizMode('ai')">
+          <i class="bi bi-stars me-1"></i>AI-Based
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<section id="manual-quiz-panel" class="ai-mode-panel active">
+{% if quizzes %}
+<div class="row g-4">
+  {% for quiz in quizzes %}
+  <div class="col-12 subject-content-item" data-subject-id="{{ quiz.subject_id|default:'' }}">
+    <div class="mission-card card border-0 shadow-sm rounded-4 overflow-hidden
+      {% if quiz.difficulty == 'HARD' %}border-start border-danger border-4{% elif quiz.difficulty == 'MEDIUM' %}border-start border-warning border-4{% else %}border-start border-primary border-4{% endif %}">
+      <div class="card-body p-3 p-md-4">
+        <div class="row g-4 align-items-lg-center">
+          <div class="col-12 col-lg">
+            <div class="d-flex flex-column flex-sm-row align-items-start gap-3">
+              <div class="stat-icon bg-light flex-shrink-0 mx-auto mx-sm-0">
+                <i class="bi
+                  {% if quiz.difficulty == 'EASY' %}bi-rocket-takeoff-fill text-primary
+                  {% elif quiz.difficulty == 'MEDIUM' %}bi-cpu-fill text-warning
+                  {% else %}bi-fire text-danger{% endif %}"></i>
+              </div>
+              <div class="flex-grow-1 text-center text-sm-start w-100 min-w-0">
+                <div class="d-flex flex-wrap gap-2 justify-content-center justify-content-sm-start mb-2">
+                  <span class="difficulty-tag
+                    {% if quiz.difficulty == 'EASY' %}diff-easy
+                    {% elif quiz.difficulty == 'MEDIUM' %}diff-medium
+                    {% else %}diff-hard{% endif %}">
+                    {{ quiz.get_difficulty_display }} · G{{ quiz.target_year_level }}
+                  </span>
+                  <span class="badge {% if quiz.status == 'ACTIVE' %}bg-success{% else %}bg-secondary{% endif %}">
+                    {{ quiz.status }}
+                  </span>
+                  {% if quiz.subject %}<span class="badge bg-info text-dark">{{ quiz.subject.name }}</span>{% endif %}
+                </div>
+                <h4 class="fw-bold mb-2 mb-sm-1">{{ quiz.title }}</h4>
+                <p class="text-muted small mb-2">{{ quiz.description|truncatechars:100|default:"No description." }}</p>
+                {% if quiz.section_labels %}
+                <p class="text-muted small mb-2"><strong>Sections:</strong> {{ quiz.section_labels|join:", " }}</p>
+                {% endif %}
+                <div class="d-flex flex-wrap gap-3 justify-content-center justify-content-sm-start small text-muted">
+                  <span><i class="bi bi-question-circle me-1"></i>{{ quiz.questions.count }} Q</span>
+                  <span><i class="bi bi-clock me-1"></i>{{ quiz.time_limit_minutes }} min</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-12 col-lg-auto">
+            <div class="d-flex flex-column align-items-stretch align-items-lg-end gap-3">
+              <div class="xp-badge text-center align-self-center align-self-lg-end
+                {% if quiz.difficulty == 'MEDIUM' %}border-warning text-warning
+                {% elif quiz.difficulty == 'HARD' %}border-danger text-danger{% endif %}">
+                +{{ quiz.xp_reward }} XP
+              </div>
+              <div class="d-flex flex-column flex-sm-row flex-wrap gap-2 justify-content-lg-end align-items-stretch">
+                <button type="button"
+                        class="btn btn-sm btn-outline-primary rounded-pill px-3"
+                        id="edit-btn-{{ quiz.id }}"
+                        data-title="{{ quiz.title|escape }}"
+                        data-description="{{ quiz.description|default:''|escape }}"
+                        data-difficulty="{{ quiz.difficulty }}"
+                        data-year="{{ quiz.target_year_level }}"
+                        data-time="{{ quiz.time_limit_minutes }}"
+                        data-xp="{{ quiz.xp_reward }}"
+                        data-required-xp="{{ quiz.required_xp_to_unlock }}"
+                        data-status="{{ quiz.status }}"
+                        data-section-ids="{{ quiz.section_ids|join:"," }}"
+                        onclick="openEditQuizModal({{ quiz.id }})">
+                  <i class="bi bi-pencil me-1"></i>Edit
+                </button>
+                <form method="POST" action="{% url 'faculty_quiz_toggle' quiz.id %}" class="d-flex flex-grow-1 flex-sm-grow-0">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm rounded-pill flex-grow-1
+                    {% if quiz.status == 'ACTIVE' %}btn-outline-warning{% else %}btn-outline-success{% endif %}">
+                    <i class="bi {% if quiz.status == 'ACTIVE' %}bi-pause-fill{% else %}bi-play-fill{% endif %} me-1"></i>
+                    {% if quiz.status == 'ACTIVE' %}Draft{% else %}Publish{% endif %}
+                  </button>
+                </form>
+                <form method="POST" action="{% url 'faculty_quiz_delete' quiz.id %}" class="d-flex flex-grow-1 flex-sm-grow-0"
+                      onsubmit="return confirm('Delete this quiz?')">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill flex-grow-1">
+                    <i class="bi bi-trash me-1"></i>Delete
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {# Questions preview accordion #}
+    {% if quiz.questions.count > 0 %}
+    <div class="ms-0 ms-md-3 mt-2 mb-4">
+      <button class="btn btn-sm btn-link text-muted p-0" data-bs-toggle="collapse"
+              data-bs-target="#qs{{ quiz.id }}">
+        <i class="bi bi-list-ul me-1"></i>View {{ quiz.questions.count }} question{{ quiz.questions.count|pluralize }}
+      </button>
+      <div class="collapse mt-2" id="qs{{ quiz.id }}">
+        <div class="bg-light rounded-4 p-3">
+          {% for q in quiz.questions.all %}
+          <div class="mb-3 pb-2 {% if not forloop.last %}border-bottom{% endif %}">
+            <p class="fw-bold mb-1 small">Q{{ forloop.counter }}: {{ q.text }}</p>
+            <div class="row g-1">
+              <div class="col-6"><span class="badge {% if q.correct_option == 'A' %}bg-success{% else %}bg-light text-dark border{% endif %}">A: {{ q.option_a }}</span></div>
+              <div class="col-6"><span class="badge {% if q.correct_option == 'B' %}bg-success{% else %}bg-light text-dark border{% endif %}">B: {{ q.option_b }}</span></div>
+              {% if q.option_c %}<div class="col-6"><span class="badge {% if q.correct_option == 'C' %}bg-success{% else %}bg-light text-dark border{% endif %}">C: {{ q.option_c }}</span></div>{% endif %}
+              {% if q.option_d %}<div class="col-6"><span class="badge {% if q.correct_option == 'D' %}bg-success{% else %}bg-light text-dark border{% endif %}">D: {{ q.option_d }}</span></div>{% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  <script type="application/json" id="quiz-questions-{{ quiz.id }}">[
+    {% for q in quiz.questions.all %}
+    {
+      "text": "{{ q.text|escapejs }}",
+      "option_a": "{{ q.option_a|escapejs }}",
+      "option_b": "{{ q.option_b|escapejs }}",
+      "option_c": "{{ q.option_c|default:''|escapejs }}",
+      "option_d": "{{ q.option_d|default:''|escapejs }}",
+      "correct_option": "{{ q.correct_option }}"
+    }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+  ]</script>
+  {% endfor %}
+</div>
+<div id="subject-empty-prompt" class="text-center py-5 d-none">
+  <i class="bi bi-controller display-1 text-muted opacity-25"></i>
+  <h4 class="fw-bold text-muted mt-3">Add your first quiz</h4>
+  <p class="text-muted">This subject has no quizzes yet.</p>
+</div>
+{% else %}
+{% if selected_subject %}
+<div class="text-center py-5">
+  <i class="bi bi-controller display-1 text-muted opacity-25"></i>
+  <h4 class="fw-bold text-muted mt-3">No Quizzes Yet</h4>
+  <p class="text-muted">Use <strong>New Quiz</strong> above to create your first multiple-choice quiz.</p>
+</div>
+{% endif %}
+{% endif %}
+</section>
+
+<section id="ai-quiz-panel" class="ai-mode-panel">
+  <div class="ai-hero mb-4">
+    <div class="position-relative">
+      <div class="ai-label text-white-50">AI-Based Mode</div>
+      <div class="d-flex justify-content-between align-items-end flex-wrap gap-3">
+        <div>
+          <h2 class="auth-title mb-1" style="font-size:1.55rem;">Generate Quiz From Uploaded Modules</h2>
+          <p class="mb-0 text-white-50">Use text-based PDF lesson modules as the only source.</p>
+        </div>
+        <span class="badge {% if ai_quiz_configured %}bg-light text-success{% else %}bg-warning text-dark{% endif %} rounded-pill px-3 py-2">
+          <i class="bi bi-magic me-1"></i>{% if ai_quiz_configured %}Ready{% else %}Needs API Key{% endif %}
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-xl-4">
+      <div class="ai-card p-4 h-100">
+        <div class="ai-label mb-1">Step 1</div>
+        <h3 class="h5 fw-bold mb-3">Choose Module Source</h3>
+        {% if ai_pdf_modules %}
+        <div class="d-flex flex-column gap-3" id="ai-module-options">
+          {% for module in ai_pdf_modules %}
+          <div class="module-option {% if forloop.first %}active{% endif %}"
+               data-module-id="{{ module.id }}"
+               data-module-title="{{ module.title|escape }}"
+               onclick="selectAiModule(this)">
+            <div class="d-flex justify-content-between gap-2">
+              <strong>{{ module.title }}</strong>
+              <span class="badge bg-info text-dark">PDF</span>
+            </div>
+            <div class="small text-muted mt-1">{{ module.file_attachment.name|default:"Uploaded PDF module" }}</div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center text-muted py-4">
+          <i class="bi bi-file-earmark-pdf display-6 d-block mb-2 opacity-25"></i>
+          No uploaded PDF modules found for this subject.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="col-xl-4">
+      <div class="ai-card p-4 h-100">
+        <div class="ai-label mb-1">Step 2</div>
+        <h3 class="h5 fw-bold mb-3">Generation Settings</h3>
+        <div class="row g-3">
+          <div class="col-6">
+            <label class="form-label small fw-bold">Questions</label>
+            <input type="number" class="form-control" id="ai-question-count" value="10" min="3" max="30">
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-bold">Difficulty</label>
+            <select class="form-select" id="ai-difficulty">
+              <option value="EASY">Easy</option>
+              <option value="MEDIUM" selected>Medium</option>
+              <option value="HARD">Hard</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-bold">Target Grade</label>
+            <input type="text" class="form-control" value="Grade {{ selected_subject.year_level }}" readonly>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-bold">Time Limit</label>
+            <input type="number" class="form-control" id="ai-time-limit" value="20" min="1">
+          </div>
+        </div>
+        <button type="button" class="btn btn-faculty rounded-pill w-100 mt-4" id="ai-generate-btn" onclick="generateAiQuiz()" {% if not ai_pdf_modules or not ai_quiz_configured %}disabled{% endif %}>
+          <i class="bi bi-stars me-2"></i><span id="ai-generate-label">Generate Preview</span>
+        </button>
+        <div class="alert alert-warning mt-4 mb-0 {% if ai_quiz_configured %}d-none{% endif %}" id="ai-config-warning">
+          AI quiz generation is not configured yet. Please set the API key.
+        </div>
+        <div class="alert alert-danger mt-4 mb-0 d-none" id="ai-error"></div>
+        <div class="alert alert-success mt-4 mb-0 d-none" id="ai-success"></div>
+        <div class="mt-4 d-none" id="ai-progress-wrap">
+          <div class="d-flex justify-content-between small mb-1">
+            <span class="fw-bold">Generation Progress</span>
+            <span id="ai-confidence-label">Working...</span>
+          </div>
+          <div class="confidence-bar"><span id="ai-confidence-bar" style="width:35%"></span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-4">
+      <div class="ai-card p-4 h-100">
+        <div class="ai-label mb-1">Step 3</div>
+        <h3 class="h5 fw-bold mb-3">Generated Quiz Summary</h3>
+        <div class="bg-light rounded-4 p-3 mb-3">
+          <div class="small text-muted">Source Module</div>
+          <div class="fw-bold" id="ai-selected-module">{% if ai_pdf_modules %}{{ ai_pdf_modules.0.title }}{% else %}No PDF selected{% endif %}</div>
+        </div>
+        <div class="d-flex justify-content-between border-bottom pb-2 mb-2">
+          <span class="text-muted">Generated Items</span><strong id="ai-generated-count">0</strong>
+        </div>
+        <div class="d-flex justify-content-between border-bottom pb-2 mb-2">
+          <span class="text-muted">Extracted Pages</span><strong id="ai-source-pages">-</strong>
+        </div>
+        <div class="d-flex justify-content-between">
+          <span class="text-muted">Status</span><span class="badge bg-secondary" id="ai-status-badge">Not Generated</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ai-card p-4 mt-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <div>
+        <div class="ai-label">Generated Preview</div>
+        <h3 class="h5 fw-bold mb-0">Sample AI-Created Questions</h3>
+      </div>
+      <button type="button" class="btn btn-outline-primary rounded-pill px-4" id="ai-save-draft-btn" onclick="loadAiQuizIntoCreateForm()" disabled>
+        <i class="bi bi-save me-1"></i>Load Preview into Draft
+      </button>
+    </div>
+    <div class="small text-muted mt-2">This loads the generated preview into the quiz editor as a draft. You can review and publish it from the Create Quiz form.</div>
+
+    <div class="row g-3" id="ai-question-preview">
+      <div class="col-12 text-center text-muted py-4" id="ai-empty-preview">
+        <i class="bi bi-stars display-6 d-block mb-2 opacity-25"></i>
+        Generated questions will appear here for review.
+      </div>
+    </div>
+  </div>
+</section>
+
+
+{# ===== Create Quiz Modal ===== #}
+<div class="modal fade" id="createQuizModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable mx-2 mx-sm-auto">
+    <div class="modal-content border-0 shadow" style="border-radius:24px;">
+      <div class="modal-header border-0 p-4">
+        <h5 class="modal-title auth-title faculty-text" style="font-size:1.4rem;">CREATE NEW QUIZ</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-4 pt-0">
+        <form method="POST" action="{% url 'faculty_quiz_create' %}" id="create-quiz-form" class="d-flex flex-column gap-0">
+          {% csrf_token %}
+          <input type="hidden" name="subject_id" id="create-quiz-subject-id" class="subject-id-field" value="{{ selected_subject.id|default:'' }}">
+          {# Hidden field that carries the JSON-encoded questions #}
+          <input type="hidden" name="questions_data" id="questions-data-input" value="[]">
+
+          <div class="row g-3 mb-4">
+            <div class="col-md-6">
+              <label class="form-label fw-bold">QUIZ TITLE <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" name="title" placeholder="e.g. Applied Economics Final Quest" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-bold">DESCRIPTION</label>
+              <input type="text" class="form-control" name="description" placeholder="Brief description...">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-bold">DIFFICULTY</label>
+              <select class="form-select" name="difficulty">
+                <option value="EASY">Easy</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="HARD">Hard / Boss Battle</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-bold">TARGET YEAR</label>
+              <select id="create-quiz-year" class="form-select" name="year_level">
+                <option value="ALL">All Levels</option>
+                <option value="11">Grade 11</option>
+                <option value="12">Grade 12</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-bold">TARGET SECTIONS</label>
+              <div class="row g-2">
+                <div class="col-9">
+                  <select id="create-quiz-section-select" class="form-select">
+                    <option value="">Select a section</option>
+                    {% for section in faculty_sections %}
+                    <option value="{{ section.id }}" data-year="{{ section.year_level }}">{{ section }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="col-3 d-grid">
+                  <button type="button" id="create-add-section-btn" class="btn btn-outline-primary rounded-pill">Add</button>
+                </div>
+                <div class="col-12">
+                  <div class="border rounded-3 p-3" id="create-assigned-sections-list">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                      <span class="fw-bold">Assigned Sections</span>
+                      <small class="text-muted">Select target classes for this quiz</small>
+                    </div>
+                    <div id="create-assigned-sections-placeholder" class="text-muted py-3 text-center">
+                      No sections assigned yet.
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="form-text">Leave unassigned to publish to all assigned sections for the selected year level.</div>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-bold">TIME LIMIT (min)</label>
+              <input type="number" class="form-control" name="time_limit" value="30" min="1">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-bold">XP REWARD</label>
+              <input type="number" class="form-control" name="xp_reward" value="500" min="0">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-bold">REQUIRED XP TO UNLOCK</label>
+              <input type="number" class="form-control" name="required_xp_to_unlock" value="0" min="0">
+            </div>
+            <div class="col-12">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="quiz-publish"
+                       onchange="this.form.elements['status'].value = this.checked ? 'ACTIVE' : 'DRAFT'">
+                <label class="form-check-label fw-bold" for="quiz-publish">Publish immediately (students can see it)</label>
+              </div>
+              <input type="hidden" name="status" value="DRAFT">
+            </div>
+          </div>
+
+          {# ---- Question Builder ---- #}
+          <div class="bg-light rounded-4 p-4 mb-4">
+            <div class="d-flex align-items-center mb-3">
+              <h6 class="fw-bold mb-0"><i class="bi bi-list-check me-2"></i>QUESTIONS
+                <span class="badge bg-primary ms-2" id="q-count-badge">0</span>
+              </h6>
+            </div>
+            <div id="questions-container">
+              <p class="text-muted text-center py-3" id="no-questions-msg">
+                <i class="bi bi-question-circle display-6 d-block mb-2 opacity-25"></i>
+                Click <strong>ADD QUESTION</strong> to start building your quiz.
+              </p>
+            </div>
+            <div class="d-flex justify-content-end mt-3">
+              <button type="button" class="btn btn-sm btn-faculty rounded-pill text-nowrap" onclick="addQuestion()">
+                <i class="bi bi-plus-lg me-1"></i>ADD QUESTION
+              </button>
+            </div>
+          </div>
+
+        </form>
+      </div>
+      <div class="modal-footer border-0 pt-0 px-4 pb-4 flex-column flex-sm-row gap-2">
+        <button type="button" class="btn btn-outline-secondary rounded-pill order-sm-0 w-100 w-sm-auto" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-faculty rounded-pill fw-bold px-4 flex-grow-1 flex-sm-grow-0"
+                onclick="submitQuiz()" id="btn-deploy-mission" form="create-quiz-form">
+          <i class="bi bi-rocket-takeoff me-2"></i>Publish quiz
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{# ===== Edit Quiz Modal ===== #}
+<div class="modal fade" id="editQuizModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable mx-2 mx-sm-auto">
+    <div class="modal-content border-0 shadow" style="border-radius:24px;">
+      <div class="modal-header border-0 p-4">
+        <h5 class="modal-title auth-title faculty-text" style="font-size:1.4rem;">EDIT QUIZ</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-4 pt-0">
+        <form method="POST" id="edit-quiz-form" class="d-flex flex-column gap-0">
+          {% csrf_token %}
+          <input type="hidden" name="subject_id" id="edit-quiz-subject-id" class="subject-id-field">
+          <input type="hidden" name="questions_data" id="edit-questions-data-input" value="[]">
+          <div class="row g-3 mb-4">
+            <div class="col-md-6">
+              <label class="form-label fw-bold">QUIZ TITLE <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" name="title" id="edit-quiz-title" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-bold">DESCRIPTION</label>
+              <input type="text" class="form-control" name="description" id="edit-quiz-description">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-bold">DIFFICULTY</label>
+              <select class="form-select" name="difficulty" id="edit-quiz-difficulty">
+                <option value="EASY">Easy</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="HARD">Hard / Boss Battle</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-bold">TARGET YEAR</label>
+              <select class="form-select" name="year_level" id="edit-quiz-year">
+                <option value="ALL">All Levels</option>
+                <option value="11">Grade 11</option>
+                <option value="12">Grade 12</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-bold">TARGET SECTIONS</label>
+              <div class="row g-2">
+                <div class="col-9">
+                  <select id="edit-quiz-section-select" class="form-select">
+                    <option value="">Select a section</option>
+                    {% for section in faculty_sections %}
+                    <option value="{{ section.id }}" data-year="{{ section.year_level }}">{{ section }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="col-3 d-grid">
+                  <button type="button" id="edit-add-section-btn" class="btn btn-outline-primary rounded-pill">Add</button>
+                </div>
+                <div class="col-12">
+                  <div class="border rounded-3 p-3" id="edit-assigned-sections-list">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                      <span class="fw-bold">Assigned Sections</span>
+                      <small class="text-muted">Select target classes for this quiz</small>
+                    </div>
+                    <div id="edit-assigned-sections-placeholder" class="text-muted py-3 text-center">
+                      No sections assigned yet.
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="form-text">Leave unassigned to publish to all assigned sections for the selected year level.</div>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-bold">TIME LIMIT (min)</label>
+              <input type="number" class="form-control" name="time_limit" id="edit-quiz-time" min="1">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-bold">XP REWARD</label>
+              <input type="number" class="form-control" name="xp_reward" id="edit-quiz-xp" min="0">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-bold">REQUIRED XP TO UNLOCK</label>
+              <input type="number" class="form-control" name="required_xp_to_unlock" id="edit-quiz-required-xp" min="0">
+            </div>
+            <div class="col-12">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="edit-quiz-publish">
+                <label class="form-check-label fw-bold" for="edit-quiz-publish">Publish immediately (students can see it)</label>
+              </div>
+              <input type="hidden" name="status" id="edit-quiz-status" value="DRAFT">
+            </div>
+          </div>
+          <div class="bg-light rounded-4 p-4 mb-4">
+            <div class="d-flex align-items-center mb-3">
+              <h6 class="fw-bold mb-0"><i class="bi bi-list-check me-2"></i>QUESTIONS
+                <span class="badge bg-primary ms-2" id="edit-q-count-badge">0</span>
+              </h6>
+            </div>
+            <div id="edit-questions-container"></div>
+            <div class="d-flex justify-content-end mt-3">
+              <button type="button" class="btn btn-sm btn-faculty rounded-pill text-nowrap" onclick="addEditQuestion()">
+                <i class="bi bi-plus-lg me-1"></i>ADD QUESTION
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer border-0 pt-0 px-4 pb-4 flex-column flex-sm-row gap-2">
+        <button type="button" class="btn btn-outline-secondary rounded-pill w-100 w-sm-auto" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-faculty rounded-pill fw-bold px-4 flex-grow-1 flex-sm-grow-0"
+                onclick="submitEditQuiz()" form="edit-quiz-form">
+          <i class="bi bi-check2-circle me-2"></i>Save quiz changes
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const FACULTY_QUIZ_EDIT_URL = "{% url 'faculty_quiz_edit' 0 %}";
+function facultyQuizEditAction(quizId) {
+  return FACULTY_QUIZ_EDIT_URL.replace('/0/', '/' + quizId + '/');
+}
+let questions = [];
+let editQuestions = [];
+let aiGeneratedQuiz = null;
+
+function setQuizMode(mode) {
+  const manual = document.getElementById('manual-quiz-panel');
+  const ai = document.getElementById('ai-quiz-panel');
+  const manualBtn = document.getElementById('btn-manual-mode');
+  const aiBtn = document.getElementById('btn-ai-mode');
+  const newQuizBtn = document.getElementById('btn-new-quiz');
+
+  manual.classList.toggle('active', mode === 'manual');
+  ai.classList.toggle('active', mode === 'ai');
+  manualBtn.classList.toggle('active', mode === 'manual');
+  aiBtn.classList.toggle('active', mode === 'ai');
+  newQuizBtn.classList.toggle('d-none', mode === 'ai');
+}
+
+function getCookie(name) {
+  const value = `; ${document.cookie}`;
+  const parts = value.split(`; ${name}=`);
+  if (parts.length === 2) return parts.pop().split(';').shift();
+  return '';
+}
+
+function selectAiModule(el) {
+  document.querySelectorAll('.module-option').forEach(item => item.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('ai-selected-module').textContent = el.dataset.moduleTitle || el.textContent.trim();
+}
+
+function setAiLoading(isLoading) {
+  const btn = document.getElementById('ai-generate-btn');
+  const generateLabel = document.getElementById('ai-generate-label');
+  const progress = document.getElementById('ai-progress-wrap');
+  const progressLabel = document.getElementById('ai-confidence-label');
+  const bar = document.getElementById('ai-confidence-bar');
+  if (!btn || !generateLabel || !progress || !progressLabel || !bar) return;
+  btn.disabled = isLoading;
+  generateLabel.textContent = isLoading ? 'Generating...' : 'Generate Preview';
+  progress.classList.toggle('d-none', !isLoading);
+  if (isLoading) {
+    progressLabel.textContent = 'Working...';
+    bar.style.width = '45%';
+  }
+}
+
+function showAiMessage(kind, message) {
+  const errorBox = document.getElementById('ai-error');
+  const successBox = document.getElementById('ai-success');
+  errorBox.classList.add('d-none');
+  successBox.classList.add('d-none');
+  if (!message) return;
+  const box = kind === 'error' ? errorBox : successBox;
+  box.textContent = message;
+  box.classList.remove('d-none');
+}
+
+function renderAiPreview(data) {
+  const container = document.getElementById('ai-question-preview');
+  container.innerHTML = '';
+  data.questions.forEach((q, idx) => {
+    const div = document.createElement('div');
+    div.className = 'col-lg-6';
+    div.innerHTML = `
+      <div class="ai-question h-100">
+        <div class="ai-label mb-2">Question ${idx + 1}</div>
+        <p class="fw-bold mb-2">${escapeHtml(q.text)}</p>
+        <div class="small text-muted d-grid gap-1">
+          <span>A. ${escapeHtml(q.option_a)}</span>
+          <span>B. ${escapeHtml(q.option_b)}</span>
+          <span>C. ${escapeHtml(q.option_c)}</span>
+          <span>D. ${escapeHtml(q.option_d)}</span>
+        </div>
+        <span class="badge bg-success mt-3">Correct: ${escapeHtml(q.correct_option)}</span>
+        ${q.source_snippet ? `<div class="small text-muted mt-2"><strong>Source:</strong> ${escapeHtml(q.source_snippet)}</div>` : ''}
+      </div>
+    `;
+    container.appendChild(div);
+  });
+}
+
+async function generateAiQuiz() {
+  const selected = document.querySelector('.module-option.active');
+  if (!selected) {
+    showAiMessage('error', 'Please select a PDF module first.');
+    return;
+  }
+
+  const formData = new FormData();
+  formData.append('lesson_id', selected.dataset.moduleId || '');
+  formData.append('subject_id', '{{ selected_subject.id|default:"" }}');
+  formData.append('question_count', document.getElementById('ai-question-count').value || '10');
+  formData.append('difficulty', document.getElementById('ai-difficulty').value || 'MEDIUM');
+  formData.append('year_level', '{{ selected_subject.year_level|default:"" }}');
+
+  setAiLoading(true);
+  showAiMessage('', '');
+  document.getElementById('ai-save-draft-btn').disabled = true;
+  document.getElementById('ai-status-badge').textContent = 'Generating';
+  document.getElementById('ai-status-badge').className = 'badge bg-info text-dark';
+
+  try {
+    const response = await fetch("{% url 'faculty_ai_quiz_generate' %}", {
+      method: 'POST',
+      headers: { 'X-CSRFToken': getCookie('csrftoken') },
+      body: formData,
+    });
+    const rawBody = await response.text();
+    let data;
+    try {
+      data = JSON.parse(rawBody);
+    } catch (parseError) {
+      throw new Error(
+        response.status === 403
+          ? 'Request was blocked by Django security. Refresh the page and try again.'
+          : 'The server returned an HTML error page instead of JSON. Refresh the page and check the Django terminal for details.'
+      );
+    }
+    if (!response.ok || !data.ok) {
+      throw new Error(data.error || 'AI quiz generation failed.');
+    }
+    aiGeneratedQuiz = data;
+    renderAiPreview(data);
+    document.getElementById('ai-generated-count').textContent = data.question_count || data.questions.length;
+    document.getElementById('ai-source-pages').textContent = data.source?.page_count || '-';
+    document.getElementById('ai-status-badge').textContent = 'Draft Preview';
+    document.getElementById('ai-status-badge').className = 'badge bg-success';
+    document.getElementById('ai-save-draft-btn').disabled = false;
+    showAiMessage('success', 'Generated questions are ready for faculty review.');
+  } catch (err) {
+    aiGeneratedQuiz = null;
+    document.getElementById('ai-status-badge').textContent = 'Failed';
+    document.getElementById('ai-status-badge').className = 'badge bg-danger';
+    showAiMessage('error', err.message || 'AI quiz generation failed.');
+  } finally {
+    setAiLoading(false);
+  }
+}
+
+function addQuestion() {
+  document.getElementById('no-questions-msg')?.remove();
+  const idx = questions.length;
+  questions.push({ text:'', option_a:'', option_b:'', option_c:'', option_d:'', correct_option:'A' });
+  renderCreateQuestions();
+}
+
+function renderCreateQuestions() {
+  const container = document.getElementById('questions-container');
+  container.innerHTML = '';
+  const activeQuestions = questions.filter(q => q !== null);
+  if (activeQuestions.length === 0) {
+    container.innerHTML = `
+      <p class="text-muted text-center py-3" id="no-questions-msg">
+        <i class="bi bi-question-circle display-6 d-block mb-2 opacity-25"></i>
+        Click <strong>ADD QUESTION</strong> to start building your quiz.
+      </p>
+    `;
+    updateCount();
+    return;
+  }
+
+  questions.forEach((q, idx) => {
+    if (q === null) return;
+    const div = document.createElement('div');
+    div.className = 'bg-white rounded-4 p-3 mb-3 border shadow-sm';
+    div.id = 'q-block-' + idx;
+    div.innerHTML = `
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <span class="fw-bold text-primary">Question ${idx + 1}</span>
+      <button type="button" class="btn btn-sm btn-outline-danger rounded-pill" onclick="removeQuestion(${idx})">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+    <div class="mb-3">
+      <label class="form-label small fw-bold">QUESTION TEXT *</label>
+      <textarea class="form-control" rows="2" placeholder="Enter your question..."
+                onchange="questions[${idx}].text=this.value" oninput="questions[${idx}].text=this.value">${escapeHtml(q.text)}</textarea>
+    </div>
+    <div class="row g-2 mb-2">
+      <div class="col-md-6">
+        <label class="form-label small fw-bold text-success">OPTION A *</label>
+        <input type="text" class="form-control" placeholder="Option A"
+               value="${escapeHtml(q.option_a)}"
+               onchange="questions[${idx}].option_a=this.value" oninput="questions[${idx}].option_a=this.value">
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-bold">OPTION B *</label>
+        <input type="text" class="form-control" placeholder="Option B"
+               value="${escapeHtml(q.option_b)}"
+               onchange="questions[${idx}].option_b=this.value" oninput="questions[${idx}].option_b=this.value">
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-bold">OPTION C <span class="text-muted">(optional)</span></label>
+        <input type="text" class="form-control" placeholder="Option C"
+               value="${escapeHtml(q.option_c)}"
+               onchange="questions[${idx}].option_c=this.value" oninput="questions[${idx}].option_c=this.value">
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-bold">OPTION D <span class="text-muted">(optional)</span></label>
+        <input type="text" class="form-control" placeholder="Option D"
+               value="${escapeHtml(q.option_d)}"
+               onchange="questions[${idx}].option_d=this.value" oninput="questions[${idx}].option_d=this.value">
+      </div>
+    </div>
+    <div>
+      <label class="form-label small fw-bold">CORRECT ANSWER *</label>
+      <select class="form-select form-select-sm w-auto" onchange="questions[${idx}].correct_option=this.value">
+        <option value="A" ${q.correct_option === 'A' ? 'selected' : ''}>A</option>
+        <option value="B" ${q.correct_option === 'B' ? 'selected' : ''}>B</option>
+        <option value="C" ${q.correct_option === 'C' ? 'selected' : ''}>C</option>
+        <option value="D" ${q.correct_option === 'D' ? 'selected' : ''}>D</option>
+      </select>
+    </div>`;
+    container.appendChild(div);
+  });
+  updateCount();
+}
+
+function removeQuestion(idx) {
+  questions[idx] = null;
+  renderCreateQuestions();
+}
+
+function updateCount() {
+  const active = questions.filter(q => q !== null).length;
+  document.getElementById('q-count-badge').textContent = active;
+}
+
+function submitQuiz() {
+  const form = document.getElementById('create-quiz-form');
+  if (!form.checkValidity()) {
+    form.reportValidity();
+    return;
+  }
+  const active = questions.filter(q => q !== null && q.text.trim() && q.option_a.trim() && q.option_b.trim());
+  if (active.length === 0) {
+    alert('Please add at least one question before deploying.');
+    return;
+  }
+  document.getElementById('questions-data-input').value = JSON.stringify(active);
+  if (document.getElementById('btn-deploy-mission').dataset.aiDraft === 'true') {
+    form.elements['status'].value = 'DRAFT';
+    document.getElementById('quiz-publish').checked = false;
+  }
+  form.submit();
+}
+
+function setCreateQuizSubmitButtonText(isDraft) {
+  const submitButton = document.getElementById('btn-deploy-mission');
+  if (!submitButton) return;
+  if (isDraft) {
+    submitButton.innerHTML = '<i class="bi bi-save me-2"></i>Save to Draft';
+    submitButton.dataset.aiDraft = 'true';
+  } else {
+    submitButton.innerHTML = '<i class="bi bi-rocket-takeoff me-2"></i>Publish quiz';
+    submitButton.dataset.aiDraft = 'false';
+  }
+}
+
+function loadAiQuizIntoCreateForm() {
+  if (!aiGeneratedQuiz || !Array.isArray(aiGeneratedQuiz.questions)) {
+    showAiMessage('error', 'Generate a quiz preview first.');
+    return;
+  }
+  const form = document.getElementById('create-quiz-form');
+  form.elements['title'].value = aiGeneratedQuiz.title || 'AI Generated Quiz';
+  form.elements['description'].value = aiGeneratedQuiz.description || '';
+  form.elements['difficulty'].value = aiGeneratedQuiz.difficulty || document.getElementById('ai-difficulty').value || 'MEDIUM';
+  if (aiGeneratedQuiz.year_level) {
+    form.elements['year_level'].value = aiGeneratedQuiz.year_level;
+  }
+  form.elements['time_limit'].value = document.getElementById('ai-time-limit').value || 20;
+  form.elements['status'].value = 'DRAFT';
+  document.getElementById('quiz-publish').checked = false;
+  setCreateQuizSubmitButtonText(true);
+  questions = aiGeneratedQuiz.questions.map(q => ({
+    text: q.text || '',
+    option_a: q.option_a || '',
+    option_b: q.option_b || '',
+    option_c: q.option_c || '',
+    option_d: q.option_d || '',
+    correct_option: q.correct_option || 'A',
+  }));
+  renderCreateQuestions();
+  const modal = new bootstrap.Modal(document.getElementById('createQuizModal'));
+  modal.show();
+}
+
+// Toggle publish status hidden input
+document.getElementById('quiz-publish').addEventListener('change', function() {
+  this.form.elements['status'].value = this.checked ? 'ACTIVE' : 'DRAFT';
+});
+
+function escapeHtml(txt) {
+  return (txt || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function renderEditQuestions() {
+  const container = document.getElementById('edit-questions-container');
+  container.innerHTML = '';
+  editQuestions.forEach((q, idx) => {
+    const div = document.createElement('div');
+    div.className = 'bg-white rounded-4 p-3 mb-3 border shadow-sm';
+    div.innerHTML = `
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <span class="fw-bold text-primary">Question ${idx + 1}</span>
+        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill" onclick="removeEditQuestion(${idx})"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <div class="mb-3">
+        <label class="form-label small fw-bold">QUESTION TEXT *</label>
+        <textarea class="form-control" rows="2" oninput="editQuestions[${idx}].text=this.value">${escapeHtml(q.text)}</textarea>
+      </div>
+      <div class="row g-2 mb-2">
+        <div class="col-md-6"><label class="form-label small fw-bold">OPTION A *</label><input type="text" class="form-control" value="${escapeHtml(q.option_a)}" oninput="editQuestions[${idx}].option_a=this.value"></div>
+        <div class="col-md-6"><label class="form-label small fw-bold">OPTION B *</label><input type="text" class="form-control" value="${escapeHtml(q.option_b)}" oninput="editQuestions[${idx}].option_b=this.value"></div>
+        <div class="col-md-6"><label class="form-label small fw-bold">OPTION C</label><input type="text" class="form-control" value="${escapeHtml(q.option_c)}" oninput="editQuestions[${idx}].option_c=this.value"></div>
+        <div class="col-md-6"><label class="form-label small fw-bold">OPTION D</label><input type="text" class="form-control" value="${escapeHtml(q.option_d)}" oninput="editQuestions[${idx}].option_d=this.value"></div>
+      </div>
+      <div>
+        <label class="form-label small fw-bold">CORRECT ANSWER *</label>
+        <select class="form-select form-select-sm w-auto" onchange="editQuestions[${idx}].correct_option=this.value">
+          <option value="A" ${q.correct_option === 'A' ? 'selected' : ''}>A</option>
+          <option value="B" ${q.correct_option === 'B' ? 'selected' : ''}>B</option>
+          <option value="C" ${q.correct_option === 'C' ? 'selected' : ''}>C</option>
+          <option value="D" ${q.correct_option === 'D' ? 'selected' : ''}>D</option>
+        </select>
+      </div>
+    `;
+    container.appendChild(div);
+  });
+  document.getElementById('edit-q-count-badge').textContent = editQuestions.length;
+}
+
+function addEditQuestion() {
+  editQuestions.push({ text:'', option_a:'', option_b:'', option_c:'', option_d:'', correct_option:'A' });
+  renderEditQuestions();
+}
+
+function removeEditQuestion(idx) {
+  editQuestions.splice(idx, 1);
+  renderEditQuestions();
+}
+
+function openEditQuizModal(quizId) {
+  const btn = document.getElementById(`edit-btn-${quizId}`);
+  const qNode = document.getElementById(`quiz-questions-${quizId}`);
+  if (!btn || !qNode) return;
+  document.getElementById('edit-quiz-form').action = facultyQuizEditAction(quizId);
+  document.getElementById('edit-quiz-title').value = btn.dataset.title || '';
+  document.getElementById('edit-quiz-description').value = btn.dataset.description || '';
+  document.getElementById('edit-quiz-difficulty').value = btn.dataset.difficulty || 'EASY';
+  document.getElementById('edit-quiz-year').value = btn.dataset.year || 'ALL';
+  const editYear = document.getElementById('edit-quiz-year').value;
+  const selectedSectionIds = (btn.dataset.sectionIds || '')
+    .split(',')
+    .map(id => id.trim())
+    .filter(Boolean);
+  editSectionManager.populateAssigned(selectedSectionIds);
+  editSectionManager.applyYearFilter(editYear);
+  document.getElementById('edit-quiz-time').value = btn.dataset.time || 30;
+  document.getElementById('edit-quiz-xp').value = btn.dataset.xp || 500;
+  document.getElementById('edit-quiz-required-xp').value = btn.dataset.requiredXp || 0;
+  const isPublished = (btn.dataset.status || 'DRAFT') === 'ACTIVE';
+  document.getElementById('edit-quiz-publish').checked = isPublished;
+  document.getElementById('edit-quiz-status').value = isPublished ? 'ACTIVE' : 'DRAFT';
+  editQuestions = JSON.parse(qNode.textContent || '[]');
+  renderEditQuestions();
+  const modal = new bootstrap.Modal(document.getElementById('editQuizModal'));
+  modal.show();
+}
+
+function createSectionAssignmentManager(config) {
+  const yearSelect = document.getElementById(config.yearSelectId);
+  const sectionSelect = document.getElementById(config.sectionSelectId);
+  const addButton = document.getElementById(config.addButtonId);
+  const assignedList = document.getElementById(config.assignedListId);
+  const placeholder = document.getElementById(config.placeholderId);
+  const options = Array.from(sectionSelect.options);
+
+  function getSectionOption(sectionId) {
+    return sectionSelect.querySelector(`option[value="${sectionId}"]`);
+  }
+
+  function refreshPlaceholder() {
+    const hasAssigned = Boolean(assignedList.querySelector('[data-section-id]'));
+    placeholder.style.display = hasAssigned ? 'none' : 'block';
+  }
+
+  function createAssignmentRow(sectionId, sectionLabel, sectionYear) {
+    const row = document.createElement('div');
+    row.className = 'd-flex align-items-center justify-content-between gap-2 py-2 border-bottom';
+    row.dataset.sectionId = sectionId;
+    row.dataset.year = sectionYear || 'ALL';
+    row.innerHTML = `
+      <div><strong>${sectionLabel}</strong></div>
+      <div class="d-flex align-items-center gap-2">
+        <input type="hidden" name="section_ids" value="${sectionId}">
+        <button type="button" class="btn btn-sm btn-outline-danger remove-section-btn">Remove</button>
+      </div>
+    `;
+    return row;
+  }
+
+  function shouldShowOption(option) {
+    const year = yearSelect.value;
+    const optionYear = option.dataset.year || 'ALL';
+    return year === 'ALL' || year === optionYear;
+  }
+
+  function syncOption(option) {
+    if (!option.value) return;
+    const isAssigned = Boolean(assignedList.querySelector(`[data-section-id="${option.value}"]`));
+    const isAvailableForYear = shouldShowOption(option);
+    option.hidden = !isAvailableForYear;
+    option.disabled = !isAvailableForYear || isAssigned;
+  }
+
+  function updateAvailableSections() {
+    Array.from(assignedList.querySelectorAll('[data-section-id]')).forEach(row => {
+      if (yearSelect.value !== 'ALL' && row.dataset.year !== yearSelect.value) {
+        row.remove();
+      }
+    });
+
+    options.forEach(syncOption);
+
+    if (sectionSelect.value) {
+      const selectedOption = getSectionOption(sectionSelect.value);
+      if (!selectedOption || selectedOption.hidden || selectedOption.disabled) {
+        sectionSelect.value = '';
+      }
+    }
+
+    refreshPlaceholder();
+  }
+
+  function removeAssignedRow(row) {
+    row.remove();
+    updateAvailableSections();
+  }
+
+  function addSelectedSection() {
+    const sectionId = sectionSelect.value;
+    if (!sectionId) return;
+    if (assignedList.querySelector(`[data-section-id="${sectionId}"]`)) return;
+    const option = getSectionOption(sectionId);
+    if (!option) return;
+    const sectionLabel = option.textContent.trim();
+    const sectionYear = option.dataset.year || 'ALL';
+    assignedList.appendChild(createAssignmentRow(sectionId, sectionLabel, sectionYear));
+    sectionSelect.value = '';
+    sectionSelect.selectedIndex = 0;
+    updateAvailableSections();
+  }
+
+  addButton.addEventListener('click', addSelectedSection);
+  sectionSelect.addEventListener('change', () => {
+    if (sectionSelect.value) {
+      addSelectedSection();
+    }
+  });
+
+  assignedList.addEventListener('click', (event) => {
+    const button = event.target.closest('.remove-section-btn');
+    if (!button) return;
+    const row = button.closest('[data-section-id]');
+    if (row) removeAssignedRow(row);
+  });
+
+  yearSelect.addEventListener('change', updateAvailableSections);
+
+  function clearAssigned() {
+    Array.from(assignedList.querySelectorAll('[data-section-id]')).forEach(row => row.remove());
+    updateAvailableSections();
+  }
+
+  function populateAssigned(sectionIds) {
+    clearAssigned();
+    sectionIds.forEach(sectionId => {
+      const option = getSectionOption(sectionId);
+      if (!option) return;
+      const sectionLabel = option.textContent.trim();
+      const sectionYear = option.dataset.year || 'ALL';
+      assignedList.appendChild(createAssignmentRow(sectionId, sectionLabel, sectionYear));
+    });
+    updateAvailableSections();
+  }
+
+  updateAvailableSections();
+
+  return {
+    clearAssigned,
+    populateAssigned,
+    applyYearFilter: updateAvailableSections,
+  };
+}
+
+const createSectionManager = createSectionAssignmentManager({
+  yearSelectId: 'create-quiz-year',
+  sectionSelectId: 'create-quiz-section-select',
+  addButtonId: 'create-add-section-btn',
+  assignedListId: 'create-assigned-sections-list',
+  placeholderId: 'create-assigned-sections-placeholder',
+});
+
+const editSectionManager = createSectionAssignmentManager({
+  yearSelectId: 'edit-quiz-year',
+  sectionSelectId: 'edit-quiz-section-select',
+  addButtonId: 'edit-add-section-btn',
+  assignedListId: 'edit-assigned-sections-list',
+  placeholderId: 'edit-assigned-sections-placeholder',
+});
+
+document.getElementById('edit-quiz-publish').addEventListener('change', function() {
+  document.getElementById('edit-quiz-status').value = this.checked ? 'ACTIVE' : 'DRAFT';
+});
+
+
+function submitEditQuiz() {
+  const form = document.getElementById('edit-quiz-form');
+  if (!form.checkValidity()) {
+    form.reportValidity();
+    return;
+  }
+  const active = editQuestions.filter(q => q.text.trim() && q.option_a.trim() && q.option_b.trim());
+  if (active.length === 0) {
+    alert('Please keep at least one valid question.');
+    return;
+  }
+  document.getElementById('edit-questions-data-input').value = JSON.stringify(active);
+  form.submit();
+}
+
+{% if auto_open_create_modal %}
+window.addEventListener('load', () => {
+  const modalNode = document.getElementById('createQuizModal');
+  if (modalNode && window.bootstrap) {
+    new bootstrap.Modal(modalNode).show();
+  }
+});
+{% endif %}
+</script>
+{% endblock %}

@@ -1,0 +1,67 @@
+{% extends 'core/base_student.html' %}
+{% load static %}
+
+{% block title %}Quest Results | LDM Quest Hub{% endblock %}
+{% block meta_description %}Review your quiz results, score, and answer breakdown.{% endblock %}
+
+{% block nav_quizzes %}active{% endblock %}
+{% block page_heading %}QUEST RESULTS{% endblock %}
+{% block page_subheading %}Your mission outcome and answer breakdown.{% endblock %}
+
+{% block page_content %}
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-8">
+    <div class="quest-card border p-4 shadow-sm h-100">
+      <div class="d-flex justify-content-between align-items-start mb-3">
+        <div>
+          <span class="badge bg-primary mb-2">{{ quiz.get_difficulty_display }}</span>
+          <h4 class="fw-bold mb-1">{{ quiz.title }}</h4>
+          <p class="text-muted small mb-0">{{ quiz.description|default:"No description." }}</p>
+        </div>
+        <span class="badge bg-success">COMPLETED</span>
+      </div>
+
+      <div class="progress mt-3 mb-2" style="height:10px;">
+        <div class="progress-bar bg-success" style="width:{{ attempt.percentage }}%"></div>
+      </div>
+      <div class="small text-muted">{{ attempt.percentage }}% score</div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="quest-card border p-4 shadow-sm h-100">
+      <h6 class="fw-bold mb-3">Summary</h6>
+      <p class="mb-2"><strong>Score:</strong> {{ attempt.score }}/{{ attempt.total_questions }}</p>
+      <p class="mb-2"><strong>XP Earned:</strong> +{{ attempt.xp_earned }}</p>
+      <p class="mb-0"><strong>Submitted:</strong> {{ attempt.completed_at|date:"M d, Y h:i A" }}</p>
+    </div>
+  </div>
+</div>
+
+<div class="quest-card border p-4 shadow-sm">
+  <h5 class="fw-bold mb-3">Answer Breakdown</h5>
+  {% if answers %}
+    {% for entry in answers %}
+      <div class="border rounded-3 p-3 mb-3 {% if entry.is_correct %}border-success bg-success-subtle{% else %}border-danger bg-danger-subtle{% endif %}">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <h6 class="fw-bold mb-0">Q{{ forloop.counter }}. {{ entry.question.text }}</h6>
+          {% if entry.is_correct %}
+            <span class="badge bg-success">Correct</span>
+          {% else %}
+            <span class="badge bg-danger">Incorrect</span>
+          {% endif %}
+        </div>
+        <p class="mb-1 small"><strong>Your answer:</strong> {{ entry.chosen_option|default:"No answer" }}</p>
+        <p class="mb-0 small"><strong>Correct answer:</strong> {{ entry.question.correct_option }}</p>
+      </div>
+    {% endfor %}
+  {% else %}
+    <p class="text-muted mb-0">No answer records found.</p>
+  {% endif %}
+</div>
+
+<div class="d-flex justify-content-end mt-4">
+  <a href="{% if quiz_return_url %}{{ quiz_return_url }}{% else %}{% url 'student_quizzes' %}{% endif %}" class="btn btn-pink rounded-pill px-4">Back to Quests</a>
+</div>
+{% endblock %}

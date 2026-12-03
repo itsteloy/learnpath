@@ -1,0 +1,1582 @@
+{% extends 'core/base_student.html' %}
+{% load static %}
+
+{% block title %}Quest Log | LDM Quest Hub{% endblock %}
+{% block meta_description %}Submit creative activities and complete timed multiple-choice quizzes.{% endblock %}
+
+{% block nav_quizzes %}active{% endblock %}
+
+{% block page_heading %}LEARNING PATH{% endblock %}
+{% block page_subheading %}Follow the route, clear quests, and unlock quiz battles.{% endblock %}
+
+{% block extra_css %}
+<style>
+  .path-board {
+    --path-green: #1a7c5e;
+    --path-green-dark: #155a47;
+    --path-blue: #003d82;
+    --path-gold: #d4af37;
+    --path-red: #ff4b4b;
+    --path-purple: #1a7c5e;
+    --path-pink: var(--primary-pink, #003d82);
+    --path-ink: #27313d;
+    --path-muted: #6c757d;
+    --path-line: #d9e2ec;
+  }
+
+  .path-hero {
+    background: #003d82;
+    color: #fff;
+    border-radius: 16px;
+    padding: 1.25rem;
+    box-shadow: 0 8px 0 #002d5c, 0 18px 34px rgba(0, 61, 130, .18);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .path-hero::after {
+    content: "";
+    position: absolute;
+    right: -70px;
+    bottom: -110px;
+    width: 260px;
+    height: 260px;
+    border-radius: 50%;
+    border: 34px solid rgba(255, 255, 255, .18);
+  }
+
+  .path-kicker,
+  .path-stat-label,
+  .path-node-type,
+  .path-pill {
+    text-transform: uppercase;
+    letter-spacing: .08em;
+  }
+
+  .path-kicker {
+    color: rgba(255, 255, 255, .82);
+    font-size: .72rem;
+    font-weight: 900;
+  }
+
+  .path-hero-title {
+    font-family: 'Bungee', cursive;
+    font-size: clamp(1.45rem, 4vw, 2.35rem);
+    line-height: 1.08;
+    letter-spacing: 0;
+    margin: .3rem 0 .35rem;
+  }
+
+  .path-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  .path-stat {
+    background: #fff;
+    border: 2px solid #e5e5e5;
+    border-radius: 16px;
+    padding: 1rem;
+    box-shadow: 0 6px 0 #e5e5e5;
+  }
+
+  .path-stat-label {
+    color: var(--path-muted);
+    font-size: .68rem;
+    font-weight: 900;
+  }
+
+  .path-stat-value {
+    color: var(--path-ink);
+    font-family: 'Bungee', cursive;
+    font-size: 1.45rem;
+    line-height: 1;
+    letter-spacing: 0;
+  }
+
+  .path-stat-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    display: grid;
+    place-items: center;
+    background: #cce0f4;
+    color: #003d82;
+    font-size: 1.35rem;
+  }
+
+  .path-section-title {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .75rem;
+    margin: 2.25rem 0 1rem;
+    color: var(--path-ink);
+  }
+
+  .path-section-title::before,
+  .path-section-title::after {
+    content: "";
+    height: 2px;
+    flex: 1;
+    background: var(--path-line);
+  }
+
+  .path-section-title span {
+    background: #fff;
+    border: 2px solid #e5e5e5;
+    border-radius: 999px;
+    padding: .55rem 1rem;
+    box-shadow: 0 4px 0 #e5e5e5;
+    font-weight: 900;
+  }
+
+  .roadmap {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 1rem 0 2rem;
+    position: relative;
+  }
+
+  .trail-segment {
+    position: absolute;
+    width: 4px;
+    border-radius: 999px;
+    background: repeating-linear-gradient(
+      to bottom,
+      var(--path-line) 0 20px,
+      transparent 20px 36px
+    );
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .trail-segment.is-cleared {
+    background: repeating-linear-gradient(
+      to bottom,
+      #1a7c5e 0 20px,
+      transparent 20px 36px
+    );
+  }
+
+  .path-stop {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 120px minmax(0, 1fr);
+    align-items: center;
+    gap: 1.15rem;
+    margin: 1.35rem 0;
+    position: relative;
+  }
+
+  .path-stop:nth-child(even) .path-panel {
+    grid-column: 3;
+  }
+
+  .path-stop:nth-child(even) .path-node-wrap {
+    grid-column: 2;
+  }
+
+  .path-stop:nth-child(odd) .path-panel {
+    grid-column: 1;
+  }
+
+  .path-stop:nth-child(odd) .path-node-wrap {
+    grid-column: 2;
+  }
+
+  .path-node-wrap {
+    display: grid;
+    place-items: center;
+    z-index: 2;
+    position: relative;
+  }
+
+  .path-node {
+    width: 100px;
+    height: 100px;
+    border: 0;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    background: var(--path-green);
+    box-shadow: 0 9px 0 var(--path-green-dark), 0 12px 24px rgba(39, 49, 61, .13);
+    font-size: 2.15rem;
+    text-decoration: none;
+    transition: transform .18s ease, box-shadow .18s ease;
+    position: relative;
+    z-index: 1;
+  }
+
+  .path-node:hover {
+    color: #fff;
+    transform: translateY(-3px);
+    box-shadow: 0 12px 0 var(--path-green-dark), 0 16px 26px rgba(39, 49, 61, .16);
+  }
+
+  .path-node.activity {
+    background: #003d82;
+    box-shadow: 0 9px 0 #002d5c, 0 12px 24px rgba(39, 49, 61, .13);
+  }
+
+  .path-node.quiz {
+    background: #1a7c5e;
+    box-shadow: 0 9px 0 #155a47, 0 12px 24px rgba(39, 49, 61, .13);
+  }
+
+  .path-node.completed {
+    background: #1a7c5e;
+    box-shadow: 0 9px 0 #155a47, 0 12px 24px rgba(39, 49, 61, .13);
+  }
+
+  .path-node.in-progress {
+    background: #d4af37;
+    color: #6b5a2c;
+    box-shadow: 0 9px 0 #c9963d, 0 12px 24px rgba(39, 49, 61, .13);
+  }
+
+  .path-node.locked {
+    background: #cfd7df;
+    color: #768390;
+    box-shadow: 0 9px 0 #aeb8c2, 0 12px 24px rgba(39, 49, 61, .1);
+    pointer-events: none;
+  }
+
+  .badge-goal-marker {
+    position: absolute;
+    right: 2px;
+    top: -6px;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: #d4af37;
+    color: #6b5a2c;
+    border: 3px solid #fff;
+    box-shadow: 0 4px 0 #c9963d, 0 8px 16px rgba(39, 49, 61, .18);
+    font-size: 1rem;
+    z-index: 4;
+  }
+
+  .path-node.quiz.badge-goal {
+    outline: 5px solid rgba(212, 175, 55, .26);
+  }
+
+  .path-panel {
+    background: #fff;
+    border: 2px solid #e5e5e5;
+    border-radius: 18px;
+    box-shadow: 0 6px 0 #e5e5e5;
+    padding: 1.25rem 1.35rem;
+    position: relative;
+  }
+
+  .path-panel::before {
+    content: "";
+    position: absolute;
+    top: 44px;
+    width: 16px;
+    height: 16px;
+    background: #fff;
+    border-top: 2px solid #e5e5e5;
+    border-right: 2px solid #e5e5e5;
+    transform: rotate(45deg);
+  }
+
+  .path-stop:nth-child(odd) .path-panel::before {
+    right: -9px;
+  }
+
+  .path-stop:nth-child(even) .path-panel::before {
+    left: -9px;
+    transform: rotate(225deg);
+  }
+
+  .path-node-type {
+    color: var(--path-muted);
+    font-size: .72rem;
+    font-weight: 900;
+  }
+
+  .path-title {
+    color: var(--path-ink);
+    font-weight: 900;
+    font-size: 1.2rem;
+    line-height: 1.25;
+    margin: .3rem 0 .55rem;
+  }
+
+  .path-pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+  }
+
+  .path-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    background: #f7f7f7;
+    border-radius: 999px;
+    color: var(--path-muted);
+    font-size: .72rem;
+    font-weight: 900;
+    padding: .4rem .7rem;
+  }
+
+  .path-pill.goal {
+    background: #ffe8cc;
+    color: #6b5a2c;
+  }
+
+  .path-instructions {
+    background: #f0f4f8;
+    border: 2px dashed #cce0f4;
+    border-radius: 14px;
+    color: #4f5965;
+  }
+
+    .path-form {
+    background: #fafafa;
+    border-top: 2px solid #eeeeee;
+    margin: 1.15rem -1.35rem -1.25rem;
+    padding: 1.15rem 1.35rem;
+    border-radius: 0 0 16px 16px;
+  }
+
+  .path-empty {
+    background: #fff;
+    border: 2px dashed #cce0f4;
+    border-radius: 16px;
+    box-shadow: 0 6px 0 #e5e5e5;
+    padding: 2rem 1rem;
+    text-align: center;
+  }
+
+  .curriculum-stage {
+    min-height: 52vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 1rem 0 3rem;
+  }
+
+  .curriculum-title {
+    color: #3b3344;
+    font-weight: 900;
+    margin: 0 0 1.5rem;
+    font-size: clamp(1.35rem, 2.4vw, 2rem);
+  }
+
+  .curriculum-kicker {
+    color: var(--path-pink);
+    font-size: .72rem;
+    font-weight: 900;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    margin-bottom: .4rem;
+  }
+
+  .grade-grid,
+  .semester-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(260px, 420px));
+    gap: 1.5rem;
+    justify-content: center;
+    width: 100%;
+  }
+
+  .grade-card,
+  .semester-card {
+    min-height: 210px;
+    background: #fff;
+    border: 1px solid #cce0f4;
+    border-radius: 24px;
+    color: #3b3344;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.5rem 1.75rem;
+    box-shadow: 0 18px 42px rgba(0, 61, 130, .10);
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+  }
+
+  .grade-card:hover,
+  .semester-card:hover {
+    color: #3b3344;
+    transform: translateY(-4px);
+    border-color: #004ea8;
+    box-shadow: 0 22px 50px rgba(0, 61, 130, .18);
+  }
+
+  .grade-title,
+  .semester-title {
+    font-family: 'Bungee', cursive;
+    font-size: clamp(1.55rem, 2.6vw, 2.25rem);
+    line-height: 1.08;
+    letter-spacing: 0;
+  }
+
+  .grade-subtitle,
+  .semester-subtitle {
+    color: #7b8794;
+    font-weight: 700;
+    margin-top: .45rem;
+  }
+
+  .grade-icon,
+  .semester-icon {
+    width: 64px;
+    height: 64px;
+    border-radius: 20px;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(135deg, #003d82, #1a7c5e);
+    color: #fff;
+    font-size: 1.8rem;
+    flex: 0 0 auto;
+  }
+
+  .subject-list {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  .subject-row {
+    min-height: 88px;
+    background: #fff;
+    border: 1px solid #cce0f4;
+    border-left: 7px solid #004ea8;
+    border-radius: 18px;
+    color: #3b3344;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.35rem;
+    box-shadow: 0 12px 28px rgba(40, 49, 59, .06);
+    font-weight: 900;
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+  }
+
+  .subject-row:hover {
+    color: #3b3344;
+    transform: translateX(4px);
+    border-left-color: #003d82;
+    box-shadow: 0 16px 36px rgba(0, 61, 130, .13);
+  }
+
+  .subject-name {
+    font-size: clamp(1rem, 1.7vw, 1.35rem);
+    line-height: 1.25;
+  }
+
+  .subject-open {
+    color: var(--path-pink);
+    font-size: 1.25rem;
+  }
+
+  .workspace-subject {
+    cursor: default;
+    border-left-color: var(--path-pink);
+  }
+
+  .workspace-subject:hover {
+    transform: none;
+  }
+
+  @media (max-width: 991px) {
+    .path-stat-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .grade-grid,
+    .semester-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .grade-card,
+    .semester-card {
+      min-height: 170px;
+    }
+
+    .path-stop,
+    .path-stop:nth-child(even),
+    .path-stop:nth-child(odd) {
+      grid-template-columns: 100px minmax(0, 1fr);
+      gap: .95rem;
+    }
+
+    .path-stop:nth-child(even) .path-node-wrap,
+    .path-stop:nth-child(odd) .path-node-wrap {
+      grid-column: 1;
+    }
+
+    .path-stop:nth-child(even) .path-panel,
+    .path-stop:nth-child(odd) .path-panel {
+      grid-column: 2;
+    }
+
+    .path-stop:nth-child(even) .path-panel::before,
+    .path-stop:nth-child(odd) .path-panel::before {
+      left: -9px;
+      right: auto;
+      transform: rotate(225deg);
+    }
+  }
+
+  @media (max-width: 575px) {
+    .path-node {
+      width: 76px;
+      height: 76px;
+      font-size: 1.75rem;
+    }
+
+    .path-stop,
+    .path-stop:nth-child(even),
+    .path-stop:nth-child(odd) {
+      grid-template-columns: 76px minmax(0, 1fr);
+    }
+
+    .trail-segment {
+      width: 3px;
+    }
+
+    .grade-card,
+    .semester-card {
+      padding: 1.2rem;
+    }
+
+    .grade-icon,
+    .semester-icon {
+      width: 54px;
+      height: 54px;
+      border-radius: 16px;
+    }
+
+    .subject-row {
+      align-items: flex-start;
+    }
+
+    .subject-open {
+      display: none;
+    }
+  }
+
+  .btn-pink {
+    background: linear-gradient(135deg, #003d82 0%, #1a7c5e 100%);
+    color: white !important;
+    border: none;
+    border-radius: 50px;
+    font-weight: bold;
+    padding: 10px 25px;
+    transition: 0.3s;
+  }
+
+  .btn-pink:hover {
+    background: linear-gradient(135deg, #002d5c 0%, #155a47 100%);
+    color: white !important;
+    transform: scale(1.05);
+  }
+
+  /* --- Gamified quest layer --- */
+  .quest-hud {
+    background: linear-gradient(135deg, #fff 0%, #f4f8fc 100%);
+    border: 2px solid #e5e5e5;
+    border-radius: 18px;
+    box-shadow: 0 6px 0 #e5e5e5;
+    padding: 1.15rem 1.25rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .quest-hud::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 100% 0%, rgba(212, 175, 55, .12), transparent 45%);
+    pointer-events: none;
+  }
+
+  .quest-hud-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    position: relative;
+    z-index: 1;
+  }
+
+  .quest-hud-card {
+    background: #fff;
+    border: 2px solid #eef2f7;
+    border-radius: 14px;
+    padding: .9rem 1rem;
+    min-height: 118px;
+  }
+
+  .quest-hud-label {
+    color: var(--path-muted);
+    font-size: .66rem;
+    font-weight: 900;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+
+  .quest-hud-value {
+    font-family: 'Bungee', cursive;
+    font-size: 1.35rem;
+    line-height: 1.1;
+    color: var(--path-ink);
+  }
+
+  .quest-hud-sub {
+    color: var(--path-muted);
+    font-size: .78rem;
+    font-weight: 700;
+  }
+
+  .quest-xp-track,
+  .quest-trail-track,
+  .quest-badge-track {
+    height: 10px;
+    border-radius: 999px;
+    background: #e9eef5;
+    overflow: hidden;
+    margin-top: .55rem;
+  }
+
+  .quest-xp-fill,
+  .quest-trail-fill,
+  .quest-badge-fill {
+    height: 100%;
+    width: 0;
+    border-radius: inherit;
+    transition: width 1.1s cubic-bezier(.22, 1, .36, 1);
+  }
+
+  .quest-xp-fill {
+    background: linear-gradient(90deg, #003d82, #1a7c5e);
+  }
+
+  .quest-trail-fill {
+    background: linear-gradient(90deg, #1a7c5e, #2ecc71);
+  }
+
+  .quest-badge-fill {
+    background: linear-gradient(90deg, #d4af37, #f4c542);
+  }
+
+  .quest-ring-wrap {
+    width: 72px;
+    height: 72px;
+    position: relative;
+    flex: 0 0 auto;
+  }
+
+  .quest-ring {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+
+  .quest-ring-bg {
+    fill: none;
+    stroke: #e9eef5;
+    stroke-width: 8;
+  }
+
+  .quest-ring-progress {
+    fill: none;
+    stroke: url(#questRingGradient);
+    stroke-width: 8;
+    stroke-linecap: round;
+    stroke-dasharray: 226;
+    stroke-dashoffset: 226;
+    transition: stroke-dashoffset 1.2s cubic-bezier(.22, 1, .36, 1);
+  }
+
+  .quest-ring-label {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-family: 'Bungee', cursive;
+    font-size: .95rem;
+    color: var(--path-ink);
+  }
+
+  .next-quest-banner {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    background: linear-gradient(135deg, #fff7e6 0%, #ffe8cc 100%);
+    border: 2px solid #f0d090;
+    border-radius: 16px;
+    box-shadow: 0 6px 0 #e8c878;
+    padding: .85rem 1.1rem;
+    margin-bottom: 1.25rem;
+    animation: questBannerPop .45s ease;
+  }
+
+  .next-quest-banner.is-visible {
+    display: flex;
+  }
+
+  @keyframes questBannerPop {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .badge-showcase {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .55rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .badge-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    background: #fff;
+    border: 2px solid #f0d090;
+    border-radius: 999px;
+    padding: .35rem .7rem;
+    font-size: .72rem;
+    font-weight: 900;
+    color: #6b5a2c;
+    box-shadow: 0 3px 0 #e8c878;
+  }
+
+  .path-hero-particles span {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .35);
+    animation: floatParticle 4s ease-in-out infinite;
+  }
+
+  .path-hero-particles span:nth-child(1) { top: 18%; left: 12%; animation-delay: 0s; }
+  .path-hero-particles span:nth-child(2) { top: 55%; left: 78%; animation-delay: .8s; width: 6px; height: 6px; }
+  .path-hero-particles span:nth-child(3) { top: 72%; left: 24%; animation-delay: 1.4s; width: 5px; height: 5px; }
+
+  @keyframes floatParticle {
+    0%, 100% { transform: translateY(0); opacity: .45; }
+    50% { transform: translateY(-10px); opacity: .9; }
+  }
+
+  .path-stop {
+    opacity: 0;
+    transform: translateY(18px);
+    transition: opacity .55s ease, transform .55s ease;
+  }
+
+  .path-stop.is-revealed {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .path-stop.is-next-quest .path-node:not(.locked) {
+    animation: nextQuestPulse 1.6s ease-in-out infinite;
+  }
+
+  @keyframes nextQuestPulse {
+    0%, 100% { box-shadow: 0 9px 0 var(--path-green-dark), 0 0 0 0 rgba(212, 175, 55, .45); }
+    50% { box-shadow: 0 12px 0 var(--path-green-dark), 0 0 0 10px rgba(212, 175, 55, 0); }
+  }
+
+  .path-node.completed::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+    border: 2px dashed rgba(46, 204, 113, .55);
+    animation: spinRing 8s linear infinite;
+  }
+
+  @keyframes spinRing {
+    to { transform: rotate(360deg); }
+  }
+
+  .stop-number {
+    position: absolute;
+    left: 50%;
+    bottom: -10px;
+    transform: translateX(-50%);
+    min-width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    background: #fff;
+    border: 2px solid #e5e5e5;
+    color: var(--path-ink);
+    font-size: .68rem;
+    font-weight: 900;
+    display: grid;
+    place-items: center;
+    z-index: 3;
+    box-shadow: 0 3px 0 #e5e5e5;
+  }
+
+  .semester-card,
+  .subject-row {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .semester-card::after,
+  .subject-row::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, .45) 50%, transparent 65%);
+    transform: translateX(-120%);
+    transition: transform .55s ease;
+    pointer-events: none;
+  }
+
+  .semester-card:hover::after,
+  .subject-row:hover::after {
+    transform: translateX(120%);
+  }
+
+  .subject-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .55rem;
+    margin-top: .45rem;
+  }
+
+  .subject-rank {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    background: #eef6ff;
+    color: #003d82;
+    border-radius: 999px;
+    padding: .25rem .55rem;
+    font-size: .66rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+  }
+
+  .subject-progress-mini {
+    flex: 1;
+    min-width: 120px;
+    max-width: 220px;
+    height: 8px;
+    border-radius: 999px;
+    background: #e9eef5;
+    overflow: hidden;
+  }
+
+  .subject-progress-mini > span {
+    display: block;
+    height: 100%;
+    width: 0;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #003d82, #1a7c5e);
+    transition: width 1s cubic-bezier(.22, 1, .36, 1);
+  }
+
+  .path-stat-value[data-count] {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .path-form .btn-pink:active {
+    transform: scale(.98);
+  }
+
+  .path-form.is-submitting .btn-pink {
+    opacity: .75;
+    pointer-events: none;
+  }
+
+  @media (max-width: 991px) {
+    .quest-hud-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block page_content %}
+<div class="path-board">
+  {% if not selected_quarter %}
+  <section class="curriculum-stage">
+    <div class="curriculum-kicker">Grade {{ selected_grade }}</div>
+    <h2 class="curriculum-title">Choose Quarter</h2>
+    <div class="semester-grid">
+      <a href="?grade={{ selected_grade }}&quarter=FIRST" class="semester-card quest-card-interactive">
+        <span>
+          <span class="semester-title d-block">1st Quarter</span>
+          <span class="semester-subtitle d-block">Clear creative stops &amp; unlock quiz battles</span>
+        </span>
+        <span class="semester-icon"><i class="bi bi-calendar2-week-fill"></i></span>
+      </a>
+      <a href="?grade={{ selected_grade }}&quarter=SECOND" class="semester-card quest-card-interactive">
+        <span>
+          <span class="semester-title d-block">2nd Quarter</span>
+          <span class="semester-subtitle d-block">Continue your quest trail to earn badges</span>
+        </span>
+        <span class="semester-icon"><i class="bi bi-calendar2-check-fill"></i></span>
+      </a>
+      <a href="?grade={{ selected_grade }}&quarter=THIRD" class="semester-card quest-card-interactive">
+        <span>
+          <span class="semester-title d-block">3rd Quarter</span>
+          <span class="semester-subtitle d-block">Advance your mastery in the third quarter</span>
+        </span>
+        <span class="semester-icon"><i class="bi bi-calendar2-month-fill"></i></span>
+      </a>
+      <a href="?grade={{ selected_grade }}&quarter=FOURTH" class="semester-card quest-card-interactive">
+        <span>
+          <span class="semester-title d-block">4th Quarter</span>
+          <span class="semester-subtitle d-block">Complete your final quest of the year</span>
+        </span>
+        <span class="semester-icon"><i class="bi bi-calendar2-event-fill"></i></span>
+      </a>
+    </div>
+  </section>
+  {% elif not selected_subject %}
+  <section class="curriculum-stage justify-content-start py-5">
+    {% url 'student_quizzes' as student_quizzes_url %}
+    {% include 'core/partials/_curriculum_back.html' with back_url=student_quizzes_url|add:"?grade="|add:selected_grade back_label="Back to quarters" theme="student" %}
+    <div class="curriculum-kicker">Grade {{ selected_grade }}</div>
+    <h2 class="curriculum-title">{% if selected_quarter == "FIRST" %}1st Quarter{% elif selected_quarter == "SECOND" %}2nd Quarter{% elif selected_quarter == "THIRD" %}3rd Quarter{% else %}4th Quarter{% endif %}
+    </h2>
+    <div class="subject-list">
+      {% for subject in quarter_subjects %}
+      {% with perf=subject.performance_summary %}
+      <a href="?grade={{ selected_grade }}&quarter={{ selected_quarter }}&subject={{ subject.id }}"
+        class="subject-row quest-card-interactive"
+        data-subject-progress="{% if perf.has_performance %}{{ perf.average|floatformat:0 }}{% else %}0{% endif %}">
+        <span>
+          <span class="subject-name d-block">{{ subject.name }}</span>
+          <div class="subject-meta">
+            {% if perf.has_content %}
+            <span class="subject-progress-mini" aria-hidden="true"><span data-progress-bar></span></span>
+            {% if perf.has_performance %}
+            <span class="subject-rank">
+              <i class="bi bi-stars"></i>
+              {% if perf.average >= 90 %}Legend{% elif perf.average >= 75 %}Veteran{% elif perf.average >= 50 %}Scout{% else %}Rookie{% endif %}
+            </span>
+            <span class="text-muted small">
+              Trail mastery: <strong class="text-success">{{ perf.average|floatformat:0 }}%</strong>
+            </span>
+            {% else %}
+            <span class="text-muted small">Start your first stop to begin the trail.</span>
+            {% endif %}
+            {% else %}
+            <span class="text-muted small">No activities or quizzes yet.</span>
+            {% endif %}
+          </div>
+        </span>
+        <span class="subject-open"><i class="bi bi-arrow-right-circle-fill"></i></span>
+      </a>
+      {% endwith %}
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if selected_subject %}
+  {% url 'student_quizzes' as student_quizzes_url %}
+  {% include 'core/partials/_curriculum_back.html' with back_url=student_quizzes_url|add:"?grade="|add:selected_grade|add:"&quarter="|add:selected_quarter back_label="Back to subjects" theme="student" %}
+  <section class="mb-4">
+    <div class="subject-row workspace-subject">
+      <span>
+        <span class="curriculum-kicker d-block">Grade {{ selected_grade }} · {% if selected_quarter == "FIRST" %}1st Quarter{% elif selected_quarter == "SECOND" %}2nd Quarter{% elif selected_quarter == "THIRD" %}3rd Quarter{% else %}4th Quarter{% endif %}</span>
+        <span class="subject-name">{{ selected_subject.name }}</span>
+      </span>
+      <span class="subject-open"><i class="bi bi-folder2-open"></i></span>
+    </div>
+  </section>
+
+  <section class="path-hero mb-4">
+    <div class="path-hero-particles" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div class="position-relative">
+      <div class="path-kicker">Learning Roadmap</div>
+      <div class="d-flex justify-content-between align-items-end flex-wrap gap-3">
+        <div>
+          <h2 class="path-hero-title">Climb The Quest Path</h2>
+          <p class="mb-0 opacity-75">Complete each stop, earn XP, and continue your quiz journey.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <span class="badge rounded-pill bg-light text-dark px-3 py-2">
+            <i class="bi bi-palette-fill text-primary me-1"></i>{{ interactive_activities|length }} Activities
+          </span>
+          <span class="badge rounded-pill bg-warning text-dark px-3 py-2">
+            <i class="bi bi-controller me-1"></i>{{ quizzes|length }} Battles
+          </span>
+          <span class="badge rounded-pill bg-success px-3 py-2">
+            <i class="bi bi-lightning-charge-fill me-1"></i>Level {{ student_level|default:1 }}
+          </span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="quest-hud mb-4" id="quest-hud"
+    data-student-xp="{{ student_xp|default:0 }}"
+    data-xp-in-level="{{ student_xp_in_level|default:0 }}"
+    data-xp-level-target="{{ student_level_xp_target|default:10000 }}"
+    data-badge-done="{{ quiz_completed_count|default:0 }}"
+    data-badge-target="{{ next_quiz_badge_milestone|default:10 }}">
+    <svg width="0" height="0" aria-hidden="true">
+      <defs>
+        <linearGradient id="questRingGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#003d82" />
+          <stop offset="100%" stop-color="#1a7c5e" />
+        </linearGradient>
+      </defs>
+    </svg>
+    <div class="quest-hud-grid">
+      <div class="quest-hud-card d-flex align-items-center gap-3">
+        <div class="quest-ring-wrap">
+          <svg class="quest-ring" viewBox="0 0 80 80" aria-hidden="true">
+            <circle class="quest-ring-bg" cx="40" cy="40" r="36"></circle>
+            <circle class="quest-ring-progress" id="quest-xp-ring" cx="40" cy="40" r="36"></circle>
+          </svg>
+          <div class="quest-ring-label" id="quest-xp-ring-label">XP</div>
+        </div>
+        <div class="flex-grow-1">
+          <div class="quest-hud-label">Player Power</div>
+          <div class="quest-hud-value"><span id="quest-xp-value">{{ student_xp|default:0 }}</span> XP</div>
+          <div class="quest-hud-sub">Level {{ student_level|default:1 }} adventurer &bull; next level at {{ student_next_level_xp_total|default:10000 }} XP</div>
+          <div class="quest-xp-track"><div class="quest-xp-fill" id="quest-xp-bar"></div></div>
+        </div>
+      </div>
+      <div class="quest-hud-card">
+        <div class="quest-hud-label">Subject Trail</div>
+        <div class="quest-hud-value"><span id="quest-trail-done">0</span> / <span id="quest-trail-total">0</span> stops</div>
+        <div class="quest-hud-sub"><span id="quest-trail-percent">0</span>% route cleared</div>
+        <div class="quest-trail-track"><div class="quest-trail-fill" id="quest-trail-bar"></div></div>
+      </div>
+      <div class="quest-hud-card">
+        <div class="quest-hud-label">Next Badge Goal</div>
+        <div class="quest-hud-value"><span id="quest-badge-remaining">{{ next_quiz_badge_remaining|default:10 }}</span> quizzes left</div>
+        <div class="quest-hud-sub">Milestone: {{ next_quiz_badge_milestone|default:10 }} completed</div>
+        <div class="quest-badge-track"><div class="quest-badge-fill" id="quest-badge-bar"></div></div>
+      </div>
+    </div>
+  </section>
+
+  {% if quiz_badges %}
+  <div class="badge-showcase" aria-label="Earned quiz badges">
+    {% for badge in quiz_badges %}
+    <span class="badge-chip" title="{{ badge.subtitle }}">
+      <i class="bi {{ badge.icon }}"></i>{{ badge.title }}
+    </span>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="next-quest-banner" id="next-quest-banner">
+    <div>
+      <div class="quest-hud-label text-warning-emphasis">Next Quest</div>
+      <strong id="next-quest-title">Keep climbing the trail!</strong>
+      <div class="small text-muted" id="next-quest-type"></div>
+    </div>
+    <a href="#" class="btn btn-pink rounded-pill px-4 fw-bold" id="next-quest-link">Go Now</a>
+  </div>
+
+  <div class="path-stat-grid mb-4">
+    <div class="path-stat d-flex align-items-center justify-content-between gap-3">
+      <div>
+        <div class="path-stat-label">Activity Stops</div>
+        <div class="path-stat-value" data-count="{{ interactive_activities|length }}">{{ interactive_activities|length }}</div>
+      </div>
+      <div class="path-stat-icon"><i class="bi bi-brush-fill"></i></div>
+    </div>
+    <div class="path-stat d-flex align-items-center justify-content-between gap-3">
+      <div>
+        <div class="path-stat-label">Quiz Stops</div>
+        <div class="path-stat-value" data-count="{{ quizzes|length }}">{{ quizzes|length }}</div>
+      </div>
+      <div class="path-stat-icon"><i class="bi bi-shield-fill-check"></i></div>
+    </div>
+    <div class="path-stat d-flex align-items-center justify-content-between gap-3">
+      <div>
+        <div class="path-stat-label">Next Badge</div>
+        <div class="path-stat-value" data-count="{{ next_quiz_badge_remaining|default:10 }}">{{ next_quiz_badge_remaining }}</div>
+      </div>
+      <div class="path-stat-icon"><i class="bi bi-award-fill"></i></div>
+    </div>
+  </div>
+
+  {% comment %}
+  <div class="path-section-title"><span><i class="bi bi-folder2-open me-2"></i>Subject Workspaces</span></div>
+  {% if subject_workspace_groups %}
+  {% for group in subject_workspace_groups %}
+  <section class="path-panel mb-3">
+    <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+      <div>
+        <div class="path-node-type">Grade {{ group.subject.year_level }} · {{ group.subject.get_quarter_display }}
+        </div>
+        <h3 class="path-title h5">{{ group.subject.name }}</h3>
+      </div>
+      <div class="path-pill-row">
+        <span class="path-pill"><i class="bi bi-palette-fill text-primary"></i>{{ group.activity_count }}
+          Activities</span>
+        <span class="path-pill"><i class="bi bi-controller text-danger"></i>{{ group.quiz_count }} Quizzes</span>
+      </div>
+    </div>
+
+    <div class="row g-3 mt-1">
+      <div class="col-lg-6">
+        <div class="fw-bold small text-muted text-uppercase mb-2">Activities</div>
+        {% if group.activities %}
+        {% for act in group.activities %}
+        <div class="d-flex justify-content-between align-items-center gap-2 border rounded-3 p-2 mb-2">
+          <span class="fw-bold small">{{ act.title }}</span>
+          <span
+            class="badge {% if act.student_submission %}bg-success{% elif act.is_locked %}bg-secondary{% else %}bg-primary{% endif %} rounded-pill">
+            {% if act.student_submission %}Done{% elif act.is_locked %}Locked{% else %}Open{% endif %}
+          </span>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div class="path-empty py-3">
+          <p class="text-muted mb-0">No activities yet for this subject.</p>
+        </div>
+        {% endif %}
+      </div>
+      <div class="col-lg-6">
+        <div class="fw-bold small text-muted text-uppercase mb-2">Quizzes</div>
+        {% if group.quizzes %}
+        {% for quiz in group.quizzes %}
+        <div class="d-flex justify-content-between align-items-center gap-2 border rounded-3 p-2 mb-2">
+          <span class="fw-bold small">{{ quiz.title }}</span>
+          {% if quiz.is_locked %}
+          <span class="badge bg-secondary rounded-pill">Locked</span>
+          {% elif quiz.student_attempt %}
+          <a href="{% url 'quiz_take' quiz.id %}" class="badge bg-success rounded-pill text-decoration-none">Review</a>
+          {% elif quiz.active_quiz_session %}
+          <a href="{% url 'quiz_take' quiz.id %}"
+            class="badge bg-warning text-dark rounded-pill text-decoration-none">Continue</a>
+          {% else %}
+          <a href="{% url 'quiz_take' quiz.id %}" class="badge bg-primary rounded-pill text-decoration-none">Start</a>
+          {% endif %}
+        </div>
+        {% endfor %}
+        {% else %}
+        <div class="path-empty py-3">
+          <p class="text-muted mb-0">No quizzes yet for this subject.</p>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+  {% endfor %}
+  {% endif %}
+  {% endcomment %}
+
+  <div class="path-section-title"><span><i class="bi bi-map me-2"></i>Activity Trail</span></div>
+
+  {% if interactive_activities %}
+  <div class="roadmap mb-4" id="activity-roadmap">
+    {% for act in interactive_activities %}
+    <div class="path-stop"
+      id="stop-activity-{{ forloop.counter }}"
+      data-stop-type="activity"
+      data-stop-status="{% if act.student_submission %}completed{% elif act.is_locked %}locked{% else %}open{% endif %}"
+      data-stop-title="{{ act.title|escape }}"
+      data-stop-index="{{ forloop.counter }}">
+      <div class="path-node-wrap">
+        <div
+          class="path-node activity {% if act.student_submission %}completed{% endif %} {% if act.is_locked %}locked{% endif %}">
+          <i
+            class="bi {% if act.is_locked %}bi-lock-fill{% elif act.student_submission %}bi-check-lg{% elif act.activity_type == 'DRAWING' %}bi-brush-fill{% elif act.activity_type == 'CREATIVE_WRITING' %}bi-pencil-square{% elif act.activity_type == 'FILE_QUIZ' %}bi-file-earmark-pdf-fill{% else %}bi-star-fill{% endif %}"></i>
+        </div>
+        <span class="stop-number">{{ forloop.counter }}</span>
+      </div>
+
+      <article class="path-panel">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+          <div>
+            <div class="path-node-type">{{ act.get_activity_type_display }}</div>
+            <h3 class="path-title h5">{{ act.title }}</h3>
+          </div>
+          {% if act.is_locked %}
+          <span class="badge bg-secondary rounded-pill">Locked</span>
+          {% elif act.student_submission %}
+          <span class="badge bg-success rounded-pill">Done</span>
+          {% else %}
+          <span class="badge bg-primary rounded-pill">Open</span>
+          {% endif %}
+        </div>
+
+        <p class="text-muted small mb-3">{{ act.description|default:"Follow the instructions below." }}</p>
+        <div class="path-pill-row mb-3">
+          <span class="path-pill"><i class="bi bi-lightning-fill text-success"></i>{{ act.xp_reward }} XP</span>
+          {% if act.is_locked %}
+          <span class="path-pill"><i class="bi bi-lock-fill"></i>Needs {{ act.required_xp_to_unlock }} XP</span>
+          {% elif act.student_submission %}
+          <span class="path-pill"><i class="bi bi-flag-fill text-success"></i>Checkpoint saved</span>
+          {% endif %}
+        </div>
+
+        {% if act.instructions %}
+        <div class="path-instructions p-3 small mb-3">{{ act.instructions|linebreaksbr }}</div>
+        {% endif %}
+
+        {% if act.activity_type == 'FILE_QUIZ' and act.quiz_file %}
+        <div class="mb-3">
+          <div class="ratio ratio-16x9 mb-2">
+            <iframe src="{{ act.quiz_file.url }}#toolbar=0" title="{{ act.title }}" loading="lazy"></iframe>
+          </div>
+          <a href="{{ act.quiz_file.url }}" target="_blank" rel="noopener"
+            class="btn btn-sm btn-outline-primary rounded-pill">
+            <i class="bi bi-box-arrow-up-right me-1"></i>Open PDF quiz
+          </a>
+        </div>
+        {% endif %}
+
+        {% if not act.is_locked %}
+        <form method="POST" action="{% url 'student_activity_submit' act.id %}" enctype="multipart/form-data"
+          class="path-form">
+          {% csrf_token %}
+          {% if act.activity_type == 'CREATIVE_WRITING' %}
+          <label class="form-label small fw-bold">Your writing</label>
+          <textarea class="form-control rounded-3 mb-2" name="response_text" rows="5"
+            placeholder="Type your response here..."
+            required>{% if act.student_submission %}{{ act.student_submission.response_text }}{% endif %}</textarea>
+          {% elif act.activity_type == 'DRAWING' %}
+          {% if act.student_submission and act.student_submission.submission_file %}
+          <p class="small mb-2">Current upload: <a href="{{ act.student_submission.submission_file.url }}"
+              target="_blank" rel="noopener">View image</a></p>
+          {% endif %}
+          <label class="form-label small fw-bold">{% if act.student_submission and act.student_submission.submission_file %}Replace image{% else %}Upload drawing{% endif %}</label>
+          <input type="file" class="form-control rounded-3 mb-2" name="submission_file" accept="image/*" {% if not act.student_submission or not act.student_submission.submission_file %}required{% endif %}>
+          <label class="form-label small fw-bold text-muted">Caption (optional)</label>
+          <input type="text" class="form-control rounded-3 mb-2" name="response_text" placeholder="Title or short note"
+            value="{% if act.student_submission %}{{ act.student_submission.response_text }}{% endif %}">
+          {% elif act.activity_type == 'FILE_QUIZ' %}
+          {% if act.student_submission and act.student_submission.submission_file %}
+          <p class="small mb-2">Current answer file: <a href="{{ act.student_submission.submission_file.url }}"
+              target="_blank" rel="noopener">View submitted answer</a></p>
+          {% endif %}
+          <label class="form-label small fw-bold">{% if act.student_submission and act.student_submission.submission_file %}Replace answer file{% else %}Upload answer file{% endif %}</label>
+          <input type="file" class="form-control rounded-3 mb-2" name="submission_file"
+            accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.jpg,.jpeg,.png,.webp,image/*,application/pdf" {% if not act.student_submission or not act.student_submission.submission_file %}required{% endif %}>
+          <label class="form-label small fw-bold text-muted">Note (optional)</label>
+          <input type="text" class="form-control rounded-3 mb-2" name="response_text"
+            placeholder="Short note for your teacher"
+            value="{% if act.student_submission %}{{ act.student_submission.response_text }}{% endif %}">
+          {% else %}
+          <label class="form-label small fw-bold">Written response</label>
+          <textarea class="form-control rounded-3 mb-2" name="response_text" rows="3"
+            placeholder="Optional text">{% if act.student_submission %}{{ act.student_submission.response_text }}{% endif %}</textarea>
+          <label class="form-label small fw-bold">Attachment (optional image)</label>
+          <input type="file" class="form-control rounded-3 mb-2" name="submission_file" accept="image/*">
+          {% if act.student_submission and act.student_submission.submission_file %}
+          <p class="small text-muted mb-0">Current file: <a href="{{ act.student_submission.submission_file.url }}"
+              target="_blank" rel="noopener">View</a></p>
+          {% endif %}
+          {% endif %}
+          <button type="submit" class="btn btn-pink rounded-pill w-100 mt-2 fw-bold">
+            {% if act.student_submission %}Update Stop{% else %}Complete Stop{% endif %}
+          </button>
+        </form>
+        {% endif %}
+      </article>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="path-empty mb-4">
+    <i class="bi bi-map display-2 text-muted opacity-25"></i>
+    <h3 class="h5 fw-bold text-muted mt-3">No activity stops yet</h3>
+    <p class="text-muted mb-0">Interactive activities will appear here when your faculty publishes them.</p>
+  </div>
+  {% endif %}
+
+  <div class="path-section-title"><span><i class="bi bi-controller me-2"></i>Quiz Trail</span></div>
+
+  {% if quizzes %}
+  {% with act_count=interactive_activities|length %}
+  <div class="roadmap" id="quiz-roadmap">
+    {% for quiz in quizzes %}
+    <div class="path-stop"
+      id="stop-quiz-{{ forloop.counter }}"
+      data-stop-type="quiz"
+      data-stop-status="{% if quiz.student_attempt %}completed{% elif quiz.is_locked %}locked{% elif quiz.active_quiz_session %}in-progress{% else %}open{% endif %}"
+      data-stop-title="{{ quiz.title|escape }}"
+      data-stop-url="{% if not quiz.is_locked %}{% url 'quiz_take' quiz.id %}{% endif %}"
+      data-stop-index="{{ forloop.counter|add:act_count }}">
+      <div class="path-node-wrap">
+        {% if quiz.is_locked %}
+        <div class="path-node quiz locked {% if forloop.revcounter|divisibleby:10 %}badge-goal{% endif %}"><i
+            class="bi {% if forloop.revcounter|divisibleby:10 %}bi-award-fill{% else %}bi-lock-fill{% endif %}"></i>
+        </div>
+        {% elif quiz.student_attempt %}
+        <a href="{% url 'quiz_take' quiz.id %}"
+          class="path-node quiz completed {% if forloop.revcounter|divisibleby:10 %}badge-goal{% endif %}"
+          aria-label="Review {{ quiz.title }}"><i
+            class="bi {% if forloop.revcounter|divisibleby:10 %}bi-award-fill{% else %}bi-check-lg{% endif %}"></i></a>
+        {% elif quiz.active_quiz_session %}
+        <a href="{% url 'quiz_take' quiz.id %}"
+          class="path-node quiz in-progress {% if forloop.revcounter|divisibleby:10 %}badge-goal{% endif %}"
+          aria-label="Continue {{ quiz.title }}"><i
+            class="bi {% if forloop.revcounter|divisibleby:10 %}bi-award-fill{% else %}bi-stopwatch-fill{% endif %}"></i></a>
+        {% else %}
+        <a href="{% url 'quiz_take' quiz.id %}"
+          class="path-node quiz {% if forloop.revcounter|divisibleby:10 %}badge-goal{% endif %}"
+          aria-label="Start {{ quiz.title }}"><i
+            class="bi {% if forloop.revcounter|divisibleby:10 %}bi-award-fill{% elif quiz.difficulty == 'HARD' %}bi-fire{% elif quiz.difficulty == 'MEDIUM' %}bi-cpu-fill{% else %}bi-play-fill{% endif %}"></i></a>
+        {% endif %}
+        {% if forloop.revcounter|divisibleby:10 %}
+        <span class="badge-goal-marker" title="Badge goal: quiz {{ forloop.revcounter }} from path start"><i
+            class="bi bi-trophy-fill"></i></span>
+        {% endif %}
+        <span class="stop-number">{{ forloop.counter|add:act_count }}</span>
+      </div>
+
+      <article class="path-panel">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+          <div>
+            <div class="path-node-type">
+              {% if quiz.student_attempt %}Completed{% elif quiz.active_quiz_session %}In progress{% else %}{{ quiz.get_difficulty_display }} battle{% endif %}
+            </div>
+            <h3 class="path-title h5">{{ quiz.title }}</h3>
+          </div>
+          <span
+            class="badge rounded-pill {% if quiz.is_locked %}bg-secondary{% elif quiz.student_attempt %}bg-success{% elif quiz.active_quiz_session %}bg-info{% elif quiz.difficulty == 'HARD' %}bg-danger{% elif quiz.difficulty == 'MEDIUM' %}bg-warning text-dark{% else %}bg-primary{% endif %}">
+            {% if quiz.is_locked %}Locked{% elif quiz.student_attempt %}Done{% elif quiz.active_quiz_session %}Live{% else %}{{ quiz.get_difficulty_display|upper }}{% endif %}
+          </span>
+        </div>
+
+        <p class="text-muted small mb-3">{{ quiz.description|default:"No description." }}</p>
+        <div class="path-pill-row mb-3">
+          <span class="path-pill"><i class="bi bi-question-circle"></i>{{ quiz.questions.count }} Questions</span>
+          <span class="path-pill"><i class="bi bi-clock"></i>{{ quiz.time_limit_minutes }} min</span>
+          <span class="path-pill"><i class="bi bi-lightning-fill text-success"></i>{{ quiz.xp_reward }} XP</span>
+          {% if forloop.revcounter|divisibleby:10 %}
+          <span class="path-pill goal"><i class="bi bi-award-fill"></i>Badge goal {{ forloop.revcounter }}</span>
+          {% endif %}
+          {% if quiz.is_locked %}
+          <span class="path-pill"><i class="bi bi-lock-fill"></i>Needs {{ quiz.required_xp_to_unlock }} XP</span>
+          {% endif %}
+        </div>
+
+        {% if quiz.student_attempt %}
+        <div class="progress mb-2" style="height:10px;">
+          <div class="progress-bar bg-success" style="width:{{ quiz.student_attempt.percentage }}%"></div>
+        </div>
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div class="small fw-bold text-success">
+            <i class="bi bi-check-circle-fill"></i> Score: {{ quiz.student_attempt.score }}/{{ quiz.student_attempt.total_questions }} ({{ quiz.student_attempt.percentage }}%)
+          </div>
+          {% if not quiz.is_locked %}
+          <a href="{% url 'quiz_take' quiz.id %}" class="btn btn-sm btn-light rounded-pill px-3 fw-bold">Review</a>
+          {% endif %}
+        </div>
+        {% elif not quiz.is_locked %}
+        <div class="d-flex justify-content-end">
+          {% if quiz.active_quiz_session %}
+          <a href="{% url 'quiz_take' quiz.id %}" class="btn btn-info text-white rounded-pill px-4 fw-bold">Continue</a>
+          {% else %}
+          <a href="{% url 'quiz_take' quiz.id %}" class="btn btn-pink rounded-pill px-4 fw-bold">Start</a>
+          {% endif %}
+        </div>
+        {% endif %}
+      </article>
+    </div>
+    {% endfor %}
+  </div>
+  {% endwith %}
+  {% else %}
+  <div class="path-empty">
+    <i class="bi bi-controller display-1 text-muted opacity-25"></i>
+    <h3 class="h5 fw-bold text-muted mt-3">No quiz stops available</h3>
+    <p class="text-muted mb-0">Your faculty has not published multiple-choice quizzes for your level yet.</p>
+  </div>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  function animateCount(el, target, duration) {
+    if (!el) return;
+    var start = 0;
+    var startTime = null;
+    target = parseInt(target, 10) || 0;
+    function step(ts) {
+      if (!startTime) startTime = ts;
+      var progress = Math.min((ts - startTime) / duration, 1);
+      var value = Math.round(start + (target - start) * progress);
+      el.textContent = value;
+      if (progress < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  function setBar(el, pct) {
+    if (el) el.style.width = Math.max(0, Math.min(100, pct)) + '%';
+  }
+
+  var trailLayoutTimer;
+  function layoutTrailSegments() {
+    document.querySelectorAll('.roadmap').forEach(function (roadmap) {
+      roadmap.querySelectorAll('.trail-segment').forEach(function (el) { el.remove(); });
+      var wraps = roadmap.querySelectorAll('.path-node-wrap');
+      if (wraps.length < 2) return;
+
+      var roadmapRect = roadmap.getBoundingClientRect();
+      var segWidth = window.matchMedia('(max-width: 575px)').matches ? 3 : 4;
+
+      for (var i = 0; i < wraps.length - 1; i++) {
+        var wrap = wraps[i];
+        var nextWrap = wraps[i + 1];
+        var stop = wrap.closest('.path-stop');
+        var node = wrap.querySelector('.path-node');
+        var nextNode = nextWrap.querySelector('.path-node');
+        if (!node || !nextNode) continue;
+
+        var nodeRect = node.getBoundingClientRect();
+        var wrapRect = wrap.getBoundingClientRect();
+        var nextNodeRect = nextNode.getBoundingClientRect();
+        var gapTop = wrapRect.bottom - roadmapRect.top + 6;
+        var gapBottom = nextNodeRect.top - roadmapRect.top - 8;
+        var height = gapBottom - gapTop;
+        if (height < 6) continue;
+
+        var left = nodeRect.left + nodeRect.width / 2 - roadmapRect.left - segWidth / 2;
+        var seg = document.createElement('div');
+        seg.className = 'trail-segment';
+        if (stop && stop.dataset.stopStatus === 'completed') {
+          seg.classList.add('is-cleared');
+        }
+        seg.style.top = gapTop + 'px';
+        seg.style.left = left + 'px';
+        seg.style.height = height + 'px';
+        seg.style.width = segWidth + 'px';
+        roadmap.appendChild(seg);
+      }
+    });
+  }
+
+  function scheduleTrailLayout() {
+    clearTimeout(trailLayoutTimer);
+    trailLayoutTimer = setTimeout(function () {
+      requestAnimationFrame(layoutTrailSegments);
+    }, 50);
+  }
+
+  window.addEventListener('resize', scheduleTrailLayout);
+  window.addEventListener('load', scheduleTrailLayout);
+  scheduleTrailLayout();
+
+  function setRing(circle, pct) {
+    if (!circle) return;
+    var offset = 226 - (226 * Math.max(0, Math.min(100, pct)) / 100);
+    circle.style.strokeDashoffset = offset;
+  }
+
+  document.querySelectorAll('[data-progress-bar]').forEach(function (bar) {
+    var row = bar.closest('[data-subject-progress]');
+    var pct = row ? parseInt(row.getAttribute('data-subject-progress'), 10) || 0 : 0;
+    requestAnimationFrame(function () { bar.style.width = pct + '%'; });
+  });
+
+  document.querySelectorAll('.path-stat-value[data-count]').forEach(function (el) {
+    animateCount(el, el.getAttribute('data-count'), 900);
+  });
+
+  var hud = document.getElementById('quest-hud');
+  if (!hud) return;
+
+  var stops = Array.prototype.slice.call(document.querySelectorAll('.path-stop[data-stop-status]'));
+  var total = stops.length;
+  var done = stops.filter(function (s) { return s.dataset.stopStatus === 'completed'; }).length;
+  var pct = total ? Math.round((done / total) * 100) : 0;
+
+  var trailDone = document.getElementById('quest-trail-done');
+  var trailTotal = document.getElementById('quest-trail-total');
+  var trailPercent = document.getElementById('quest-trail-percent');
+  animateCount(trailDone, done, 800);
+  animateCount(trailTotal, total, 800);
+  if (trailPercent) trailPercent.textContent = pct;
+  setBar(document.getElementById('quest-trail-bar'), pct);
+  scheduleTrailLayout();
+
+  var xpInLevel = parseInt(hud.dataset.xpInLevel, 10) || 0;
+  var xpLevelTarget = parseInt(hud.dataset.xpLevelTarget, 10) || 10000;
+  var xpPct = Math.min(100, Math.round((xpInLevel / xpLevelTarget) * 100));
+  setBar(document.getElementById('quest-xp-bar'), xpPct);
+  setRing(document.getElementById('quest-xp-ring'), xpPct);
+  var ringLabel = document.getElementById('quest-xp-ring-label');
+  if (ringLabel) ringLabel.textContent = xpPct + '%';
+
+  var badgeDone = parseInt(hud.dataset.badgeDone, 10) || 0;
+  var badgeTarget = parseInt(hud.dataset.badgeTarget, 10) || 10;
+  var prevMilestone = Math.floor(badgeDone / 10) * 10;
+  var badgeSpan = badgeTarget - prevMilestone || 10;
+  var badgeProgress = badgeSpan ? Math.round(((badgeDone - prevMilestone) / badgeSpan) * 100) : 0;
+  setBar(document.getElementById('quest-badge-bar'), badgeProgress);
+
+  var nextStop = stops.find(function (s) {
+    return s.dataset.stopStatus === 'open' || s.dataset.stopStatus === 'in-progress';
+  });
+  if (nextStop) {
+    nextStop.classList.add('is-next-quest');
+    var banner = document.getElementById('next-quest-banner');
+    var title = document.getElementById('next-quest-title');
+    var typeEl = document.getElementById('next-quest-type');
+    var link = document.getElementById('next-quest-link');
+    if (banner && title && typeEl && link) {
+      title.textContent = nextStop.dataset.stopTitle || 'Your next quest awaits';
+      typeEl.textContent = nextStop.dataset.stopType === 'quiz'
+        ? (nextStop.dataset.stopStatus === 'in-progress' ? 'Quiz battle in progress' : 'Quiz battle ready')
+        : 'Creative activity checkpoint';
+      if (nextStop.dataset.stopUrl) {
+        link.href = nextStop.dataset.stopUrl;
+        link.textContent = nextStop.dataset.stopStatus === 'in-progress' ? 'Continue Battle' : 'Start Battle';
+      } else {
+        link.href = '#' + nextStop.id;
+        link.textContent = 'Jump to Stop';
+        link.addEventListener('click', function (e) {
+          e.preventDefault();
+          nextStop.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+      }
+      banner.classList.add('is-visible');
+    }
+  }
+
+  if ('IntersectionObserver' in window) {
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-revealed');
+          observer.unobserve(entry.target);
+          scheduleTrailLayout();
+        }
+      });
+    }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
+    stops.forEach(function (stop) { observer.observe(stop); });
+  } else {
+    stops.forEach(function (stop) { stop.classList.add('is-revealed'); });
+  }
+
+  document.querySelectorAll('.path-form').forEach(function (form) {
+    form.addEventListener('submit', function () {
+      form.classList.add('is-submitting');
+    });
+  });
+})();
+</script>
+{% endblock %}

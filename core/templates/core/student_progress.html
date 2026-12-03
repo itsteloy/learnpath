@@ -1,0 +1,421 @@
+{% extends 'core/base_student.html' %}
+{% load static %}
+
+{% block title %}Hero Profile | LDM Quest Hub{% endblock %}
+{% block meta_description %}Track your subject mastery, XP, earned badges, and activity heatmap.{% endblock %}
+
+{% block nav_progress %}active{% endblock %}
+
+{% block page_heading %}HERO PROFILE{% endblock %}
+{% block page_subheading %}Your complete academic journey and skill tree.{% endblock %}
+
+{% block extra_css %}
+<style>
+    .mastery-tree {
+        --tree-green: #58cc02;
+        --tree-green-dark: #46a302;
+        --tree-blue: #1cb0f6;
+        --tree-gold: #ffc800;
+        --tree-pink: var(--primary-pink, #ff477e);
+        --tree-muted: #7b8794;
+        --tree-line: #d9e2ec;
+        --tree-ink: #27313d;
+    }
+
+    .mastery-summary {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: .75rem;
+    }
+
+    .mastery-stat {
+        background: #fff;
+        border: 2px solid #e5e5e5;
+        border-radius: 14px;
+        padding: .85rem;
+        box-shadow: 0 5px 0 #e5e5e5;
+    }
+
+    .mastery-stat-label {
+        color: var(--tree-muted);
+        font-size: .68rem;
+        font-weight: 900;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+    }
+
+    .mastery-stat-value {
+        color: var(--tree-ink);
+        font-family: 'Bungee', cursive;
+        font-size: 1.35rem;
+        line-height: 1;
+    }
+
+    .mastery-road {
+        position: relative;
+        max-width: 760px;
+        margin: 1.5rem auto 0;
+        padding: .5rem 0;
+    }
+
+    .mastery-road::before {
+        content: "";
+        position: absolute;
+        top: 32px;
+        bottom: 32px;
+        left: 44px;
+        width: 7px;
+        border-radius: 999px;
+        background: repeating-linear-gradient(
+            to bottom,
+            var(--tree-line) 0 20px,
+            transparent 20px 34px
+        );
+    }
+
+    .mastery-node-row {
+        display: grid;
+        grid-template-columns: 88px minmax(0, 1fr);
+        gap: 1rem;
+        align-items: center;
+        position: relative;
+        margin-bottom: 1.1rem;
+    }
+
+    .mastery-node {
+        width: 82px;
+        height: 82px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        color: #fff;
+        background: var(--tree-pink);
+        box-shadow: 0 8px 0 var(--dark-pink, #ee1d52), 0 12px 22px rgba(39,49,61,.13);
+        font-size: 1.9rem;
+        z-index: 2;
+    }
+
+    .mastery-node.completed {
+        background: var(--tree-green);
+        box-shadow: 0 8px 0 var(--tree-green-dark), 0 12px 22px rgba(39,49,61,.13);
+    }
+
+    .mastery-node.in-progress,
+    .mastery-node.in_progress {
+        background: var(--tree-gold);
+        color: #3b3200;
+        box-shadow: 0 8px 0 #d8a900, 0 12px 22px rgba(39,49,61,.13);
+    }
+
+    .mastery-node.ready {
+        background: var(--tree-blue);
+        box-shadow: 0 8px 0 #0786c9, 0 12px 22px rgba(39,49,61,.13);
+    }
+
+    .mastery-node.locked {
+        background: #cfd7df;
+        color: #768390;
+        box-shadow: 0 8px 0 #aeb8c2, 0 12px 22px rgba(39,49,61,.1);
+    }
+
+    .mastery-card {
+        background: #fff;
+        border: 2px solid #e5e5e5;
+        border-radius: 14px;
+        box-shadow: 0 5px 0 #e5e5e5;
+        padding: 1rem;
+    }
+
+    .mastery-label {
+        color: var(--tree-muted);
+        font-size: .68rem;
+        font-weight: 900;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+    }
+
+    .mastery-title {
+        color: var(--tree-ink);
+        font-weight: 900;
+        line-height: 1.2;
+    }
+
+    .mastery-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: .35rem;
+        border-radius: 999px;
+        background: #f7f7f7;
+        color: var(--tree-muted);
+        font-size: .68rem;
+        font-weight: 800;
+        padding: .35rem .6rem;
+    }
+
+    .mastery-empty {
+        border: 2px dashed #d9e2ec;
+        border-radius: 14px;
+        padding: 2rem 1rem;
+        text-align: center;
+    }
+
+    .earned-badge-card {
+        background: #fff;
+        border: 2px solid #e5e5e5;
+        border-radius: 14px;
+        padding: 1rem;
+        box-shadow: 0 5px 0 #e5e5e5;
+        min-height: 100%;
+    }
+
+    .earned-badge-icon {
+        width: 62px;
+        height: 62px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        margin: 0 auto .75rem;
+        background: #fff8d6;
+        color: #b88600;
+        border: 3px solid #ffc800;
+        font-size: 1.8rem;
+        box-shadow: 0 5px 0 #d8a900;
+    }
+
+    .next-badge-card {
+        border: 2px dashed #d9e2ec;
+        border-radius: 14px;
+        padding: 1.25rem;
+        background: #f8f9ff;
+    }
+
+    @media (max-width: 767px) {
+        .mastery-summary {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block page_content %}
+
+{# ===== Hero Banner ===== #}
+<div class="player-card shadow-lg mb-5 p-5 position-relative">
+    <div class="row align-items-center">
+        <div class="col-md-auto text-center mb-3 mb-md-0">
+            {% if student_profile.profile_image %}
+                <img src="{{ student_profile.profile_image.url }}"
+                     class="rounded-circle border border-4 border-white shadow"
+                     width="150" height="150" style="object-fit:cover;" alt="{{ student_first_name }}'s profile photo">
+            {% else %}
+                <div class="rounded-circle border border-4 border-white shadow d-inline-flex align-items-center justify-content-center bg-white bg-opacity-25 text-white mx-auto"
+                     style="width:150px;height:150px;" aria-label="No profile photo yet">
+                    <i class="bi bi-person-fill" style="font-size:4.5rem;"></i>
+                </div>
+            {% endif %}
+        </div>
+        <div class="col-md ps-md-4">
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="badge bg-warning text-dark fw-bold">LEVEL {{ student_level|default:'1' }}</span>
+                <span class="badge bg-white bg-opacity-25 text-white border border-white border-opacity-25">{{ student_strand|default:'HUMSS' }} - {{ student_section|upper|default:'SECTION' }}</span>
+            </div>
+            <h1 class="display-4 fw-bold text-white mb-0">{{ student_full_name|default:request.user.username }}</h1>
+            <p class="text-white-50 fs-5 mb-3">Grade {{ student_year_level|default:'12' }} &bull; {{ student_strand|default:'HUMSS' }} Senior High School</p>
+            <div class="d-flex align-items-center gap-4">
+                <div class="text-white"><i class="bi bi-fire text-warning me-1"></i> 5 Day Streak</div>
+                <div class="text-white"><i class="bi bi-trophy text-info me-1"></i> {{ quiz_badge_count|default:0 }} Badges Earned</div>
+                <div class="text-white"><i class="bi bi-lightning-fill text-success me-1"></i> {{ student_xp|default:0 }} Total XP</div>
+            </div>
+            <div class="d-flex align-items-center gap-4 mt-2">
+                <div class="text-white-50 small"><i class="bi bi-play-circle me-1"></i> Lessons XP: +{{ xp_from_lessons|default:0 }}</div>
+                <div class="text-white-50 small"><i class="bi bi-controller me-1"></i> Quiz XP: +{{ xp_from_quizzes|default:0 }}</div>
+                <div class="text-white-50 small"><i class="bi bi-puzzle me-1"></i> Activities XP: +{{ xp_from_activities|default:0 }}</div>
+                <div class="text-white-50 small"><i class="bi bi-calendar-week me-1"></i> Last 7 Days: +{{ xp_recent_7_days|default:0 }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+
+        {# Skill Tree #}
+        <div class="bg-white p-4 rounded-4 shadow-sm border mb-4 mastery-tree">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+                <div>
+                    <h5 class="fw-bold mb-1"><i class="bi bi-diagram-3-fill text-primary me-2"></i> Skill Tree (Subject Mastery)</h5>
+                    <p class="text-muted small mb-0">Built from your quiz trail. Completed battles raise mastery; locked battles need more XP.</p>
+                </div>
+                {% if skill_tree_next_skill %}
+                <a href="{% url 'quiz_take' skill_tree_next_skill.id %}" class="btn btn-pink rounded-pill px-4 fw-bold">
+                    {% if skill_tree_next_skill.trail_status == 'in_progress' %}Continue{% else %}Next Skill{% endif %}
+                </a>
+                {% endif %}
+            </div>
+
+            <div class="mastery-summary mb-4">
+                <div class="mastery-stat">
+                    <div class="mastery-stat-label">Route Cleared</div>
+                    <div class="mastery-stat-value">{{ skill_tree_completed_count }}/{{ skill_tree_total_count }}</div>
+                </div>
+                <div class="mastery-stat">
+                    <div class="mastery-stat-label">Avg Mastery</div>
+                    <div class="mastery-stat-value">{{ skill_tree_mastery_average }}%</div>
+                </div>
+                <div class="mastery-stat">
+                    <div class="mastery-stat-label">Unlocked</div>
+                    <div class="mastery-stat-value">{{ skill_tree_unlocked_count }}</div>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="fw-bold">Quiz Trail Completion</span>
+                    <span class="badge bg-soft-pink">{{ skill_tree_route_progress }}%</span>
+                </div>
+                <div class="progress" style="height:12px;border-radius:10px;">
+                    <div class="progress-bar bg-success progress-bar-striped progress-bar-animated" style="width:{{ skill_tree_route_progress }}%"></div>
+                </div>
+            </div>
+
+            {% if skill_tree_quizzes %}
+            <div class="mastery-road">
+                {% for quiz in skill_tree_quizzes %}
+                <div class="mastery-node-row">
+                    <div class="mastery-node {{ quiz.trail_status }}">
+                        <i class="bi {% if quiz.trail_status == 'completed' %}bi-check-lg{% elif quiz.trail_status == 'locked' %}bi-lock-fill{% elif quiz.trail_status == 'in_progress' %}bi-stopwatch-fill{% elif quiz.difficulty == 'HARD' %}bi-fire{% elif quiz.difficulty == 'MEDIUM' %}bi-cpu-fill{% else %}bi-play-fill{% endif %}"></i>
+                    </div>
+                    <div class="mastery-card">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <div>
+                                <div class="mastery-label">
+                                    {% if quiz.trail_status == 'completed' %}Completed Skill{% elif quiz.trail_status == 'in_progress' %}Current Skill{% elif quiz.trail_status == 'locked' %}Locked Skill{% else %}Available Skill{% endif %}
+                                </div>
+                                <h6 class="mastery-title mb-1">{{ quiz.title }}</h6>
+                            </div>
+                            <span class="badge rounded-pill {% if quiz.trail_status == 'completed' %}bg-success{% elif quiz.trail_status == 'in_progress' %}bg-warning text-dark{% elif quiz.trail_status == 'locked' %}bg-secondary{% else %}bg-primary{% endif %}">
+                                {{ quiz.mastery_label }}
+                            </span>
+                        </div>
+
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            <span class="mastery-pill"><i class="bi bi-question-circle"></i>{{ quiz.questions.count }} Questions</span>
+                            <span class="mastery-pill"><i class="bi bi-clock"></i>{{ quiz.time_limit_minutes }} min</span>
+                            <span class="mastery-pill"><i class="bi bi-lightning-fill text-warning"></i>{{ quiz.xp_reward }} XP</span>
+                        </div>
+
+                        <div class="progress mb-2" style="height:10px;border-radius:10px;">
+                            <div class="progress-bar {% if quiz.trail_status == 'completed' %}bg-success{% elif quiz.trail_status == 'in_progress' %}bg-warning{% elif quiz.trail_status == 'locked' %}bg-secondary{% else %}bg-info{% endif %}" style="width:{{ quiz.mastery_percent }}%"></div>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <span class="small text-muted">
+                                {% if quiz.student_attempt %}
+                                    Score {{ quiz.student_attempt.score }}/{{ quiz.student_attempt.total_questions }} - {{ quiz.mastery_percent }}%
+                                {% elif quiz.trail_status == 'locked' %}
+                                    Requires {{ quiz.required_xp_to_unlock }} XP to unlock
+                                {% elif quiz.trail_status == 'in_progress' %}
+                                    Session active on the quiz trail
+                                {% else %}
+                                    Ready to start from the quiz trail
+                                {% endif %}
+                            </span>
+                            {% if quiz.trail_status != 'locked' %}
+                            <a href="{% url 'quiz_take' quiz.id %}" class="btn btn-sm btn-light rounded-pill px-3 fw-bold">
+                                {% if quiz.trail_status == 'completed' %}Review{% elif quiz.trail_status == 'in_progress' %}Continue{% else %}Start{% endif %}
+                            </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="mastery-empty">
+                <i class="bi bi-diagram-3 display-2 text-muted opacity-25"></i>
+                <h6 class="fw-bold text-muted mt-3">No quiz trail yet</h6>
+                <p class="text-muted small mb-0">Published quizzes will appear here as mastery nodes.</p>
+            </div>
+            {% endif %}
+        </div>
+
+        {# Earned Badges #}
+        <div class="bg-white p-4 rounded-4 shadow-sm border">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+                <div>
+                    <h5 class="fw-bold mb-1"><i class="bi bi-shield-check text-warning me-2"></i> Earned Badges</h5>
+                    <p class="text-muted small mb-0">A badge is awarded for every 10 completed quiz battles.</p>
+                </div>
+                <span class="badge bg-warning text-dark rounded-pill px-3 py-2">
+                    {{ quiz_completed_count|default:0 }} quizzes completed
+                </span>
+            </div>
+            {% if quiz_badges %}
+            <div class="row g-3 text-center">
+                {% for badge in quiz_badges %}
+                <div class="col-6 col-md-4">
+                    <div class="earned-badge-card">
+                        <div class="earned-badge-icon"><i class="bi {{ badge.icon }}"></i></div>
+                        <p class="small fw-bold mb-1">{{ badge.title }}</p>
+                        <p class="text-muted small mb-0">{{ badge.subtitle }}</p>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="next-badge-card text-center">
+                <i class="bi bi-award display-4 text-muted opacity-50"></i>
+                <h6 class="fw-bold text-muted mt-3">No quiz badges yet</h6>
+                <p class="text-muted small mb-0">Complete {{ next_quiz_badge_remaining|default:10 }} more quiz battle{{ next_quiz_badge_remaining|default:10|pluralize }} to earn your first badge.</p>
+            </div>
+            {% endif %}
+            <div class="next-badge-card mt-3">
+                <div class="d-flex justify-content-between align-items-center gap-3">
+                    <div>
+                        <div class="small text-muted fw-bold text-uppercase" style="letter-spacing:.08em;">Next Badge Goal</div>
+                        <div class="fw-bold">Quiz {{ next_quiz_badge_milestone|default:10 }}</div>
+                    </div>
+                    <div class="text-end">
+                        <div class="fw-bold text-pink">{{ next_quiz_badge_remaining|default:10 }} left</div>
+                        <div class="small text-muted">until next badge</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="bg-white p-4 rounded-4 shadow-sm border mb-4">
+            <h5 class="fw-bold mb-3">Academic Vibe</h5>
+            <div class="text-center p-4">
+                <div class="rounded-circle border border-5 border-info d-inline-flex align-items-center justify-content-center mb-3" style="width:120px;height:120px;">
+                    <i class="bi {{ academic_vibe.icon|default:'bi-compass' }} text-info display-4"></i>
+                </div>
+                <h6 class="fw-bold">{{ academic_vibe.title|default:"Explorer Mindset" }}</h6>
+                <p class="small text-muted mb-0">{{ academic_vibe.blurb|default:"Complete activities so we can identify your academic strengths." }}</p>
+            </div>
+        </div>
+
+        {# Companion Pet Reward #}
+        <div id="pet-card-section" class="bg-white p-4 rounded-4 shadow-sm border text-center mb-4">
+            <h5 class="fw-bold mb-3">Companion Card</h5>
+            {% include 'core/partials/_pet_card.html' %}
+            {% include 'core/partials/_pet_collection.html' %}
+        </div>
+
+        <div class="bg-white p-4 rounded-4 shadow-sm border">
+            <h5 class="fw-bold mb-3">Activity Heatmap</h5>
+            <div class="d-flex flex-wrap gap-1" role="img" aria-label="Activity over the last {{ heatmap_days|default:30 }} days">
+                {% for cell in heatmap_cells %}
+                <div title="{{ cell.label }}: {{ cell.count }} action{{ cell.count|pluralize }}"
+                     style="width:15px;height:15px;background:{{ cell.color }};border-radius:2px;"></div>
+                {% endfor %}
+            </div>
+            <p class="small text-muted mt-3 mb-0">
+                Active {{ heatmap_active_days|default:0 }} out of the last {{ heatmap_days|default:30 }} days.
+            </p>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

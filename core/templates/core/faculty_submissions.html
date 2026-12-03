@@ -1,0 +1,329 @@
+{% extends 'core/base_faculty.html' %}
+{% load static %}
+
+{% block title %}Student Submissions | LDM Faculty{% endblock %}
+{% block meta_description %}Review quiz attempts and activity submissions by subject workspace.{% endblock %}
+{% block nav_submissions %}active{% endblock %}
+{% block page_heading %}STUDENT SUBMISSIONS{% endblock %}
+{% block page_subheading %}Review student work inside each subject workspace.{% endblock %}
+
+{% block extra_css %}
+<style>
+  .curriculum-stage{min-height:52vh;display:flex;flex-direction:column;justify-content:center;padding:1rem 0 3rem}
+  .curriculum-title{font-weight:900;color:#3b3344;margin:0 0 1.5rem;font-size:clamp(1.35rem,2.4vw,2rem)}
+  .curriculum-kicker{font-size:.72rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#1a7c5e;margin-bottom:.4rem}
+  .grade-grid,.semester-grid{display:grid;grid-template-columns:repeat(2,minmax(260px,420px));gap:1.5rem;justify-content:center;width:100%}
+  .grade-card,.semester-card{min-height:210px;background:#fff;border:1px solid #ece6f7;border-radius:24px;color:#3b3344;text-decoration:none;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.5rem 1.75rem;box-shadow:0 18px 42px rgba(26,124,94,.10);transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+  .grade-card:hover,.semester-card:hover{color:#3b3344;transform:translateY(-4px);border-color:#b7e0d1;box-shadow:0 22px 50px rgba(26,124,94,.18)}
+  .grade-main,.semester-main{min-width:0}
+  .grade-title,.semester-title{font-family:'Bungee',sans-serif;font-size:clamp(1.55rem,2.6vw,2.25rem);line-height:1.08;letter-spacing:0}
+  .grade-subtitle,.semester-subtitle{color:#7b8794;font-weight:700;margin-top:.45rem}
+  .grade-icon,.semester-icon{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;background:linear-gradient(135deg,#67c89a,#1a7c5e);color:#fff;font-size:1.8rem;flex:0 0 auto}
+  .grade-card.grade-12 .grade-icon{background:linear-gradient(135deg,#1a7c5e,#114032)}
+  .subject-list{display:grid;grid-template-columns:1fr;gap:1rem}
+  .subject-row{min-height:88px;background:#fff;border:1px solid #ece6f7;border-left:7px solid:#b7e0d1;border-radius:18px;color:#3b3344;text-decoration:none;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 1.35rem;box-shadow:0 12px 28px rgba(40,49,59,.06);font-weight:900;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+  .subject-row:hover{color:#3b3344;transform:translateX(4px);border-left-color:#1a7c5e;box-shadow:0 16px 36px rgba(26,124,94,.13)}
+  .subject-name{font-size:clamp(1rem,1.7vw,1.35rem);line-height:1.25}
+  .subject-open{color:#1a7c5e;font-size:1.25rem}
+  .workspace-subject{cursor:default;border-left-color:#1a7c5e}
+  .workspace-subject:hover{transform:none}
+  .submission-shell{background:#fff;border:1px solid #ece6f7;border-radius:24px;box-shadow:0 18px 42px rgba(40,49,59,.07);overflow:hidden}
+  .submission-toolbar{padding:1rem 1.25rem;border-bottom:1px solid #f0edf7;background:#fff}
+  .submission-count{background:#1577ff;color:#fff;border-radius:999px;padding:.5rem .85rem;font-weight:900;display:inline-flex;align-items:center;gap:.45rem}
+  .submission-list{display:grid;gap:1rem;padding:1.25rem}
+  .submission-card{border:1px solid #eceef3;border-radius:18px;background:#fff;box-shadow:0 10px 24px rgba(40,49,59,.05);overflow:hidden}
+  .student-header{padding:1rem 1.15rem;background:#fcfffb;display:flex;align-items:center;justify-content:space-between;gap:1rem}
+  .student-card.is-open .student-header{border-bottom:1px solid #ece6f7}
+  .student-actions{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;justify-content:flex-end}
+  .student-toggle{width:46px;height:46px;border:0;border-radius:16px;background:#f4f0fb;color:#171421;display:grid;place-items:center;font-size:1.35rem;transition:background .18s ease,transform .18s ease}
+  .student-toggle:hover{background:#e6fbf2}
+  .student-toggle i{transition:transform .18s ease}
+  .student-card.is-open .student-toggle i{transform:rotate(180deg)}
+  .student-avatar{width:48px;height:48px;border-radius:16px;background:linear-gradient(135deg,#67c89a,#1a7c5e);color:#fff;display:grid;place-items:center;font-weight:900;flex:0 0 auto}
+  .student-work-body.is-collapsed{display:none}
+  .work-section{padding:1rem 1.15rem}
+  .work-panel.is-hidden{display:none}
+  .work-title{font-size:.78rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#52616f;margin-bottom:.75rem}
+  .work-item{border:1px solid #eef1f6;border-radius:14px;padding:.9rem;margin-bottom:.75rem;background:#fff}
+  .work-item:last-child{margin-bottom:0}
+  .empty-work{border:2px dashed #d8e4f3;border-radius:14px;padding:1rem;text-align:center;color:#52616f;background:#fbfdff}
+  .empty-state{border:2px dashed #d8e4f3;border-radius:18px;padding:2rem;text-align:center;color:#52616f;background:#fbfdff}
+  @media (max-width:991px){.grade-grid,.semester-grid{grid-template-columns:1fr}.grade-card,.semester-card{min-height:170px}}
+  @media (max-width:575px){.grade-card,.semester-card{padding:1.2rem}.grade-icon,.semester-icon{width:54px;height:54px;border-radius:16px}.subject-row{align-items:flex-start}.subject-open{display:none}.student-header{align-items:stretch;flex-direction:column}.student-actions{justify-content:space-between}.student-toggle{width:100%;height:42px}}
+</style>
+{% endblock %}
+
+{% block page_content %}
+
+{% if not selected_grade %}
+<section class="curriculum-stage">
+  <div class="grade-grid">
+    <a href="?grade=11" class="grade-card">
+      <span class="grade-main">
+        <span class="curriculum-kicker d-block">Senior High</span>
+        <span class="grade-title d-block">Grade 11</span>
+        <span class="grade-subtitle d-block">Review submissions by subject</span>
+      </span>
+      <span class="grade-icon"><i class="bi bi-mortarboard-fill"></i></span>
+    </a>
+    <a href="?grade=12" class="grade-card grade-12">
+      <span class="grade-main">
+        <span class="curriculum-kicker d-block">Senior High</span>
+        <span class="grade-title d-block">Grade 12</span>
+        <span class="grade-subtitle d-block">Review advanced subject work</span>
+      </span>
+      <span class="grade-icon"><i class="bi bi-award-fill"></i></span>
+    </a>
+  </div>
+</section>
+{% elif not selected_quarter %}
+<section class="curriculum-stage">
+  {% url 'faculty_submissions' as faculty_submissions_url %}
+  {% include 'core/partials/_curriculum_back.html' with back_url=faculty_submissions_url back_label="Back to grades" theme="faculty" %}
+  <div class="curriculum-kicker">Grade {{ selected_grade }}</div>
+  <h2 class="curriculum-title">Choose Quarter</h2>
+  <div class="semester-grid">
+    <a href="?grade={{ selected_grade }}&quarter=FIRST" class="semester-card">
+      <span class="semester-main">
+        <span class="semester-title d-block">1st Quarter</span>
+        <span class="semester-subtitle d-block">Open 1st quarter submissions</span>
+      </span>
+      <span class="semester-icon"><i class="bi bi-calendar2-week-fill"></i></span>
+    </a>
+    <a href="?grade={{ selected_grade }}&quarter=SECOND" class="semester-card">
+      <span class="semester-main">
+        <span class="semester-title d-block">2nd Quarter</span>
+        <span class="semester-subtitle d-block">Open 2nd quarter submissions</span>
+      </span>
+      <span class="semester-icon"><i class="bi bi-calendar2-check-fill"></i></span>
+    </a>
+    <a href="?grade={{ selected_grade }}&quarter=THIRD" class="semester-card">
+      <span class="semester-main">
+        <span class="semester-title d-block">3rd Quarter</span>
+        <span class="semester-subtitle d-block">Open 3rd quarter submissions</span>
+      </span>
+      <span class="semester-icon"><i class="bi bi-calendar2-month-fill"></i></span>
+    </a>
+    <a href="?grade={{ selected_grade }}&quarter=FOURTH" class="semester-card">
+      <span class="semester-main">
+        <span class="semester-title d-block">4th Quarter</span>
+        <span class="semester-subtitle d-block">Open 4th quarter submissions</span>
+      </span>
+      <span class="semester-icon"><i class="bi bi-calendar2-event-fill"></i></span>
+    </a>
+  </div>
+</section>
+{% elif not selected_subject %}
+<section class="curriculum-stage justify-content-start py-5">
+  {% url 'faculty_submissions' as faculty_submissions_url %}
+  {% include 'core/partials/_curriculum_back.html' with back_url=faculty_submissions_url|add:"?grade="|add:selected_grade back_label="Back to quarters" theme="faculty" %}
+  <div class="curriculum-kicker">Grade {{ selected_grade }}</div>
+  <h2 class="curriculum-title">{% if selected_quarter == "FIRST" %}1st Quarter{% elif selected_quarter == "SECOND" %}2nd Quarter{% elif selected_quarter == "THIRD" %}3rd Quarter{% else %}4th Quarter{% endif %}</h2>
+  {% include 'core/partials/_faculty_create_subject.html' with next_path=request.get_full_path %}
+  <div class="subject-list">
+    {% for subject in quarter_subjects %}
+    <div class="d-flex align-items-center gap-2 mb-2">
+      <a href="?grade={{ selected_grade }}&quarter={{ selected_quarter }}&subject={{ subject.id }}" class="subject-row flex-grow-1 mb-0">
+        <span class="subject-name">{{ subject.name }}</span>
+        <span class="subject-open"><i class="bi bi-arrow-right-circle-fill"></i></span>
+      </a>
+      <form method="POST" action="{% url 'faculty_archive_subject' subject.id %}" class="flex-shrink-0"
+            onsubmit="return confirm('Archive this subject? It will be hidden from the curriculum picker.');">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button type="submit" class="btn btn-sm btn-outline-secondary rounded-pill" title="Archive subject">
+          <i class="bi bi-archive"></i>
+        </button>
+      </form>
+    </div>
+    {% empty %}
+    <div class="empty-state text-muted py-4 text-center">
+      No subjects yet. Create one to get started.
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if selected_subject %}
+{% url 'faculty_submissions' as faculty_submissions_url %}
+{% include 'core/partials/_curriculum_back.html' with back_url=faculty_submissions_url|add:"?grade="|add:selected_grade|add:"&quarter="|add:selected_quarter back_label="Back to subjects" theme="faculty" %}
+<section class="mb-4">
+  <div class="subject-row workspace-subject">
+    <span>
+      <span class="curriculum-kicker d-block">Grade {{ selected_grade }} &middot; {% if selected_quarter == "FIRST" %}1st Quarter{% elif selected_quarter == "SECOND" %}2nd Quarter{% elif selected_quarter == "THIRD" %}3rd Quarter{% else %}4th Quarter{% endif %}</span>
+      <span class="subject-name">{{ selected_subject.name }}</span>
+    </span>
+    <span class="subject-open"><i class="bi bi-folder2-open"></i></span>
+  </div>
+</section>
+
+<section class="submission-shell">
+  <div class="submission-toolbar">
+    <div class="d-flex flex-column flex-xl-row align-items-stretch align-items-xl-center justify-content-between gap-3">
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span class="submission-count"><i class="bi bi-inboxes-fill"></i>{{ total_quiz_attempts|add:total_activity_submissions }} submission{{ total_quiz_attempts|add:total_activity_submissions|pluralize }}</span>
+        <span class="badge bg-info text-dark rounded-pill px-3 py-2">{{ total_quiz_attempts }} quiz attempt{{ total_quiz_attempts|pluralize }}</span>
+        <span class="badge bg-success rounded-pill px-3 py-2">{{ total_activity_submissions }} activit{{ total_activity_submissions|pluralize:"y,ies" }}</span>
+      </div>
+      <div class="d-flex flex-column flex-sm-row gap-2">
+        <input type="text" id="search-student" class="form-control rounded-pill" placeholder="Search student or section">
+        <select id="filter-section" class="form-select rounded-pill">
+          <option value="">All Sections</option>
+          {% for section in faculty_sections %}
+            {% if section.year_level == selected_grade %}
+          <option value="{{ section.name }}">{{ section.name }}</option>
+            {% endif %}
+          {% endfor %}
+        </select>
+        <select id="view-work-type" class="form-select rounded-pill">
+          <option value="quizzes">View Quiz Attempts</option>
+          <option value="activities">View Activity Submissions</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="submission-list" id="submission-list">
+    {% for row in submission_rows %}
+    <article class="submission-card student-card"
+             data-section="{{ row.student.section.name|default:'' }}"
+             data-has-quizzes="{% if row.quiz_attempts %}1{% else %}0{% endif %}"
+             data-has-activities="{% if row.activity_submissions %}1{% else %}0{% endif %}">
+      <header class="student-header">
+        <div class="d-flex align-items-center gap-3 min-w-0">
+          <div class="student-avatar">
+            {{ row.student.user.first_name.0|default:row.student.user.username.0 }}{{ row.student.user.last_name.0 }}
+          </div>
+          <div class="min-w-0">
+            <h3 class="h5 fw-bold mb-1 student-name">
+              {% if row.student.user.get_full_name %}{{ row.student.user.get_full_name }}{% else %}{{ row.student.user.username }}{% endif %}
+            </h3>
+            <p class="text-muted small mb-0 student-meta">
+              {% if row.student.section %}{{ row.student.section }}{% else %}No section assigned{% endif %}
+            </p>
+          </div>
+        </div>
+        <div class="student-actions">
+          <span class="badge bg-info text-dark rounded-pill px-3">{{ row.total_quiz_attempts }} quiz attempt{{ row.total_quiz_attempts|pluralize }}</span>
+          <span class="badge bg-success rounded-pill px-3">{{ row.total_activity_submissions }} activit{{ row.total_activity_submissions|pluralize:"y,ies" }}</span>
+          <button type="button" class="student-toggle" aria-expanded="false" aria-label="Toggle student submissions">
+            <i class="bi bi-chevron-down"></i>
+          </button>
+        </div>
+      </header>
+
+      <div class="student-work-body is-collapsed">
+        <div class="row g-0">
+          <div class="col-12 work-panel work-panel-quizzes">
+            <div class="work-section">
+              <div class="work-title"><i class="bi bi-patch-question-fill text-primary me-1"></i>Quiz Attempts</div>
+              {% for attempt in row.quiz_attempts %}
+              <div class="work-item">
+                <div class="d-flex justify-content-between align-items-start gap-3">
+                  <div>
+                    <h4 class="h6 fw-bold mb-1">{{ attempt.quiz.title }}</h4>
+                    <p class="text-muted small mb-0">
+                      {{ attempt.score }}/{{ attempt.total_questions }} correct &middot;
+                      {{ attempt.xp_earned }} XP &middot;
+                      {{ attempt.completed_at|date:"M j, Y g:i A" }}
+                    </p>
+                  </div>
+                  <span class="badge {% if attempt.percentage >= 90 %}bg-success{% elif attempt.percentage >= 75 %}bg-primary{% elif attempt.percentage >= 60 %}bg-warning text-dark{% else %}bg-danger{% endif %} rounded-pill px-3 py-2">
+                    {{ attempt.percentage }}%
+                  </span>
+                </div>
+              </div>
+              {% empty %}
+              <div class="empty-work">No quiz attempts for this subject yet.</div>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="col-12 work-panel work-panel-activities is-hidden">
+            <div class="work-section">
+              <div class="work-title"><i class="bi bi-controller text-success me-1"></i>Activity Submissions</div>
+              {% for submission_data in row.activity_submissions %}
+              <div class="work-item">
+                <div class="d-flex justify-content-between align-items-start gap-3 mb-2">
+                  <div>
+                    <h4 class="h6 fw-bold mb-1">{{ submission_data.submission.activity.title }}</h4>
+                    <p class="text-muted small mb-0">
+                      {{ submission_data.submission.activity.get_activity_type_display }} &middot;
+                      {{ submission_data.submission.xp_awarded }} XP &middot;
+                      {{ submission_data.submission.updated_at|date:"M j, Y g:i A" }}
+                    </p>
+                  </div>
+                  <span class="badge bg-success rounded-pill px-3 py-2"><i class="bi bi-check2-circle me-1"></i>Submitted</span>
+                </div>
+                {% if submission_data.submission.response_text %}
+                <div class="bg-light rounded-3 p-3 small mb-2">{{ submission_data.submission.response_text|truncatechars:220 }}</div>
+                {% endif %}
+                {% if submission_data.submission.submission_file %}
+                <a href="{{ submission_data.submission.submission_file.url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary rounded-pill">
+                  <i class="bi bi-paperclip me-1"></i>{{ submission_data.filename }}
+                </a>
+                {% endif %}
+              </div>
+              {% empty %}
+              <div class="empty-work">No activity submissions for this subject yet.</div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+    {% empty %}
+    <div class="empty-state">
+      <i class="bi bi-inbox display-4 text-muted opacity-25 d-block mb-3"></i>
+      No submissions have been received for this subject yet.
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<script>
+(function() {
+  const searchInput = document.getElementById('search-student');
+  const sectionFilter = document.getElementById('filter-section');
+  const viewWorkType = document.getElementById('view-work-type');
+  const cards = Array.from(document.querySelectorAll('.student-card'));
+
+  function applyFilters() {
+    const term = (searchInput ? searchInput.value : '').toLowerCase().trim();
+    const section = sectionFilter ? sectionFilter.value : '';
+    const type = viewWorkType ? viewWorkType.value : 'quizzes';
+
+    cards.forEach(card => {
+      const text = card.textContent.toLowerCase();
+      const cardSection = (card.dataset.section || '').trim();
+      const hasQuizzes = card.dataset.hasQuizzes === '1';
+      const hasActivities = card.dataset.hasActivities === '1';
+      const matchesTerm = !term || text.includes(term);
+      const matchesSection = !section || cardSection === section;
+      card.querySelectorAll('.work-panel').forEach(panel => panel.classList.add('is-hidden'));
+      const visiblePanel = card.querySelector(type === 'quizzes' ? '.work-panel-quizzes' : '.work-panel-activities');
+      if (visiblePanel) visiblePanel.classList.remove('is-hidden');
+      card.style.display = matchesTerm && matchesSection ? '' : 'none';
+    });
+  }
+
+  if (searchInput) searchInput.addEventListener('input', applyFilters);
+  if (sectionFilter) sectionFilter.addEventListener('change', applyFilters);
+  if (viewWorkType) viewWorkType.addEventListener('change', applyFilters);
+  cards.forEach(card => {
+    const toggle = card.querySelector('.student-toggle');
+    const body = card.querySelector('.student-work-body');
+    if (!toggle || !body) return;
+    toggle.addEventListener('click', function() {
+      const isOpen = card.classList.toggle('is-open');
+      body.classList.toggle('is-collapsed', !isOpen);
+      toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    });
+  });
+  applyFilters();
+})();
+</script>
+{% endif %}
+
+{% endblock %}

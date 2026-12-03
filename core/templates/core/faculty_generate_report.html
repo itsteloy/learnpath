@@ -1,0 +1,531 @@
+{% extends 'core/base_faculty.html' %}
+{% load static %}
+
+{% block title %}Generate Report | LDM Faculty{% endblock %}
+{% block meta_description %}Review student academic performance reports by grade level and section.{% endblock %}
+
+{% block nav_generate_report %}active{% endblock %}
+
+{% block page_heading %}GENERATE REPORT{% endblock %}
+{% block page_subheading %}Academic performance reports for all students in your classes.{% endblock %}
+
+{% block page_content %}
+<style>
+  .report-toolbar {
+    background: #fff;
+    border: 1px solid #ece6f7;
+    border-radius: 18px;
+    box-shadow: 0 12px 28px rgba(40, 49, 59, .06);
+    padding: 1.25rem;
+  }
+
+  .report-table-wrap {
+    background: #fff;
+    border: 1px solid #ece6f7;
+    border-radius: 18px;
+    box-shadow: 0 12px 28px rgba(40, 49, 59, .06);
+    overflow: hidden;
+  }
+
+  .report-table th {
+    background: #f8fbf9;
+    color: #52616f;
+    font-size: .78rem;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .report-table td {
+    vertical-align: middle;
+  }
+
+  .report-cell-truncate {
+    display: inline-block;
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+    white-space: nowrap;
+  }
+
+  .report-modal-header {
+    border-bottom: 2px solid #17233c;
+    padding-bottom: 1rem;
+    text-align: center;
+  }
+
+  .report-modal-logo {
+    height: 56px;
+    margin-bottom: .75rem;
+    width: 56px;
+  }
+
+  .report-section-title {
+    color: #17233c;
+    font-size: 1rem;
+    font-weight: 800;
+    margin: 1.25rem 0 .75rem;
+  }
+
+  .report-info-table,
+  .report-summary-table,
+  .report-breakdown-table {
+    font-size: .92rem;
+  }
+
+  .report-info-table th,
+  .report-summary-table thead th,
+  .report-breakdown-table thead th {
+    background: #f8fafc;
+    color: #5f6b7a;
+    font-size: .78rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .report-summary-table thead th {
+    background: #17233c;
+    color: #fff;
+    text-align: center;
+  }
+
+  .report-summary-table tbody td {
+    background: #fff5f8;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .report-breakdown-table thead th {
+    background: #f04678;
+    color: #fff;
+    text-align: center;
+  }
+
+  .report-breakdown-table tbody td {
+    text-align: center;
+    vertical-align: middle;
+  }
+
+  .report-breakdown-table tbody td:first-child {
+    font-weight: 700;
+    text-align: left;
+  }
+
+  .report-narrative {
+    background: #f8fbf9;
+    border: 1px solid #e6f2ec;
+    border-radius: 14px;
+    padding: 1rem;
+  }
+
+  .report-signature-table th {
+    background: #f8fafc;
+    font-weight: 800;
+    width: 110px;
+  }
+
+  .report-signature-box {
+    min-height: 72px;
+  }
+
+  @media (max-width: 767.98px) {
+    .report-cell-truncate {
+      max-width: 110px;
+    }
+  }
+
+  .report-toolbar .btn-faculty {
+    margin-top: 0;
+    width: auto;
+    box-shadow: 0 4px 12px rgba(26, 124, 94, 0.25);
+  }
+
+  .report-toolbar .report-toolbar-btn {
+    min-height: 46px;
+    padding: 0.65rem 1rem;
+    font-size: 0.9rem;
+    line-height: 1.2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .report-toolbar .btn-faculty.report-toolbar-btn {
+    font-family: 'Bungee', sans-serif;
+    font-size: 0.85rem;
+  }
+
+  .report-search {
+    max-width: 360px;
+    width: 100%;
+  }
+
+  .report-search .input-group-text,
+  .report-search .form-control {
+    border-color: #ece6f7;
+  }
+
+  .report-search .form-control:focus {
+    border-color: #f04678;
+    box-shadow: 0 0 0 0.2rem rgba(240, 70, 120, 0.15);
+  }
+</style>
+
+<div class="report-toolbar mb-4">
+  <form method="GET" class="row g-3 align-items-end">
+    <div class="col-md-3">
+      <label for="grade-filter" class="form-label small fw-bold">Grade Level</label>
+      <select id="grade-filter" name="grade" class="form-select rounded-pill">
+        <option value="">All Grades</option>
+        <option value="11" {% if grade_filter == '11' %}selected{% endif %}>Grade 11</option>
+        <option value="12" {% if grade_filter == '12' %}selected{% endif %}>Grade 12</option>
+      </select>
+    </div>
+    <div class="col-md-4">
+      <label for="section-filter" class="form-label small fw-bold">Section</label>
+      <select id="section-filter" name="section" class="form-select rounded-pill">
+        <option value="">All Sections</option>
+        {% for section in section_options %}
+        <option value="{{ section.id }}" {% if section_filter == section.id|stringformat:"s" %}selected{% endif %}>{{ section }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-5">
+      <label class="form-label small fw-bold invisible user-select-none" aria-hidden="true">Actions</label>
+      <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-faculty rounded-pill fw-bold flex-fill report-toolbar-btn">
+          Apply Filters
+        </button>
+        <a href="{% url 'faculty_generate_report_pdf' %}?grade={{ grade_filter|urlencode }}&section={{ section_filter|urlencode }}"
+           class="btn btn-outline-danger rounded-pill fw-bold flex-fill report-toolbar-btn">
+          <i class="bi bi-file-earmark-pdf me-1"></i>Generate PDF Report
+        </a>
+      </div>
+    </div>
+  </form>
+</div>
+
+<div class="report-table-wrap">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 p-3 border-bottom">
+    <div>
+      <h4 class="fw-bold mb-0 faculty-text">Academic Performance Reports</h4>
+      <p class="small text-muted mb-0">Sorted by last name (A-Z). Use View for the full academic report.</p>
+    </div>
+    <div class="d-flex align-items-center flex-wrap gap-2">
+      <div class="input-group report-search">
+        <span class="input-group-text bg-white">
+          <i class="bi bi-search"></i>
+        </span>
+        <input
+          type="search"
+          id="report-search"
+          class="form-control"
+          placeholder="Search student, LRN, grade, or section"
+          aria-label="Search reports"
+        >
+      </div>
+      <span class="badge bg-primary rounded-pill px-3 py-2" id="report-count">{{ report_rows|length }} student{{ report_rows|length|pluralize }}</span>
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-hover report-table mb-0">
+      <thead>
+        <tr>
+          <th>Last Name</th>
+          <th>First Name</th>
+          <th>LRN</th>
+          <th>Grade</th>
+          <th>Section</th>
+          <th>Quiz Avg</th>
+          <th>Activity Avg</th>
+          <th>Final Grade</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in report_rows %}
+        {% with student=row.student user=row.student.user %}
+        <tr class="report-row"
+            data-search="{{ user.last_name|default:''|lower }} {{ user.first_name|default:''|lower }} {{ user.username|default:''|lower }} {{ student.year_level|default:''|lower }} {% if student.section %}{{ student.section.name|lower }}{% else %}unassigned{% endif %}">
+          <td class="fw-bold">
+            <span class="report-cell-truncate" title="{{ user.last_name|default:'—' }}">{{ user.last_name|default:"—" }}</span>
+          </td>
+          <td>
+            <span class="report-cell-truncate" title="{{ user.first_name|default:'—' }}">{{ user.first_name|default:"—" }}</span>
+          </td>
+          <td>{{ user.username }}</td>
+          <td>Grade {{ student.year_level }}</td>
+          <td>
+            <span class="report-cell-truncate" title="{% if student.section %}{{ student.section.name }}{% else %}Unassigned{% endif %}">
+              {% if student.section %}{{ student.section.name }}{% else %}Unassigned{% endif %}
+            </span>
+          </td>
+          <td>{% if row.has_performance %}{{ row.quiz_average|floatformat:2 }}%{% else %}—{% endif %}</td>
+          <td>{% if row.has_performance %}{{ row.activity_average|floatformat:2 }}%{% else %}—{% endif %}</td>
+          <td>
+            {% if row.has_performance %}
+            <span class="fw-bold text-warning">{{ row.final_average|floatformat:2 }}%</span>
+            {% else %}
+            —
+            {% endif %}
+          </td>
+          <td>
+            <span class="badge status-badge {{ row.status_class }} rounded-pill">{{ row.status }}</span>
+          </td>
+          <td class="text-end">
+            <button type="button"
+                    class="btn btn-sm btn-outline-primary rounded-pill px-3 view-report-btn"
+                    data-student-id="{{ student.id }}">
+              <i class="bi bi-eye me-1"></i>View
+            </button>
+          </td>
+        </tr>
+        {% endwith %}
+        {% empty %}
+        <tr id="report-empty-row">
+          <td colspan="10" class="text-center text-muted py-5">
+            No students match the selected filters.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal fade" id="reportDetailModal" tabindex="-1" aria-labelledby="reportDetailModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+    <div class="modal-content border-0 rounded-4 shadow">
+      <div class="modal-header border-0 pb-0">
+        <button type="button" class="btn-close ms-auto" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body pt-0">
+        <div class="report-modal-header mb-4">
+          <img src="{% static 'core/img/letran_logo.png' %}" alt="School logo" class="report-modal-logo">
+          <div class="fw-bold">Letran de davao of Maco</div>
+          <h5 class="modal-title fw-bold faculty-text mb-1" id="reportDetailModalLabel">Student Academic Performance Report</h5>
+          <p class="small text-muted mb-0" id="reportDateGenerated"></p>
+        </div>
+
+        <h6 class="report-section-title">Student Information</h6>
+        <div class="table-responsive mb-3">
+          <table class="table table-bordered report-info-table mb-0">
+            <tbody>
+              <tr>
+                <th scope="row">Student Name</th>
+                <td id="reportFullName"></td>
+                <th scope="row">Student ID</th>
+                <td id="reportLrn"></td>
+              </tr>
+              <tr>
+                <th scope="row">Grade/Year Level</th>
+                <td id="reportGrade"></td>
+                <th scope="row">Section</th>
+                <td id="reportSection"></td>
+              </tr>
+              <tr>
+                <th scope="row">Academic Period</th>
+                <td id="reportAcademicPeriod"></td>
+                <th scope="row">Strand</th>
+                <td id="reportStrand"></td>
+              </tr>
+              <tr>
+                <th scope="row">Generated By</th>
+                <td id="reportGeneratedBy" colspan="3"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h6 class="report-section-title">Performance Summary</h6>
+        <div class="table-responsive mb-3">
+          <table class="table table-bordered report-summary-table mb-0">
+            <thead>
+              <tr>
+                <th>Average Quiz</th>
+                <th>Average Activity</th>
+                <th>Final Average</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td id="reportQuizAverage"></td>
+                <td id="reportActivityAverage"></td>
+                <td id="reportFinalAverage"></td>
+                <td id="reportStatus"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h6 class="report-section-title">Subject-by-Subject Performance Breakdown</h6>
+        <div class="table-responsive mb-3">
+          <table class="table table-bordered report-breakdown-table mb-0">
+            <thead>
+              <tr>
+                <th>Subject</th>
+                <th>Quiz Average</th>
+                <th>Activity Average</th>
+                <th>Final Subject Average</th>
+                <th>Remark</th>
+              </tr>
+            </thead>
+            <tbody id="reportSubjectBody"></tbody>
+          </table>
+        </div>
+        <p class="small text-muted mb-0" id="reportNoSubjects" hidden>No subject performance records yet.</p>
+
+        <h6 class="report-section-title">Strengths &amp; Weaknesses Analysis</h6>
+        <div class="report-narrative mb-3">
+          <div class="fw-bold mb-2">Subject(s) of Excellence</div>
+          <p class="mb-3" id="reportStrengths"></p>
+          <div class="fw-bold mb-2">Area(s) for Improvement</div>
+          <p class="mb-0" id="reportWeaknesses"></p>
+        </div>
+
+        <h6 class="report-section-title">Performance Insights &amp; Recommendations</h6>
+        <div class="report-narrative mb-3">
+          <p class="mb-0" id="reportRecommendation"></p>
+        </div>
+
+        <h6 class="report-section-title">Teacher/Adviser Remarks &amp; Signature</h6>
+        <div class="table-responsive">
+          <table class="table table-bordered report-signature-table mb-0">
+            <tbody>
+              <tr>
+                <th>Remarks:</th>
+                <td class="report-signature-box"></td>
+              </tr>
+              <tr>
+                <th>Signature:</th>
+                <td>
+                  <div class="d-flex justify-content-between gap-3">
+                    <span class="report-signature-box flex-grow-1"></span>
+                    <span class="text-muted small align-self-end">Date:</span>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer border-top">
+        <button type="button" class="btn btn-light rounded-pill" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{{ report_payload|json_script:"report-data" }}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  const dataNode = document.getElementById("report-data");
+  const modalNode = document.getElementById("reportDetailModal");
+  if (!dataNode || !modalNode || !window.bootstrap) return;
+
+  let reports = {};
+  try {
+    reports = JSON.parse(dataNode.textContent || "{}");
+  } catch (error) {
+    return;
+  }
+
+  const modal = bootstrap.Modal.getOrCreateInstance(modalNode);
+  const searchInput = document.getElementById("report-search");
+  const reportRows = Array.from(document.querySelectorAll(".report-row"));
+  const reportCount = document.getElementById("report-count");
+  const emptyRow = document.getElementById("report-empty-row");
+
+  function pct(value) {
+    return value === null || value === undefined ? "—" : `${Number(value).toFixed(2)}%`;
+  }
+
+  function setText(id, value) {
+    const node = document.getElementById(id);
+    if (node) node.textContent = value;
+  }
+
+  function updateCount(visibleCount) {
+    if (!reportCount) return;
+    reportCount.textContent = `${visibleCount} student${visibleCount === 1 ? "" : "s"}`;
+  }
+
+  function applySearch() {
+    if (!searchInput || !reportRows.length) return;
+    const query = (searchInput.value || "").trim().toLowerCase();
+    let visibleCount = 0;
+
+    reportRows.forEach((row) => {
+      const haystack = row.dataset.search || "";
+      const matched = !query || haystack.includes(query);
+      row.hidden = !matched;
+      if (matched) visibleCount += 1;
+    });
+
+    if (emptyRow) {
+      emptyRow.hidden = visibleCount !== 0;
+    }
+    updateCount(visibleCount);
+  }
+
+  if (searchInput) {
+    searchInput.addEventListener("input", applySearch);
+    applySearch();
+  }
+
+  document.querySelectorAll(".view-report-btn").forEach((button) => {
+    button.addEventListener("click", () => {
+      const report = reports[button.dataset.studentId];
+      if (!report) return;
+
+      setText("reportDateGenerated", `Date Generated: ${report.date_generated || "—"}`);
+      setText("reportFullName", report.full_name || "—");
+      setText("reportLrn", report.lrn || "—");
+      setText("reportGrade", report.grade_level ? `Grade ${report.grade_level}` : "—");
+      setText("reportSection", report.section || "Not assigned");
+      setText("reportAcademicPeriod", report.academic_period || "{{ academic_year_label|default:'—' }}");
+      setText("reportStrand", report.strand || "{{ working_strand|default:'—' }}");
+      setText("reportGeneratedBy", report.generated_by || "—");
+      setText("reportQuizAverage", pct(report.quiz_average));
+      setText("reportActivityAverage", pct(report.activity_average));
+      setText("reportFinalAverage", pct(report.final_average));
+      setText("reportStatus", report.status_label || report.status || "—");
+      setText("reportStrengths", report.strengths_excellence || "—");
+      setText("reportWeaknesses", report.areas_improvement || "—");
+      setText("reportRecommendation", report.recommendation || "—");
+
+      const subjectBody = document.getElementById("reportSubjectBody");
+      const noSubjects = document.getElementById("reportNoSubjects");
+      subjectBody.innerHTML = "";
+
+      if (report.subject_breakdown && report.subject_breakdown.length) {
+        noSubjects.hidden = true;
+        report.subject_breakdown.forEach((item) => {
+          const row = document.createElement("tr");
+          row.innerHTML = `
+            <td>${item.subject}</td>
+            <td>${pct(item.quiz_average)}</td>
+            <td>${pct(item.activity_average)}</td>
+            <td>${pct(item.final_average)}</td>
+            <td>${item.remark}</td>
+          `;
+          subjectBody.appendChild(row);
+        });
+      } else {
+        noSubjects.hidden = false;
+      }
+
+      modal.show();
+    });
+  });
+})();
+</script>
+{% endblock %}

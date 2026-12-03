@@ -1,0 +1,12 @@
+{# partials/_faculty_sidebar_footer.html
+   Reusable "settings / logout" footer block for the faculty sidebar.
+   Include with: {% include 'core/partials/_faculty_sidebar_footer.html' %}
+#}
+<div class="mt-auto pt-4 border-top border-light">
+    <a href="{% url 'faculty_settings' %}" class="nav-link-gamified">
+        <i class="bi bi-gear-fill"></i> Settings
+    </a>
+    <a href="{% url 'index' %}" class="nav-link-gamified text-danger">
+        <i class="bi bi-box-arrow-left"></i> Logout
+    </a>
+</div>

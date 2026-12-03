@@ -1,0 +1,81 @@
+{% if lesson.lesson_type == 'VIDEO_UPLOAD' and lesson.uploaded_video %}
+  <video
+    {% if lesson.id in completed_ids %}controls{% endif %}
+    {% if lesson.id not in completed_ids %}controlsList="nodownload noplaybackrate noremoteplayback" disablePictureInPicture{% endif %}
+    preload="metadata"
+    class="w-100 {% if lesson.id not in completed_ids %}lesson-upload-video{% endif %} {% if compact %}rounded-3 mb-2{% else %}h-100{% endif %}"
+    {% if compact %}style="max-height:220px;"{% endif %}
+    data-lesson-id="{{ lesson.id }}"
+    data-watched-url="{% url 'mark_lesson_video_watched' lesson.id %}">
+    <source src="{{ lesson.uploaded_video.url }}">
+    Your browser does not support the video tag.
+  </video>
+  {% if lesson.id not in completed_ids %}
+  <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap bg-light border rounded-3 p-2 {% if compact %}mb-2{% else %}m-2{% endif %}">
+    <div class="d-flex align-items-center gap-2">
+      <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 lesson-video-play-toggle" data-lesson-id="{{ lesson.id }}">
+        <i class="bi bi-play-fill me-1"></i>Play
+      </button>
+      <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 lesson-video-fullscreen" data-lesson-id="{{ lesson.id }}">
+        <i class="bi bi-arrows-fullscreen me-1"></i>Full screen
+      </button>
+    </div>
+    <span class="small text-muted fw-bold" data-video-status="{{ lesson.id }}">Watch from start to finish. Seeking is locked.</span>
+  </div>
+  {% endif %}
+  {% if compact %}
+  <p class="small text-muted mb-3">
+    {% if lesson.id in completed_ids %}
+      Completed videos can be replayed freely.
+    {% else %}
+      Watch the full video without skipping to unlock XP.
+    {% endif %}
+  </p>
+  {% endif %}
+{% elif lesson.lesson_type == 'VIDEO_YOUTUBE' and lesson.video_url %}
+  <div class="ratio ratio-16x9 {% if compact %}mb-2{% endif %}">
+    <iframe
+      src="{{ lesson.get_embed_url }}"
+      title="{{ lesson.title }}"
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+      allowfullscreen
+      loading="lazy"
+      referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  </div>
+  <div class="{% if compact %}small mb-3{% else %}p-3{% endif %} bg-light text-dark">
+    <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
+      <span class="small text-muted">
+        If the embedded player shows a configuration error, open it directly on YouTube.
+      </span>
+      <a href="{{ lesson.youtube_watch_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-danger rounded-pill">
+        <i class="bi bi-youtube me-1"></i>Watch on YouTube
+      </a>
+    </div>
+  </div>
+{% elif lesson.lesson_type == 'VIDEO_DRIVE' and lesson.video_url %}
+  <div class="ratio ratio-16x9 {% if compact %}mb-3{% endif %}">
+    <iframe src="{{ lesson.get_embed_url }}" title="{{ lesson.title }}" allowfullscreen loading="lazy"></iframe>
+  </div>
+{% elif lesson.file_attachment %}
+  {% if compact %}
+    {% if lesson.lesson_type == 'PDF' %}
+      <div class="ratio ratio-4x3 mb-2 rounded-3 overflow-hidden border bg-light">
+        <iframe src="{% url 'student_lesson_file_preview' lesson.id %}#toolbar=0" title="{{ lesson.title }}" loading="lazy" class="border-0"></iframe>
+      </div>
+    {% else %}
+      <div class="rounded-3 border bg-light p-4 mb-2 text-center">
+        <i class="bi bi-file-earmark-text display-6 text-primary d-block mb-2"></i>
+        <div class="small fw-bold text-muted">{{ lesson.source_label }}</div>
+      </div>
+    {% endif %}
+    <a href="{{ lesson.file_attachment.url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary rounded-pill mb-3">
+      <i class="bi bi-box-arrow-up-right me-1"></i>Open Resource
+    </a>
+  {% else %}
+    <div class="ratio ratio-16x9">
+      <iframe src="{% url 'student_lesson_file_preview' lesson.id %}" title="{{ lesson.title }}" loading="lazy"></iframe>
+    </div>
+  {% endif %}
+{% else %}
+  <div class="d-flex align-items-center justify-content-center bg-dark text-white-50 {% if compact %}rounded-3 mb-3 p-4{% else %}h-100{% endif %}">No media preview available</div>
+{% endif %}
