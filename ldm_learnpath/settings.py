@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/4.2/ref/settings/
 """
 
 import os
+import importlib
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -23,7 +24,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # python-dotenv is optional: if it is not installed, real environment
 # variables (e.g. set by the OS or a hosting provider) still work normally.
 try:
-    from dotenv import load_dotenv
+    load_dotenv = importlib.import_module("dotenv").load_dotenv
 except ImportError:  # pragma: no cover - optional dependency
     load_dotenv = None
 
