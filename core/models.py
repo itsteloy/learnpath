@@ -859,6 +859,7 @@ class InteractiveActivity(models.Model):
         ("DRAWING", "Drawing / image upload"),
         ("FILE_QUIZ", "File quiz"),
         ("OTHER", "Open response (text and/or file)"),
+        ("MATCHING", "Matching type"),
     ]
 
     faculty = models.ForeignKey(
@@ -893,6 +894,11 @@ class InteractiveActivity(models.Model):
         blank=True,
         null=True,
         help_text="PDF quiz file shown to students for file quiz activities.",
+    )
+    activity_config = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="Type-specific configuration, e.g. matching pairs.",
     )
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="DRAFT")
     xp_reward = models.PositiveIntegerField(default=100)
@@ -929,6 +935,9 @@ class ActivitySubmission(models.Model):
     submission_file = models.FileField(
         upload_to="activities/submissions/", blank=True, null=True
     )
+    answers_json = models.JSONField(default=dict, blank=True)
+    score = models.PositiveIntegerField(default=0)
+    max_score = models.PositiveIntegerField(default=0)
     xp_awarded = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -938,6 +947,50 @@ class ActivitySubmission(models.Model):
 
     def __str__(self):
         return f"{self.student} → {self.activity.title}"
+
+
+class MatchingSession(models.Model):
+    STATUS_ACTIVE = "ACTIVE"
+    STATUS_COMPLETED = "COMPLETED"
+    STATUS_EXPIRED = "EXPIRED"
+    STATUS_FAILED = "FAILED"
+    STATUS_CHOICES = [
+        (STATUS_ACTIVE, "Active"),
+        (STATUS_COMPLETED, "Completed"),
+        (STATUS_EXPIRED, "Expired"),
+        (STATUS_FAILED, "Out of lives"),
+    ]
+
+    public_id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
+    student = models.ForeignKey(
+        StudentProfile, on_delete=models.CASCADE, related_name="matching_sessions"
+    )
+    activity = models.ForeignKey(
+        InteractiveActivity, on_delete=models.CASCADE, related_name="matching_sessions"
+    )
+    started_at = models.DateTimeField(auto_now_add=True)
+    ends_at = models.DateTimeField()
+    lives_remaining = models.PositiveIntegerField(default=5)
+    reset_used = models.BooleanField(default=False)
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=STATUS_ACTIVE)
+    attempt_number = models.PositiveIntegerField(default=1)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    submission = models.OneToOneField(
+        ActivitySubmission,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="matching_session",
+    )
+
+    class Meta:
+        ordering = ["-started_at"]
+
+    def remaining_seconds(self, now=None):
+        now = now or timezone.now()
+        if self.status != self.STATUS_ACTIVE:
+            return 0
+        return max(0, int((self.ends_at - now).total_seconds()))
 
 
 class Notification(models.Model):

@@ -158,6 +158,9 @@
           <div class="col-12 col-lg">
             <div class="d-flex flex-wrap gap-2 mb-2">
               <span class="badge bg-secondary">{{ act.get_activity_type_display }}</span>
+              {% if act.activity_type == 'MATCHING' %}
+              <span class="badge bg-dark">{{ act.activity_config.pairs|length }} pair{{ act.activity_config.pairs|length|pluralize }}</span>
+              {% endif %}
               <span class="badge {% if act.status == 'ACTIVE' %}bg-success{% else %}bg-secondary{% endif %}">{{ act.status }}</span>
               <span class="badge bg-dark">G{{ act.target_year_level }}</span>
               {% if act.subject %}<span class="badge bg-info text-dark">{{ act.subject.name }}</span>{% endif %}
@@ -228,11 +231,14 @@
               </div>
               <div class="col-md-6">
                 <label class="form-label fw-bold">ACTIVITY TYPE</label>
-                <select class="form-select activity-type-select" name="activity_type" data-quiz-file-target="edit-quiz-file-field-{{ act.id }}">
+                <select class="form-select activity-type-select" name="activity_type" data-quiz-file-target="edit-quiz-file-field-{{ act.id }}" data-matching-target="edit-matching-field-{{ act.id }}">
                   <option value="CREATIVE_WRITING" {% if act.activity_type == 'CREATIVE_WRITING' %}selected{% endif %}>Creative writing</option>
                   <option value="DRAWING" {% if act.activity_type == 'DRAWING' %}selected{% endif %}>Drawing / image upload</option>
                   <option value="FILE_QUIZ" {% if act.activity_type == 'FILE_QUIZ' %}selected{% endif %}>File quiz (PDF + answer upload)</option>
                   <option value="OTHER" {% if act.activity_type == 'OTHER' %}selected{% endif %}>Open response (text and/or image)</option>
+                  {% if working_strand == 'HUMSS' or act.activity_type == 'MATCHING' %}
+                  <option value="MATCHING" {% if act.activity_type == 'MATCHING' %}selected{% endif %}>Matching type</option>
+                  {% endif %}
                 </select>
               </div>
               <div class="col-md-6 activity-quiz-file-field" id="edit-quiz-file-field-{{ act.id }}">
@@ -242,6 +248,37 @@
                 {% endif %}
                 <input type="file" class="form-control" name="quiz_file" accept="application/pdf,.pdf">
                 <div class="form-text">Required when Activity Type is File quiz. Leave empty to keep the current PDF.</div>
+              </div>
+              <div class="col-12 activity-matching-field" id="edit-matching-field-{{ act.id }}">
+                <label class="form-label fw-bold">MATCHING PAIRS</label>
+                <div data-matching-rows>
+                  {% for pair in act.activity_config.pairs %}
+                  <div class="row g-2 align-items-center matching-pair-row mb-2">
+                    <div class="col-5"><input type="text" class="form-control" name="matching_left" placeholder="Left item" maxlength="200" value="{{ pair.left }}"></div>
+                    <div class="col-5"><input type="text" class="form-control" name="matching_right" placeholder="Correct match" maxlength="300" value="{{ pair.right }}"></div>
+                    <div class="col-2 d-grid"><button type="button" class="btn btn-outline-danger matching-remove-btn" title="Remove pair"><i class="bi bi-x-lg"></i></button></div>
+                  </div>
+                  {% empty %}
+                  {% for _ in "123" %}
+                  <div class="row g-2 align-items-center matching-pair-row mb-2">
+                    <div class="col-5"><input type="text" class="form-control" name="matching_left" placeholder="Left item" maxlength="200"></div>
+                    <div class="col-5"><input type="text" class="form-control" name="matching_right" placeholder="Correct match" maxlength="300"></div>
+                    <div class="col-2 d-grid"><button type="button" class="btn btn-outline-danger matching-remove-btn" title="Remove pair"><i class="bi bi-x-lg"></i></button></div>
+                  </div>
+                  {% endfor %}
+                  {% endfor %}
+                </div>
+                <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+                  <div class="form-text mb-0">Add at least 3 pairs. Each right match must be unique.</div>
+                  <button type="button" class="btn btn-sm btn-outline-primary rounded-pill matching-add-btn"><i class="bi bi-plus-lg me-1"></i>Add pair</button>
+                </div>
+                <template class="matching-row-template">
+                  <div class="row g-2 align-items-center matching-pair-row mb-2">
+                    <div class="col-5"><input type="text" class="form-control" name="matching_left" placeholder="Left item" maxlength="200"></div>
+                    <div class="col-5"><input type="text" class="form-control" name="matching_right" placeholder="Correct match" maxlength="300"></div>
+                    <div class="col-2 d-grid"><button type="button" class="btn btn-outline-danger matching-remove-btn" title="Remove pair"><i class="bi bi-x-lg"></i></button></div>
+                  </div>
+                </template>
               </div>
               <div class="col-md-3">
                 <label class="form-label fw-bold">TARGET YEAR</label>
@@ -358,17 +395,43 @@
           </div>
           <div class="col-md-6">
             <label class="form-label fw-bold">ACTIVITY TYPE</label>
-            <select class="form-select activity-type-select" name="activity_type" data-quiz-file-target="create-quiz-file-field">
+            <select class="form-select activity-type-select" name="activity_type" data-quiz-file-target="create-quiz-file-field" data-matching-target="create-matching-field">
               <option value="CREATIVE_WRITING">Creative writing</option>
               <option value="DRAWING">Drawing / image upload</option>
               <option value="FILE_QUIZ">File quiz (PDF + answer upload)</option>
               <option value="OTHER">Open response (text and/or image)</option>
+              {% if working_strand == 'HUMSS' %}
+              <option value="MATCHING">Matching type</option>
+              {% endif %}
             </select>
           </div>
           <div class="col-md-6 activity-quiz-file-field" id="create-quiz-file-field">
             <label class="form-label fw-bold">PDF QUIZ FILE</label>
             <input type="file" class="form-control" name="quiz_file" accept="application/pdf,.pdf">
             <div class="form-text">Required when Activity Type is File quiz. Students will view this PDF before uploading answers.</div>
+          </div>
+          <div class="col-12 activity-matching-field" id="create-matching-field">
+            <label class="form-label fw-bold">MATCHING PAIRS</label>
+            <div data-matching-rows>
+              {% for _ in "123" %}
+              <div class="row g-2 align-items-center matching-pair-row mb-2">
+                <div class="col-5"><input type="text" class="form-control" name="matching_left" placeholder="Left item" maxlength="200"></div>
+                <div class="col-5"><input type="text" class="form-control" name="matching_right" placeholder="Correct match" maxlength="300"></div>
+                <div class="col-2 d-grid"><button type="button" class="btn btn-outline-danger matching-remove-btn" title="Remove pair"><i class="bi bi-x-lg"></i></button></div>
+              </div>
+              {% endfor %}
+            </div>
+            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+              <div class="form-text mb-0">Add at least 3 pairs. Each right match must be unique.</div>
+              <button type="button" class="btn btn-sm btn-outline-primary rounded-pill matching-add-btn"><i class="bi bi-plus-lg me-1"></i>Add pair</button>
+            </div>
+            <template class="matching-row-template">
+              <div class="row g-2 align-items-center matching-pair-row mb-2">
+                <div class="col-5"><input type="text" class="form-control" name="matching_left" placeholder="Left item" maxlength="200"></div>
+                <div class="col-5"><input type="text" class="form-control" name="matching_right" placeholder="Correct match" maxlength="300"></div>
+                <div class="col-2 d-grid"><button type="button" class="btn btn-outline-danger matching-remove-btn" title="Remove pair"><i class="bi bi-x-lg"></i></button></div>
+              </div>
+            </template>
           </div>
           <div class="col-md-3">
             <label class="form-label fw-bold">TARGET YEAR</label>
@@ -453,7 +516,70 @@ function bindActivityTypeToggle(select) {
   syncQuizFileField();
 }
 
+function bindMatchingBuilder(container) {
+  const rows = container.querySelector('[data-matching-rows]');
+  const template = container.querySelector('template.matching-row-template');
+  const addButton = container.querySelector('.matching-add-btn');
+  if (!rows || !template || !addButton) return;
+
+  const maxRows = 15;
+
+  function syncMatchingInputs() {
+    const select = document.querySelector(`.activity-type-select[data-matching-target="${container.id}"]`);
+    const enabled = !select || select.value === 'MATCHING';
+    container.querySelectorAll('input[name="matching_left"], input[name="matching_right"]').forEach((input) => {
+      input.disabled = !enabled;
+    });
+    container.querySelectorAll('.matching-add-btn, .matching-remove-btn').forEach((button) => {
+      button.disabled = !enabled;
+    });
+  }
+
+  addButton.addEventListener('click', () => {
+    if (rows.querySelectorAll('.matching-pair-row').length >= maxRows) return;
+    rows.appendChild(template.content.cloneNode(true));
+    syncMatchingInputs();
+  });
+
+  rows.addEventListener('click', (event) => {
+    const removeButton = event.target.closest('.matching-remove-btn');
+    if (!removeButton) return;
+    const row = removeButton.closest('.matching-pair-row');
+    if (!row) return;
+    if (rows.querySelectorAll('.matching-pair-row').length <= 1) {
+      row.querySelectorAll('input').forEach((input) => { input.value = ''; });
+      return;
+    }
+    row.remove();
+  });
+
+  container._syncMatchingInputs = syncMatchingInputs;
+  syncMatchingInputs();
+}
+
+function bindMatchingFieldToggle(select) {
+  const target = document.getElementById(select.dataset.matchingTarget);
+  if (!target) return;
+
+  function syncMatchingField() {
+    const isMatching = select.value === 'MATCHING';
+    target.classList.toggle('d-none', !isMatching);
+    if (typeof target._syncMatchingInputs === 'function') {
+      target._syncMatchingInputs();
+    } else {
+      target.querySelectorAll('input, button').forEach((control) => {
+        control.disabled = !isMatching;
+      });
+    }
+  }
+
+  select.addEventListener('change', syncMatchingField);
+  syncMatchingField();
+}
+
 document.querySelectorAll('.activity-type-select').forEach(bindActivityTypeToggle);
+document.querySelectorAll('.activity-matching-field').forEach(bindMatchingBuilder);
+document.querySelectorAll('.activity-type-select[data-matching-target]').forEach(bindMatchingFieldToggle);
 
 function createSectionAssignmentManager(config) {
   const yearSelect = document.getElementById(config.yearSelectId);

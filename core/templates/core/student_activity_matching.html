@@ -1,0 +1,116 @@
+{% extends 'core/base_student.html' %}
+{% load static %}
+
+{% block body_class %}matching-focus{% endblock %}
+
+{% block extra_css %}
+<style>
+  .matching-focus .sidebar { display: none; }
+  .matching-focus .main-content { margin-left: 0; width: 100%; padding: 1.25rem 2rem 2rem; }
+  .matching-focus .main-content > header { display: none !important; }
+  .matching-arena { min-height: calc(100vh - 2.5rem); background: #100e1d; border-radius: 24px; color: #fff; overflow: hidden; padding: 1.25rem; position: relative; }
+  .matching-arena-grid { background-image: linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px); background-size: 32px 32px; }
+  .matching-header { align-items: center; display: flex; gap: 1rem; justify-content: space-between; }
+  .matching-title { font-family: 'Bungee', sans-serif; letter-spacing: .04em; }
+  .matching-stat { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); border-radius: 999px; padding: .45rem .75rem; }
+  .matching-mission { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); border-radius: 18px; margin: 1rem 0; padding: .85rem 1rem; }
+  .matching-board { display: grid; gap: 3.5rem; grid-template-columns: 1fr 1fr; position: relative; }
+  .matching-column { display: flex; flex-direction: column; gap: .65rem; position: relative; z-index: 2; }
+  .matching-column-label { color: #aaa2be; font-size: .72rem; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
+  .matching-pill { background: #242135; border: 2px solid #3a354e; border-radius: 14px; color: #fff; font-weight: 800; min-height: 58px; padding: .75rem 1rem; position: relative; text-align: left; touch-action: none; transition: .15s ease; width: 100%; }
+  .matching-pill:hover, .matching-pill:focus-visible { border-color: #9b78ff; outline: none; transform: translateY(-1px); }
+  .matching-pill.is-selected { border-color: #c29cff; box-shadow: 0 0 0 3px rgba(194,156,255,.18); }
+  .matching-pill.is-paired { background: #2a263d; border-color: var(--pair-color, #9b78ff); }
+  .matching-pill.is-correct { background: #123929; border-color: #50d890; }
+  .matching-pill.is-wrong { background: #3d2028; border-color: #ff7185; }
+  .matching-pill.is-locked { pointer-events: none; }
+  .matching-lines { height: 100%; inset: 0; overflow: visible; pointer-events: none; position: absolute; z-index: 1; }
+  .matching-actions { align-items: center; display: flex; gap: .75rem; justify-content: center; margin-top: 1.25rem; }
+  .matching-overlay { align-items: center; background: rgba(10,8,20,.88); border-radius: 24px; display: none; inset: 0; justify-content: center; padding: 1rem; position: absolute; z-index: 20; }
+  .matching-overlay.is-visible { display: flex; }
+  .matching-overlay-card { background: #fff; border-radius: 22px; color: #30283d; max-width: 420px; padding: 1.5rem; text-align: center; width: 100%; }
+  .matching-live { min-height: 1.5rem; text-align: center; }
+  @media (max-width: 640px) {
+    .matching-focus .main-content { padding: .5rem; }
+    .matching-arena { border-radius: 16px; padding: .75rem; }
+    .matching-header { align-items: flex-start; flex-wrap: wrap; }
+    .matching-board { gap: .75rem; grid-template-columns: 1fr; }
+    .matching-lines { display: none; }
+  }
+</style>
+{% endblock %}
+
+{% block page_heading %}{{ activity.title }}{% endblock %}
+{% block page_subheading %}Matching Mission{% endblock %}
+
+{% block page_content %}
+<div id="match-config"
+  data-start-url="{{ matching_start_url }}"
+  data-reset-url="{{ matching_reset_url }}"
+  data-submit-url="{{ matching_submit_url }}"
+  data-remaining="{{ matching_remaining_seconds }}"
+  data-lives="{{ matching_lives }}"
+  data-reset-used="{% if matching_reset_used %}1{% else %}0{% endif %}"
+  data-completed="{% if matching_submission %}1{% else %}0{% endif %}">
+  {% csrf_token %}
+</div>
+
+<section class="matching-arena matching-arena-grid" data-matching-game>
+  <header class="matching-header">
+    <a href="{{ matching_back_url }}" class="btn btn-outline-light rounded-pill">
+      <i class="bi bi-arrow-left me-1"></i>Back
+    </a>
+    <div class="matching-title small">MATCHING · {{ activity.title }}</div>
+    <div class="d-flex flex-wrap gap-2">
+      <div class="matching-stat"><i class="bi bi-clock me-1"></i><span data-match-time>10:00</span></div>
+      <div class="matching-stat"><i class="bi bi-heart-fill text-danger me-1"></i><span data-match-lives>{{ matching_lives }}</span>/5</div>
+      <div class="matching-stat"><span data-match-progress>0</span>/{{ matching_pair_count }} linked</div>
+      <div class="matching-stat">{{ activity.xp_reward }} XP</div>
+    </div>
+  </header>
+
+  <div class="matching-mission">
+    <strong>Link Mission:</strong>
+    {% if activity.instructions %}{{ activity.instructions }}{% else %}connect every term with its definition.{% endif %}
+  </div>
+
+  <div class="matching-board" data-match-board>
+    <svg class="matching-lines" data-match-lines aria-hidden="true"></svg>
+    <div class="matching-column">
+      <div class="matching-column-label">Terms</div>
+      {% for item in matching_left_items %}
+      <button type="button" class="matching-pill matching-left" data-left-id="{{ item.id }}">
+        {{ item.text }}
+      </button>
+      {% endfor %}
+    </div>
+    <div class="matching-column">
+      <div class="matching-column-label">Matches</div>
+      {% for right in matching_right_items %}
+      <button type="button" class="matching-pill matching-right" data-right-text="{{ right }}">
+        {{ right }}
+      </button>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="matching-actions">
+    <button type="button" class="btn btn-outline-light rounded-pill" data-match-reset>Reset (1 left)</button>
+    <button type="button" class="btn btn-pink rounded-pill fw-bold" data-match-check disabled>Submit Answers</button>
+  </div>
+  <div class="matching-live mt-2 small" data-match-status aria-live="polite">Tap a term, then tap its match.</div>
+
+  <div class="matching-overlay {% if not matching_session %}is-visible{% endif %}" data-match-overlay>
+    <div class="matching-overlay-card">
+      <h3 class="fw-bold">Start Mission</h3>
+      <p class="text-muted">The 10-minute timer and 5 lives begin only when you start.</p>
+      <button type="button" class="btn btn-pink rounded-pill fw-bold px-4" data-match-start>Start Mission</button>
+      <div class="text-danger small mt-2" data-match-start-error role="alert"></div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'core/js/matching-game.js' %}?v=2"></script>
+{% endblock %}

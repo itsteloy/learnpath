@@ -775,9 +775,15 @@
   }
 
   .path-stop {
+    opacity: 1;
+    transform: translateY(0);
+    transition: opacity .55s ease, transform .55s ease;
+  }
+
+  /* Hidden only while JS is actively waiting to reveal the stop. */
+  .path-stop.is-reveal-pending {
     opacity: 0;
     transform: translateY(18px);
-    transition: opacity .55s ease, transform .55s ease;
   }
 
   .path-stop.is-revealed {
@@ -1196,7 +1202,7 @@
         <div
           class="path-node activity {% if act.student_submission %}completed{% endif %} {% if act.is_locked %}locked{% endif %}">
           <i
-            class="bi {% if act.is_locked %}bi-lock-fill{% elif act.student_submission %}bi-check-lg{% elif act.activity_type == 'DRAWING' %}bi-brush-fill{% elif act.activity_type == 'CREATIVE_WRITING' %}bi-pencil-square{% elif act.activity_type == 'FILE_QUIZ' %}bi-file-earmark-pdf-fill{% else %}bi-star-fill{% endif %}"></i>
+            class="bi {% if act.is_locked %}bi-lock-fill{% elif act.student_submission %}bi-check-lg{% elif act.activity_type == 'DRAWING' %}bi-brush-fill{% elif act.activity_type == 'CREATIVE_WRITING' %}bi-pencil-square{% elif act.activity_type == 'FILE_QUIZ' %}bi-file-earmark-pdf-fill{% elif act.activity_type == 'MATCHING' %}bi-shuffle{% else %}bi-star-fill{% endif %}"></i>
         </div>
         <span class="stop-number">{{ forloop.counter }}</span>
       </div>
@@ -1219,6 +1225,9 @@
         <p class="text-muted small mb-3">{{ act.description|default:"Follow the instructions below." }}</p>
         <div class="path-pill-row mb-3">
           <span class="path-pill"><i class="bi bi-lightning-fill text-success"></i>{{ act.xp_reward }} XP</span>
+          {% if act.activity_type == 'MATCHING' %}
+          <span class="path-pill"><i class="bi bi-shuffle"></i>{{ act.matching_pair_count }} pairs</span>
+          {% endif %}
           {% if act.is_locked %}
           <span class="path-pill"><i class="bi bi-lock-fill"></i>Needs {{ act.required_xp_to_unlock }} XP</span>
           {% elif act.student_submission %}
@@ -1243,6 +1252,28 @@
         {% endif %}
 
         {% if not act.is_locked %}
+        {% if act.activity_type == 'MATCHING' %}
+              <div class="matching-launch-panel border rounded-4 p-3 bg-white">
+                <div class="d-flex align-items-center justify-content-between gap-3">
+                  <div>
+                    <div class="small fw-bold text-uppercase text-muted">{{ act.matching_pair_count }} pairs</div>
+                    {% if act.student_submission %}
+                    <div class="small text-success fw-bold mt-1">
+                      <i class="bi bi-check-circle-fill me-1"></i>Completed: {{ act.student_submission.score }}/{{ act.student_submission.max_score }}
+                    </div>
+                    {% else %}
+                    <div class="small text-muted mt-1">Server-backed 10:00 mission with 5 lives</div>
+                    {% endif %}
+                  </div>
+                  <a href="{% url 'student_activity_play' act.id %}" class="btn btn-pink rounded-pill fw-bold px-4">
+                    {% if act.student_submission %}<i class="bi bi-arrow-repeat me-1"></i>Replay{% else %}<i class="bi bi-play-fill me-1"></i>Play Matching{% endif %}
+                  </a>
+                </div>
+                {% if act.student_submission %}
+                <div class="small text-muted mt-2">Replay for practice — XP is only awarded once.</div>
+                {% endif %}
+              </div>
+        {% else %}
         <form method="POST" action="{% url 'student_activity_submit' act.id %}" enctype="multipart/form-data"
           class="path-form">
           {% csrf_token %}
@@ -1288,6 +1319,7 @@
             {% if act.student_submission %}Update Stop{% else %}Complete Stop{% endif %}
           </button>
         </form>
+        {% endif %}
         {% endif %}
       </article>
     </div>
@@ -1409,6 +1441,9 @@
 {% block extra_js %}
 <script>
 (function () {
+  var revealObserver = null;
+  var revealFallbackTimer = null;
+
   function animateCount(el, target, duration) {
     if (!el) return;
     var start = 0;
@@ -1480,103 +1515,148 @@
   window.addEventListener('load', scheduleTrailLayout);
   scheduleTrailLayout();
 
-  function setRing(circle, pct) {
-    if (!circle) return;
-    var offset = 226 - (226 * Math.max(0, Math.min(100, pct)) / 100);
-    circle.style.strokeDashoffset = offset;
+  function revealStop(stop) {
+    if (!stop) return;
+    stop.classList.remove('is-reveal-pending');
+    stop.classList.add('is-revealed');
   }
 
-  document.querySelectorAll('[data-progress-bar]').forEach(function (bar) {
-    var row = bar.closest('[data-subject-progress]');
-    var pct = row ? parseInt(row.getAttribute('data-subject-progress'), 10) || 0 : 0;
-    requestAnimationFrame(function () { bar.style.width = pct + '%'; });
-  });
+  function setupStopReveal(stops) {
+    if (revealObserver) {
+      revealObserver.disconnect();
+      revealObserver = null;
+    }
+    if (revealFallbackTimer) {
+      clearTimeout(revealFallbackTimer);
+      revealFallbackTimer = null;
+    }
+    if (!stops.length) return;
 
-  document.querySelectorAll('.path-stat-value[data-count]').forEach(function (el) {
-    animateCount(el, el.getAttribute('data-count'), 900);
-  });
-
-  var hud = document.getElementById('quest-hud');
-  if (!hud) return;
-
-  var stops = Array.prototype.slice.call(document.querySelectorAll('.path-stop[data-stop-status]'));
-  var total = stops.length;
-  var done = stops.filter(function (s) { return s.dataset.stopStatus === 'completed'; }).length;
-  var pct = total ? Math.round((done / total) * 100) : 0;
-
-  var trailDone = document.getElementById('quest-trail-done');
-  var trailTotal = document.getElementById('quest-trail-total');
-  var trailPercent = document.getElementById('quest-trail-percent');
-  animateCount(trailDone, done, 800);
-  animateCount(trailTotal, total, 800);
-  if (trailPercent) trailPercent.textContent = pct;
-  setBar(document.getElementById('quest-trail-bar'), pct);
-  scheduleTrailLayout();
-
-  var xpInLevel = parseInt(hud.dataset.xpInLevel, 10) || 0;
-  var xpLevelTarget = parseInt(hud.dataset.xpLevelTarget, 10) || 10000;
-  var xpPct = Math.min(100, Math.round((xpInLevel / xpLevelTarget) * 100));
-  setBar(document.getElementById('quest-xp-bar'), xpPct);
-  setRing(document.getElementById('quest-xp-ring'), xpPct);
-  var ringLabel = document.getElementById('quest-xp-ring-label');
-  if (ringLabel) ringLabel.textContent = xpPct + '%';
-
-  var badgeDone = parseInt(hud.dataset.badgeDone, 10) || 0;
-  var badgeTarget = parseInt(hud.dataset.badgeTarget, 10) || 10;
-  var prevMilestone = Math.floor(badgeDone / 10) * 10;
-  var badgeSpan = badgeTarget - prevMilestone || 10;
-  var badgeProgress = badgeSpan ? Math.round(((badgeDone - prevMilestone) / badgeSpan) * 100) : 0;
-  setBar(document.getElementById('quest-badge-bar'), badgeProgress);
-
-  var nextStop = stops.find(function (s) {
-    return s.dataset.stopStatus === 'open' || s.dataset.stopStatus === 'in-progress';
-  });
-  if (nextStop) {
-    nextStop.classList.add('is-next-quest');
-    var banner = document.getElementById('next-quest-banner');
-    var title = document.getElementById('next-quest-title');
-    var typeEl = document.getElementById('next-quest-type');
-    var link = document.getElementById('next-quest-link');
-    if (banner && title && typeEl && link) {
-      title.textContent = nextStop.dataset.stopTitle || 'Your next quest awaits';
-      typeEl.textContent = nextStop.dataset.stopType === 'quiz'
-        ? (nextStop.dataset.stopStatus === 'in-progress' ? 'Quiz battle in progress' : 'Quiz battle ready')
-        : 'Creative activity checkpoint';
-      if (nextStop.dataset.stopUrl) {
-        link.href = nextStop.dataset.stopUrl;
-        link.textContent = nextStop.dataset.stopStatus === 'in-progress' ? 'Continue Battle' : 'Start Battle';
-      } else {
-        link.href = '#' + nextStop.id;
-        link.textContent = 'Jump to Stop';
-        link.addEventListener('click', function (e) {
-          e.preventDefault();
-          nextStop.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if ('IntersectionObserver' in window) {
+      revealObserver = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            revealStop(entry.target);
+            revealObserver.unobserve(entry.target);
+            scheduleTrailLayout();
+          }
         });
-      }
-      banner.classList.add('is-visible');
+      }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
+
+      stops.forEach(function (stop) {
+        if (stop.classList.contains('is-revealed')) return;
+        stop.classList.add('is-reveal-pending');
+        revealObserver.observe(stop);
+      });
+
+      // Failsafe: reveal anything already on screen if the observer misses it.
+      revealFallbackTimer = setTimeout(function () {
+        var viewportBottom = window.innerHeight || document.documentElement.clientHeight;
+        stops.forEach(function (stop) {
+          var rect = stop.getBoundingClientRect();
+          if (rect.top < viewportBottom) revealStop(stop);
+        });
+        scheduleTrailLayout();
+      }, 1200);
+    } else {
+      stops.forEach(revealStop);
     }
   }
 
-  if ('IntersectionObserver' in window) {
-    var observer = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-revealed');
-          observer.unobserve(entry.target);
-          scheduleTrailLayout();
+  function initQuestLog() {
+    function setRing(circle, pct) {
+      if (!circle) return;
+      var offset = 226 - (226 * Math.max(0, Math.min(100, pct)) / 100);
+      circle.style.strokeDashoffset = offset;
+    }
+
+    document.querySelectorAll('[data-progress-bar]').forEach(function (bar) {
+      var row = bar.closest('[data-subject-progress]');
+      var pct = row ? parseInt(row.getAttribute('data-subject-progress'), 10) || 0 : 0;
+      requestAnimationFrame(function () { bar.style.width = pct + '%'; });
+    });
+
+    document.querySelectorAll('.path-stat-value[data-count]').forEach(function (el) {
+      animateCount(el, el.getAttribute('data-count'), 900);
+    });
+
+    var hud = document.getElementById('quest-hud');
+    if (!hud) return;
+
+    var stops = Array.prototype.slice.call(document.querySelectorAll('.path-stop[data-stop-status]'));
+    var total = stops.length;
+    var done = stops.filter(function (s) { return s.dataset.stopStatus === 'completed'; }).length;
+    var pct = total ? Math.round((done / total) * 100) : 0;
+
+    var trailDone = document.getElementById('quest-trail-done');
+    var trailTotal = document.getElementById('quest-trail-total');
+    var trailPercent = document.getElementById('quest-trail-percent');
+    animateCount(trailDone, done, 800);
+    animateCount(trailTotal, total, 800);
+    if (trailPercent) trailPercent.textContent = pct;
+    setBar(document.getElementById('quest-trail-bar'), pct);
+    scheduleTrailLayout();
+
+    var xpInLevel = parseInt(hud.dataset.xpInLevel, 10) || 0;
+    var xpLevelTarget = parseInt(hud.dataset.xpLevelTarget, 10) || 10000;
+    var xpPct = Math.min(100, Math.round((xpInLevel / xpLevelTarget) * 100));
+    setBar(document.getElementById('quest-xp-bar'), xpPct);
+    setRing(document.getElementById('quest-xp-ring'), xpPct);
+    var ringLabel = document.getElementById('quest-xp-ring-label');
+    if (ringLabel) ringLabel.textContent = xpPct + '%';
+
+    var badgeDone = parseInt(hud.dataset.badgeDone, 10) || 0;
+    var badgeTarget = parseInt(hud.dataset.badgeTarget, 10) || 10;
+    var prevMilestone = Math.floor(badgeDone / 10) * 10;
+    var badgeSpan = badgeTarget - prevMilestone || 10;
+    var badgeProgress = badgeSpan ? Math.round(((badgeDone - prevMilestone) / badgeSpan) * 100) : 0;
+    setBar(document.getElementById('quest-badge-bar'), badgeProgress);
+
+    var nextStop = stops.find(function (s) {
+      return s.dataset.stopStatus === 'open' || s.dataset.stopStatus === 'in-progress';
+    });
+    if (nextStop) {
+      nextStop.classList.add('is-next-quest');
+      var banner = document.getElementById('next-quest-banner');
+      var title = document.getElementById('next-quest-title');
+      var typeEl = document.getElementById('next-quest-type');
+      var link = document.getElementById('next-quest-link');
+      if (banner && title && typeEl && link) {
+        title.textContent = nextStop.dataset.stopTitle || 'Your next quest awaits';
+        typeEl.textContent = nextStop.dataset.stopType === 'quiz'
+          ? (nextStop.dataset.stopStatus === 'in-progress' ? 'Quiz battle in progress' : 'Quiz battle ready')
+          : 'Creative activity checkpoint';
+        link.onclick = null;
+        if (nextStop.dataset.stopUrl) {
+          link.href = nextStop.dataset.stopUrl;
+          link.textContent = nextStop.dataset.stopStatus === 'in-progress' ? 'Continue Battle' : 'Start Battle';
+        } else {
+          link.href = '#' + nextStop.id;
+          link.textContent = 'Jump to Stop';
+          link.onclick = function (e) {
+            e.preventDefault();
+            nextStop.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          };
         }
+        banner.classList.add('is-visible');
+      }
+    }
+
+    setupStopReveal(stops);
+
+    document.querySelectorAll('.path-form').forEach(function (form) {
+      if (form.dataset.submitBound === '1') return;
+      form.dataset.submitBound = '1';
+      form.addEventListener('submit', function () {
+        form.classList.add('is-submitting');
       });
-    }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
-    stops.forEach(function (stop) { observer.observe(stop); });
-  } else {
-    stops.forEach(function (stop) { stop.classList.add('is-revealed'); });
+    });
+
+    scheduleTrailLayout();
   }
 
-  document.querySelectorAll('.path-form').forEach(function (form) {
-    form.addEventListener('submit', function () {
-      form.classList.add('is-submitting');
-    });
-  });
+  document.addEventListener('ldm:realtime-updated', initQuestLog);
+  initQuestLog();
 })();
 </script>
 {% endblock %}

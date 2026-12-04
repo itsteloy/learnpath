@@ -2,6 +2,7 @@
   const config = window.LDM_REALTIME || {};
   if (!config.stateUrl) return;
   if (document.getElementById('quiz-config')) return;
+  if (document.getElementById('match-config')) return;
 
   const POLL_VISIBLE_MS = 3000;
   const POLL_HIDDEN_MS = 15000;
@@ -30,8 +31,12 @@
     return snapshotForms() !== formSnapshot;
   }
 
+  function hasActiveMatching() {
+    return Boolean(document.querySelector('[data-matching-widget][data-matching-active="1"]'));
+  }
+
   function shouldPauseSync() {
-    return hasActiveEditingTarget() || hasDirtyForm() || document.body.dataset.realtimePause === 'true';
+    return hasActiveEditingTarget() || hasDirtyForm() || hasActiveMatching() || document.body.dataset.realtimePause === 'true';
   }
 
   function targetSelector() {

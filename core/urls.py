@@ -117,6 +117,26 @@ urlpatterns = [
         views.student_activity_submit,
         name="student_activity_submit",
     ),
+    path(
+        "student/quizzes/activities/<int:activity_id>/match/",
+        views.student_activity_match,
+        name="student_activity_match",
+    ),
+    path(
+        "student/quizzes/activities/<int:activity_id>/play/",
+        views.student_activity_play,
+        name="student_activity_play",
+    ),
+    path(
+        "student/quizzes/activities/<int:activity_id>/session/start/",
+        views.student_matching_session_start,
+        name="student_matching_session_start",
+    ),
+    path(
+        "student/quizzes/activities/<int:activity_id>/session/reset/",
+        views.student_matching_session_reset,
+        name="student_matching_session_reset",
+    ),
     path("student/quizzes/<int:quiz_id>/take/", views.quiz_take, name="quiz_take"),
     path(
         "student/quizzes/<int:quiz_id>/session/sync/",

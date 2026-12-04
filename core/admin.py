@@ -188,7 +188,14 @@ class InteractiveActivityAdmin(admin.ModelAdmin):
 
 @admin.register(ActivitySubmission)
 class ActivitySubmissionAdmin(admin.ModelAdmin):
-    list_display = ("student", "activity", "xp_awarded", "updated_at")
+    list_display = (
+        "student",
+        "activity",
+        "score",
+        "max_score",
+        "xp_awarded",
+        "updated_at",
+    )
     list_filter = ("activity",)
 
 

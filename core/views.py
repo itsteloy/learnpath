@@ -6,9 +6,11 @@ Full dynamic views for the LDM Learn Path platform.
 
 import json
 import logging
+import random
 import re
 import secrets
 import smtplib
+import uuid
 from collections import defaultdict
 from io import BytesIO
 from datetime import datetime, time as dt_time, timedelta
@@ -61,6 +63,7 @@ from core.models import (
     QuizSession,
     InteractiveActivity,
     ActivitySubmission,
+    MatchingSession,
     Notification,
     STRAND_CHOICES,
     STRAND_HUMSS,
@@ -75,6 +78,12 @@ MAX_VIDEO_SIZE_MB = 100
 ALLOWED_VIDEO_TYPES = ["video/mp4", "video/webm", "video/ogg"]
 MAX_DIAGRAM_FILE_MB = 100
 MAX_ACTIVITY_FILE_MB = 12
+MATCHING_MIN_PAIRS = 3
+MATCHING_MAX_PAIRS = 15
+MATCHING_LEFT_MAX_LEN = 200
+MATCHING_RIGHT_MAX_LEN = 300
+MATCHING_DEFAULT_TIME_LIMIT_SECONDS = 600
+MATCHING_DEFAULT_LIVES = 5
 LESSON_DOCUMENT_MIN_VIEW_SECONDS = 60
 SESSION_ACADEMIC_YEAR_KEY = "selected_academic_year_id"
 SESSION_WORKING_STRAND_KEY = "selected_working_strand"
@@ -1235,9 +1244,114 @@ def _student_verified_lesson_document(profile, lesson):
     ).exists()
 
 
+def _normalize_match_text(value):
+    """Case- and whitespace-insensitive comparison key for matching items."""
+    return re.sub(r"\s+", " ", str(value or "")).strip().casefold()
+
+
+def _matching_pairs_from_config(activity):
+    """Return the validated matching pairs stored on an activity."""
+    config = activity.activity_config if isinstance(activity.activity_config, dict) else {}
+    raw_pairs = config.get("pairs") or []
+    if not isinstance(raw_pairs, list):
+        return []
+    pairs = []
+    for pair in raw_pairs:
+        if not isinstance(pair, dict):
+            continue
+        left = str(pair.get("left") or "").strip()
+        right = str(pair.get("right") or "").strip()
+        if not left or not right:
+            continue
+        pair_id = str(pair.get("id") or "").strip()
+        if not pair_id:
+            # Keep IDs stable for legacy configs that predate stored pair IDs.
+            pair_id = uuid.uuid5(
+                uuid.NAMESPACE_URL, f"matching:{left}\x00{right}"
+            ).hex
+        pairs.append({"id": pair_id, "left": left, "right": right})
+    return pairs
+
+
+def _parse_matching_pairs(post_data):
+    """Validate faculty matching-pair inputs. Returns (pairs, error)."""
+    lefts = post_data.getlist("matching_left")
+    rights = post_data.getlist("matching_right")
+    pairs = []
+    seen_left = set()
+    seen_right = set()
+
+    for index in range(max(len(lefts), len(rights))):
+        left = (lefts[index] if index < len(lefts) else "").strip()
+        right = (rights[index] if index < len(rights) else "").strip()
+        if not left and not right:
+            continue
+        if not left or not right:
+            return None, "Each matching row needs both a left item and a right match."
+        if len(left) > MATCHING_LEFT_MAX_LEN:
+            return (
+                None,
+                f"Matching items must be {MATCHING_LEFT_MAX_LEN} characters or fewer.",
+            )
+        if len(right) > MATCHING_RIGHT_MAX_LEN:
+            return (
+                None,
+                f"Matching answers must be {MATCHING_RIGHT_MAX_LEN} characters or fewer.",
+            )
+
+        left_key = _normalize_match_text(left)
+        right_key = _normalize_match_text(right)
+        if left_key in seen_left:
+            return None, f'Duplicate left item: "{left}".'
+        if right_key in seen_right:
+            return None, f'Duplicate right match: "{right}".'
+        seen_left.add(left_key)
+        seen_right.add(right_key)
+        pairs.append({"id": uuid.uuid4().hex, "left": left, "right": right})
+
+    if len(pairs) < MATCHING_MIN_PAIRS:
+        return None, f"Add at least {MATCHING_MIN_PAIRS} matching pairs."
+    if len(pairs) > MATCHING_MAX_PAIRS:
+        return None, f"Use at most {MATCHING_MAX_PAIRS} matching pairs."
+    return pairs, None
+
+
+def _matching_payload(activity):
+    """Build the student-facing matching data without exposing the mapping."""
+    pairs = _matching_pairs_from_config(activity)
+    left_items = [{"id": pair["id"], "text": pair["left"]} for pair in pairs]
+    right_items = [pair["right"] for pair in pairs]
+    if len(right_items) > 1:
+        rng = random.SystemRandom()
+        for _ in range(20):
+            rng.shuffle(right_items)
+            # Avoid leaving a right answer directly opposite its own term.
+            if all(
+                right_items[index] != pairs[index]["right"]
+                for index in range(len(pairs))
+            ):
+                break
+    return {"pairs": pairs, "left_items": left_items, "right_items": right_items}
+
+
+def _matching_settings(activity):
+    config = activity.activity_config if isinstance(activity.activity_config, dict) else {}
+    try:
+        time_limit = max(60, int(config.get("time_limit_seconds", MATCHING_DEFAULT_TIME_LIMIT_SECONDS)))
+    except (TypeError, ValueError):
+        time_limit = MATCHING_DEFAULT_TIME_LIMIT_SECONDS
+    try:
+        lives = max(1, int(config.get("lives", MATCHING_DEFAULT_LIVES)))
+    except (TypeError, ValueError):
+        lives = MATCHING_DEFAULT_LIVES
+    return time_limit, lives
+
+
 def _activity_has_content(activity):
     if activity.activity_type == "FILE_QUIZ":
         return bool(activity.quiz_file)
+    if activity.activity_type == "MATCHING":
+        return len(_matching_pairs_from_config(activity)) >= MATCHING_MIN_PAIRS
     return bool((activity.instructions or "").strip())
 
 
@@ -4170,6 +4284,11 @@ def student_quizzes(request):
         for act in all_activities:
             act.student_submission = submission_by_activity.get(act.id)
             act.is_locked = student_xp < act.required_xp_to_unlock
+            if act.activity_type == "MATCHING":
+                matching_payload = _matching_payload(act)
+                act.matching_left_items = matching_payload["left_items"]
+                act.matching_right_items = matching_payload["right_items"]
+                act.matching_pair_count = len(matching_payload["pairs"])
         subject_performance = _subject_performance_summary(
             subjects, quizzes=all_quizzes, activities=all_activities, profile=profile
         )
@@ -4252,6 +4371,10 @@ def student_activity_submit(request, activity_id):
         return _redirect_back(request, "student_quizzes")
 
     activity = get_object_or_404(profile.get_accessible_activities(), id=activity_id)
+
+    if activity.activity_type == "MATCHING":
+        messages.error(request, "Please complete the matching game to submit this activity.")
+        return _redirect_back(request, "student_quizzes")
 
     # Check if activity is locked due to XP requirement
     if profile.xp < activity.required_xp_to_unlock:
@@ -4354,6 +4477,343 @@ def student_activity_submit(request, activity_id):
         messages.success(request, "Your submission was updated.")
 
     return _redirect_back(request, "student_quizzes")
+
+
+@login_required(login_url="student_login")
+@require_POST
+def student_matching_session_start(request, activity_id):
+    try:
+        profile = request.user.student_profile
+    except StudentProfile.DoesNotExist:
+        return JsonResponse({"ok": False, "error": "student_not_found"}, status=403)
+
+    activity = profile.get_accessible_activities().filter(id=activity_id).first()
+    if not activity:
+        return JsonResponse({"ok": False, "error": "not_found"}, status=404)
+    if activity.activity_type != "MATCHING":
+        return JsonResponse({"ok": False, "error": "not_matching"}, status=400)
+    if profile.xp < activity.required_xp_to_unlock:
+        return JsonResponse({"ok": False, "error": "locked", "required_xp": activity.required_xp_to_unlock}, status=403)
+
+    now = timezone.now()
+    with transaction.atomic():
+        session = (
+            MatchingSession.objects.select_for_update()
+            .filter(student=profile, activity=activity, status=MatchingSession.STATUS_ACTIVE)
+            .first()
+        )
+        if session:
+            if session.ends_at <= now:
+                session.status = MatchingSession.STATUS_EXPIRED
+                session.save(update_fields=["status"])
+                session = None
+            else:
+                return JsonResponse({
+                    "ok": True,
+                    "session_id": session.id,
+                    "remaining_seconds": session.remaining_seconds(now),
+                    "lives_remaining": session.lives_remaining,
+                    "reset_used": session.reset_used,
+                    "status": session.status,
+                    "resume": True,
+                })
+
+        time_limit, lives = _matching_settings(activity)
+        attempt_number = MatchingSession.objects.filter(student=profile, activity=activity).count() + 1
+        session = MatchingSession.objects.create(
+            student=profile,
+            activity=activity,
+            ends_at=now + timedelta(seconds=time_limit),
+            lives_remaining=lives,
+            attempt_number=attempt_number,
+        )
+    return JsonResponse({
+        "ok": True,
+        "session_id": session.id,
+        "remaining_seconds": session.remaining_seconds(now),
+        "lives_remaining": session.lives_remaining,
+        "reset_used": session.reset_used,
+        "status": session.status,
+        "resume": False,
+    })
+
+
+@login_required(login_url="student_login")
+@require_POST
+def student_matching_session_reset(request, activity_id):
+    try:
+        profile = request.user.student_profile
+    except StudentProfile.DoesNotExist:
+        return JsonResponse({"ok": False, "error": "student_not_found"}, status=403)
+
+    activity = profile.get_accessible_activities().filter(id=activity_id).first()
+    if not activity or activity.activity_type != "MATCHING":
+        return JsonResponse({"ok": False, "error": "not_found"}, status=404)
+    if profile.xp < activity.required_xp_to_unlock:
+        return JsonResponse({"ok": False, "error": "locked"}, status=403)
+
+    now = timezone.now()
+    with transaction.atomic():
+        session = (
+            MatchingSession.objects.select_for_update()
+            .filter(
+                student=profile,
+                activity=activity,
+                status=MatchingSession.STATUS_ACTIVE,
+            )
+            .order_by("-started_at")
+            .first()
+        )
+        if not session:
+            return JsonResponse({"ok": False, "error": "session_not_active"}, status=409)
+        if session.ends_at <= now:
+            session.status = MatchingSession.STATUS_EXPIRED
+            session.save(update_fields=["status"])
+            return JsonResponse({"ok": False, "error": "expired"}, status=410)
+        if session.reset_used:
+            return JsonResponse(
+                {"ok": False, "error": "reset_already_used", "reset_used": True},
+                status=409,
+            )
+
+        session.reset_used = True
+        session.save(update_fields=["reset_used"])
+    return JsonResponse({"ok": True, "reset_used": True})
+
+
+@login_required(login_url="student_login")
+def student_activity_play(request, activity_id):
+    try:
+        profile = request.user.student_profile
+    except StudentProfile.DoesNotExist:
+        return redirect("student_login")
+
+    activity = profile.get_accessible_activities().filter(id=activity_id).first()
+    if not activity:
+        messages.error(request, "This matching activity is unavailable.")
+        return redirect("student_quizzes")
+    if activity.activity_type != "MATCHING":
+        messages.error(request, "This activity is not a matching mission.")
+        return redirect("student_quizzes")
+    if profile.xp < activity.required_xp_to_unlock:
+        messages.error(request, "This matching activity is locked.")
+        return redirect("student_quizzes")
+
+    now = timezone.now()
+    session = MatchingSession.objects.filter(
+        student=profile,
+        activity=activity,
+        status=MatchingSession.STATUS_ACTIVE,
+    ).first()
+    if session and session.ends_at <= now:
+        session.status = MatchingSession.STATUS_EXPIRED
+        session.save(update_fields=["status"])
+        session = None
+
+    payload = _matching_payload(activity)
+    submission = ActivitySubmission.objects.filter(student=profile, activity=activity).first()
+    time_limit, lives = _matching_settings(activity)
+    referrer = request.META.get("HTTP_REFERER", "")
+    back_url = (
+        referrer
+        if url_has_allowed_host_and_scheme(
+            referrer,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        )
+        else reverse("student_quizzes")
+    )
+    ctx = get_student_context(request)
+    ctx.update({
+        "activity": activity,
+        "matching_left_items": payload["left_items"],
+        "matching_right_items": payload["right_items"],
+        "matching_pair_count": len(payload["pairs"]),
+        "matching_submission": submission,
+        "matching_session": session,
+        "matching_reset_used": session.reset_used if session else False,
+        "matching_remaining_seconds": session.remaining_seconds(now) if session else time_limit,
+        "matching_lives": session.lives_remaining if session else lives,
+        "matching_time_limit": time_limit,
+        "matching_back_url": back_url,
+        "matching_start_url": reverse("student_matching_session_start", args=[activity.id]),
+        "matching_reset_url": reverse("student_matching_session_reset", args=[activity.id]),
+        "matching_submit_url": reverse("student_activity_match", args=[activity.id]),
+    })
+    return render(request, "core/student_activity_matching.html", ctx)
+
+
+@login_required(login_url="student_login")
+@require_POST
+def student_activity_match(request, activity_id):
+    """Grade a matching-type activity server-side and award XP on completion."""
+    try:
+        profile = request.user.student_profile
+    except StudentProfile.DoesNotExist:
+        return JsonResponse({"ok": False, "error": "student_not_found"}, status=403)
+
+    activity = profile.get_accessible_activities().filter(id=activity_id).first()
+    if not activity:
+        return JsonResponse({"ok": False, "error": "not_found"}, status=404)
+
+    if activity.activity_type != "MATCHING":
+        return JsonResponse({"ok": False, "error": "not_matching"}, status=400)
+
+    if profile.xp < activity.required_xp_to_unlock:
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": "locked",
+                "required_xp": activity.required_xp_to_unlock,
+            },
+            status=403,
+        )
+
+    now = timezone.now()
+    session = (
+        MatchingSession.objects.select_for_update()
+        .filter(student=profile, activity=activity)
+        .order_by("-started_at")
+        .first()
+    )
+    if not session or session.status != MatchingSession.STATUS_ACTIVE:
+        return JsonResponse({"ok": False, "error": "session_not_active", "status": session.status if session else "NONE"}, status=409)
+    if session.ends_at <= now:
+        session.status = MatchingSession.STATUS_EXPIRED
+        session.save(update_fields=["status"])
+        return JsonResponse({
+            "ok": False,
+            "error": "expired",
+            "status": MatchingSession.STATUS_EXPIRED,
+            "remaining_seconds": 0,
+            "lives_remaining": session.lives_remaining,
+        }, status=410)
+    if session.lives_remaining <= 0:
+        session.status = MatchingSession.STATUS_FAILED
+        session.save(update_fields=["status"])
+        return JsonResponse({"ok": False, "error": "out_of_lives", "status": MatchingSession.STATUS_FAILED}, status=409)
+
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse({"ok": False, "error": "invalid_json"}, status=400)
+
+    submitted = payload.get("matches")
+    submitted_items = []
+    if isinstance(submitted, dict):
+        submitted_items = list(submitted.items())
+    elif isinstance(submitted, list):
+        for item in submitted:
+            if isinstance(item, dict):
+                submitted_items.append((item.get("left_id"), item.get("right")))
+    else:
+        return JsonResponse({"ok": False, "error": "invalid_matches"}, status=400)
+
+    pairs = _matching_pairs_from_config(activity)
+    if len(pairs) < MATCHING_MIN_PAIRS:
+        return JsonResponse({"ok": False, "error": "no_pairs"}, status=400)
+
+    correct_by_id = {pair["id"]: pair for pair in pairs}
+    answered = {}
+    for left_id, right in submitted_items:
+        left_id = str(left_id or "").strip()
+        if left_id not in correct_by_id:
+            continue
+        right = str(right or "")
+        if not _normalize_match_text(right):
+            continue
+        answered[left_id] = right
+
+    results = {}
+    matched_rows = []
+    score = 0
+    for pair in pairs:
+        chosen = answered.get(pair["id"])
+        is_correct = bool(chosen) and (
+            _normalize_match_text(chosen) == _normalize_match_text(pair["right"])
+        )
+        results[pair["id"]] = is_correct
+        if is_correct:
+            score += 1
+        matched_rows.append(
+            {
+                "left": pair["left"],
+                "right": pair["right"],
+                "chosen": chosen or "",
+                "correct": is_correct,
+            }
+        )
+
+    total = len(pairs)
+    completed = score == total
+    xp_awarded = 0
+
+    if completed:
+        with transaction.atomic():
+            sub, _created = (
+                ActivitySubmission.objects.select_for_update().get_or_create(
+                    student=profile,
+                    activity=activity,
+                    defaults={"response_text": "", "xp_awarded": 0},
+                )
+            )
+            sub.answers_json = {
+                "matches": matched_rows,
+                "score": score,
+                "total": total,
+            }
+            sub.score = score
+            sub.max_score = total
+            sub.response_text = f"Matched {score}/{total} pairs correctly."
+            if sub.xp_awarded == 0 and activity.xp_reward > 0:
+                profile.xp = (profile.xp or 0) + activity.xp_reward
+                profile.save(update_fields=["xp"])
+                _sync_student_progression(profile)
+                sub.xp_awarded = activity.xp_reward
+                xp_awarded = activity.xp_reward
+            sub.save()
+            if not MatchingSession.objects.filter(submission=sub).exclude(pk=session.pk).exists():
+                session.submission = sub
+            session.status = MatchingSession.STATUS_COMPLETED
+            session.completed_at = timezone.now()
+            session.save(update_fields=["status", "completed_at", "submission"])
+
+        _notify_faculty_for_student_work(
+            activity.faculty,
+            "Activity submitted",
+            f"{profile.user.get_full_name() or profile.user.username} completed {activity.title}.",
+            _faculty_subject_url("faculty_submissions", activity.subject),
+            "bi-file-earmark-check-fill",
+        )
+
+    if completed:
+        if xp_awarded:
+            message = f"All {total} pairs matched! You earned {xp_awarded} XP."
+        elif activity.xp_reward == 0:
+            message = f"All {total} pairs matched!"
+        else:
+            message = f"All {total} pairs matched! This activity is already complete."
+    else:
+        message = f"{score} of {total} pairs are correct. Try again."
+        session.lives_remaining = max(0, session.lives_remaining - 1)
+        if session.lives_remaining == 0:
+            session.status = MatchingSession.STATUS_FAILED
+        session.save(update_fields=["lives_remaining", "status"])
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "score": score,
+            "total": total,
+            "results": results,
+            "completed": completed,
+            "xp_awarded": xp_awarded,
+            "message": message,
+            "remaining_seconds": session.remaining_seconds(now),
+            "lives_remaining": session.lives_remaining,
+            "status": session.status,
+        }
+    )
 
 
 @login_required(login_url="student_login")
@@ -6063,6 +6523,19 @@ def faculty_activity_create(request):
     if not subject:
         messages.error(request, "Please choose a subject container first.")
         return _redirect_back(request, "faculty_activities")
+
+    matching_pairs = None
+    if activity_type == "MATCHING":
+        if getattr(subject, "strand", None) != STRAND_HUMSS:
+            messages.error(
+                request, "Matching type activities are available for HUMSS subjects only."
+            )
+            return _redirect_back(request, "faculty_activities")
+        matching_pairs, err = _parse_matching_pairs(request.POST)
+        if err:
+            messages.error(request, err)
+            return _redirect_back(request, "faculty_activities")
+
     year_level = subject.year_level
     xp_reward = int(request.POST.get("xp_reward") or 100)
     required_xp_to_unlock = int(request.POST.get("required_xp_to_unlock") or 0)
@@ -6078,7 +6551,7 @@ def faculty_activity_create(request):
         messages.error(request, "Please select at least one target section.")
         return _redirect_back(request, "faculty_activities")
 
-    if activity_type != "FILE_QUIZ" and not instructions:
+    if activity_type not in ("FILE_QUIZ", "MATCHING") and not instructions:
         messages.error(
             request, "Please add activity instructions before creating the activity."
         )
@@ -6091,6 +6564,9 @@ def faculty_activity_create(request):
         instructions=instructions,
         activity_type=activity_type,
         quiz_file=quiz_file if activity_type == "FILE_QUIZ" else None,
+        activity_config=(
+            {"version": 1, "pairs": matching_pairs} if matching_pairs else {}
+        ),
         target_year_level=year_level,
         subject=subject,
         academic_year=_resolve_content_academic_year(subject, request),
@@ -6151,6 +6627,25 @@ def faculty_activity_edit(request, activity_id):
     if subject:
         act.subject = subject
         act.target_year_level = subject.year_level
+
+    matching_pairs = None
+    if act.activity_type == "MATCHING":
+        strand = (
+            getattr(act.subject, "strand", None)
+            if act.subject_id
+            else get_request_working_strand(request)
+        )
+        if strand != STRAND_HUMSS:
+            messages.error(
+                request, "Matching type activities are available for HUMSS subjects only."
+            )
+            return _redirect_back(request, "faculty_activities")
+        matching_pairs, err = _parse_matching_pairs(request.POST)
+        if err:
+            messages.error(request, err)
+            return _redirect_back(request, "faculty_activities")
+        act.activity_config = {"version": 1, "pairs": matching_pairs}
+
     act.xp_reward = max(0, int(request.POST.get("xp_reward") or act.xp_reward))
     act.required_xp_to_unlock = int(
         request.POST.get("required_xp_to_unlock") or act.required_xp_to_unlock
@@ -6174,7 +6669,7 @@ def faculty_activity_edit(request, activity_id):
     if act.status == "ACTIVE" and not _activity_has_content(act):
         messages.error(
             request,
-            "Please add activity instructions or upload the required file before publishing.",
+            "Please add activity instructions, matching pairs, or upload the required file before publishing.",
         )
         return _redirect_back(request, "faculty_activities")
 
@@ -6223,7 +6718,7 @@ def faculty_activity_toggle(request, activity_id):
         if not _activity_has_content(act):
             messages.error(
                 request,
-                "Please add activity instructions or upload the required file before publishing.",
+                "Please add activity instructions, matching pairs, or upload the required file before publishing.",
             )
             return _redirect_back(request, "faculty_activities")
     act.status = "ACTIVE" if act.status == "DRAFT" else "DRAFT"

@@ -254,10 +254,27 @@
                       {{ submission_data.submission.updated_at|date:"M j, Y g:i A" }}
                     </p>
                   </div>
+                  {% if submission_data.submission.activity.activity_type == 'MATCHING' %}
+                  <span class="badge bg-primary rounded-pill px-3 py-2"><i class="bi bi-shuffle me-1"></i>{{ submission_data.submission.score }}/{{ submission_data.submission.max_score }}</span>
+                  {% else %}
                   <span class="badge bg-success rounded-pill px-3 py-2"><i class="bi bi-check2-circle me-1"></i>Submitted</span>
+                  {% endif %}
                 </div>
                 {% if submission_data.submission.response_text %}
                 <div class="bg-light rounded-3 p-3 small mb-2">{{ submission_data.submission.response_text|truncatechars:220 }}</div>
+                {% endif %}
+                {% if submission_data.submission.activity.activity_type == 'MATCHING' and submission_data.submission.answers_json.matches %}
+                <details class="small mb-2">
+                  <summary class="fw-bold text-primary">View matched pairs</summary>
+                  <ul class="list-unstyled mb-0 mt-2">
+                    {% for match in submission_data.submission.answers_json.matches %}
+                    <li class="d-flex align-items-start gap-2 mb-1">
+                      <i class="bi {% if match.correct %}bi-check-circle-fill text-success{% else %}bi-x-circle-fill text-danger{% endif %}"></i>
+                      <span><strong>{{ match.left }}</strong> &rarr; {{ match.right }}{% if not match.correct and match.chosen %} <span class="text-muted">(matched with: {{ match.chosen }})</span>{% endif %}</span>
+                    </li>
+                    {% endfor %}
+                  </ul>
+                </details>
                 {% endif %}
                 {% if submission_data.submission.submission_file %}
                 <a href="{{ submission_data.submission.submission_file.url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary rounded-pill">
