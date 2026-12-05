@@ -137,6 +137,26 @@ urlpatterns = [
         views.student_matching_session_reset,
         name="student_matching_session_reset",
     ),
+    path(
+        "student/quizzes/activities/<int:activity_id>/game/",
+        views.student_phaser_game_play,
+        name="student_phaser_game_play",
+    ),
+    path(
+        "student/quizzes/activities/<int:activity_id>/game/session/start/",
+        views.student_phaser_game_session_start,
+        name="student_phaser_game_session_start",
+    ),
+    path(
+        "student/quizzes/activities/<int:activity_id>/game/session/reset/",
+        views.student_phaser_game_session_reset,
+        name="student_phaser_game_session_reset",
+    ),
+    path(
+        "student/quizzes/activities/<int:activity_id>/game/submit/",
+        views.student_phaser_game_submit,
+        name="student_phaser_game_submit",
+    ),
     path("student/quizzes/<int:quiz_id>/take/", views.quiz_take, name="quiz_take"),
     path(
         "student/quizzes/<int:quiz_id>/session/sync/",

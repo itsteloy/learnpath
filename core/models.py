@@ -35,6 +35,10 @@ class StudentProfile(models.Model):
     ADMISSION_PENDING = "PENDING"
     ADMISSION_APPROVED = "APPROVED"
     ADMISSION_REJECTED = "REJECTED"
+    GENDER_CHOICES = [
+        ("Male", "Male"),
+        ("Female", "Female"),
+    ]
     ADMISSION_CHOICES = [
         (ADMISSION_PENDING, "Pending"),
         (ADMISSION_APPROVED, "Approved"),
@@ -45,6 +49,12 @@ class StudentProfile(models.Model):
         User, on_delete=models.CASCADE, related_name="student_profile"
     )
     middle_name = models.CharField(max_length=100, blank=True, default="")
+    gender = models.CharField(
+        max_length=6,
+        choices=GENDER_CHOICES,
+        blank=True,
+        default="",
+    )
     year_level = models.CharField(
         max_length=10, choices=[("11", "Grade 11"), ("12", "Grade 12")], default="12"
     )
@@ -860,6 +870,9 @@ class InteractiveActivity(models.Model):
         ("FILE_QUIZ", "File quiz"),
         ("OTHER", "Open response (text and/or file)"),
         ("MATCHING", "Matching type"),
+        ("WORD_SCRAMBLE", "Word Scramble"),
+        ("CATEGORIZATION", "Categorization"),
+        ("SCENARIO_CHALLENGE", "Scenario Challenge"),
     ]
 
     faculty = models.ForeignKey(
@@ -981,6 +994,52 @@ class MatchingSession(models.Model):
         null=True,
         blank=True,
         related_name="matching_session",
+    )
+
+    class Meta:
+        ordering = ["-started_at"]
+
+    def remaining_seconds(self, now=None):
+        now = now or timezone.now()
+        if self.status != self.STATUS_ACTIVE:
+            return 0
+        return max(0, int((self.ends_at - now).total_seconds()))
+
+
+class PhaserGameSession(models.Model):
+    STATUS_ACTIVE = "ACTIVE"
+    STATUS_COMPLETED = "COMPLETED"
+    STATUS_EXPIRED = "EXPIRED"
+    STATUS_FAILED = "FAILED"
+    STATUS_CHOICES = [
+        (STATUS_ACTIVE, "Active"),
+        (STATUS_COMPLETED, "Completed"),
+        (STATUS_EXPIRED, "Expired"),
+        (STATUS_FAILED, "Out of lives"),
+    ]
+
+    public_id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
+    student = models.ForeignKey(
+        StudentProfile, on_delete=models.CASCADE, related_name="phaser_game_sessions"
+    )
+    activity = models.ForeignKey(
+        InteractiveActivity,
+        on_delete=models.CASCADE,
+        related_name="phaser_game_sessions",
+    )
+    started_at = models.DateTimeField(auto_now_add=True)
+    ends_at = models.DateTimeField()
+    lives_remaining = models.PositiveIntegerField(default=5)
+    reset_used = models.BooleanField(default=False)
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=STATUS_ACTIVE)
+    attempt_number = models.PositiveIntegerField(default=1)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    submission = models.OneToOneField(
+        ActivitySubmission,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="phaser_game_session",
     )
 
     class Meta:

@@ -8,145 +8,188 @@
 {% block extra_css %}
 <style>
     .auth-card-register {
-        max-width: 820px;
+        max-width: 860px;
+        padding: 24px;
         text-align: left;
     }
 
     .auth-card-register .auth-title,
-    .auth-card-register > .mb-3:first-of-type,
-    .auth-card-register > p.text-muted.mb-4,
+    .auth-card-register > p.text-muted.mb-3,
     .auth-card-register .mt-4 {
         text-align: center;
     }
 
-    .auth-card-register .register-name-row .form-label {
-        align-items: flex-end;
-        display: flex;
-        font-size: 0.78rem;
+    .auth-card-register .form-label {
+        font-size: 0.76rem;
         letter-spacing: 0.02em;
         line-height: 1.25;
         margin-bottom: 0.35rem;
-        min-height: 2.5rem;
     }
 
-    .auth-card-register .register-name-row .form-control {
+    .auth-card-register .form-control,
+    .auth-card-register .form-select {
+        min-height: 42px;
         min-width: 0;
+        padding: 0.5rem 0.75rem;
         width: 100%;
     }
 
+    .register-section {
+        border: 0;
+        border-top: 1px solid #e8edf4;
+        margin: 0 0 0.75rem;
+        min-width: 0;
+        padding: 0.7rem 0 0;
+    }
+
+    .register-section:first-of-type {
+        border-top: 0;
+        padding-top: 0;
+    }
+
+    .register-section-title {
+        color: #27313d;
+        font-size: 0.86rem;
+        font-weight: 800;
+        margin: 0 0 0.6rem;
+    }
+
+    .auth-card-register .form-check {
+        margin-bottom: 0.75rem;
+    }
+
     @media (max-width: 767.98px) {
-        .auth-card-register .register-name-row .form-label {
-            min-height: auto;
+        .auth-card-register {
+            padding: 20px;
         }
     }
 </style>
 {% endblock %}
 
 {% block body %}
-<div class="auth-container">
+<div class="auth-container auth-container--register">
+    {% include 'core/partials/_auth_brand.html' %}
     <div class="auth-card auth-card-register student-border">
-
-        <div class="mb-3">
-            <i class="bi bi-person-plus-fill text-pink" style="font-size:3rem;"></i>
-        </div>
-        <h2 class="auth-title">REGISTER</h2>
-        <p class="text-muted mb-4">Create your student profile</p>
+        <h2 class="auth-title">STUDENT REGISTRATION</h2>
+        <p class="text-muted mb-3">Create your student profile</p>
 
         <form action="{% url 'student_register' %}" method="POST" id="student-register-form">
             {% csrf_token %}
 
-            <div class="mb-3">
-                <label for="reg-studentid" class="form-label">LRN NUMBER</label>
-                <input type="text" class="form-control" id="reg-studentid" name="student_id"
-                    placeholder="e.g. 123456789012" inputmode="numeric" pattern="[0-9]{12}" maxlength="12"
-                    title="LRN Number must be exactly 12 digits." autocomplete="username" required>
-            </div>
+            <section class="register-section" aria-labelledby="student-information-heading">
+                <h3 class="register-section-title" id="student-information-heading">Student information</h3>
+                <div class="mb-2">
+                    <label for="reg-studentid" class="form-label">LRN NUMBER</label>
+                    <input type="text" class="form-control" id="reg-studentid" name="student_id"
+                        placeholder="e.g. 123456789012" inputmode="numeric" pattern="[0-9]{12}" maxlength="12"
+                        title="LRN Number must be exactly 12 digits." autocomplete="username"
+                        value="{{ form_data.student_id|default:'' }}" required>
+                </div>
 
-            <div class="row g-3 register-name-row mb-3">
-                <div class="col-12 col-md-4">
-                    <label for="reg-firstname" class="form-label">FIRST NAME</label>
-                    <input type="text" class="form-control" id="reg-firstname" name="first_name"
-                        placeholder="First name" pattern="^[^0-9]+$"
-                        title="First name cannot contain numbers." autocomplete="given-name" required>
+                <div class="row g-2 mb-2">
+                    <div class="col-12 col-sm-6 col-lg-4">
+                        <label for="reg-firstname" class="form-label">FIRST NAME</label>
+                        <input type="text" class="form-control" id="reg-firstname" name="first_name"
+                            placeholder="First name" pattern="^[^0-9]+$"
+                            title="First name cannot contain numbers." autocomplete="given-name"
+                            value="{{ form_data.first_name|default:'' }}" required>
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-4">
+                        <label for="reg-middlename" class="form-label">MIDDLE NAME</label>
+                        <input type="text" class="form-control" id="reg-middlename" name="middle_name"
+                            placeholder="Optional" pattern="^[^0-9]*$"
+                            title="Middle name cannot contain numbers." autocomplete="additional-name"
+                            value="{{ form_data.middle_name|default:'' }}">
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-4">
+                        <label for="reg-lastname" class="form-label">LAST NAME</label>
+                        <input type="text" class="form-control" id="reg-lastname" name="last_name" placeholder="Last name"
+                            pattern="^[^0-9]+$" title="Last name cannot contain numbers." autocomplete="family-name"
+                            value="{{ form_data.last_name|default:'' }}" required>
+                    </div>
                 </div>
-                <div class="col-12 col-md-4">
-                    <label for="reg-middlename" class="form-label">MIDDLE NAME</label>
-                    <input type="text" class="form-control" id="reg-middlename" name="middle_name"
-                        placeholder="Optional" pattern="^[^0-9]*$"
-                        title="Middle name cannot contain numbers." autocomplete="additional-name">
-                </div>
-                <div class="col-12 col-md-4">
-                    <label for="reg-lastname" class="form-label">LAST NAME</label>
-                    <input type="text" class="form-control" id="reg-lastname" name="last_name" placeholder="Last name"
-                        pattern="^[^0-9]+$" title="Last name cannot contain numbers." autocomplete="family-name"
-                        required>
-                </div>
-            </div>
 
-            <div class="mb-3">
-                <label for="reg-email" class="form-label">EMAIL ADDRESS</label>
-                <input type="email" class="form-control" id="reg-email" name="email" placeholder="name@example.com"
-                    required>
-            </div>
+                <div class="row g-2">
+                    <div class="col-12 col-sm-6">
+                        <label for="reg-email" class="form-label">EMAIL ADDRESS</label>
+                        <input type="email" class="form-control" id="reg-email" name="email"
+                            placeholder="name@example.com" value="{{ form_data.email|default:'' }}" required>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label for="reg-gender" class="form-label">GENDER</label>
+                        <select class="form-select" id="reg-gender" name="gender" required>
+                            <option value="" {% if form_data.gender != "Male" and form_data.gender != "Female" %}selected{% endif %} disabled>Select gender</option>
+                            <option value="Male" {% if form_data.gender == "Male" %}selected{% endif %}>Male</option>
+                            <option value="Female" {% if form_data.gender == "Female" %}selected{% endif %}>Female</option>
+                        </select>
+                    </div>
+                </div>
+            </section>
 
-            <div class="row g-3 mb-3">
-                <div class="col-12">
-                    <label for="reg-strand" class="form-label">ACADEMIC STRAND</label>
-                    <select class="form-select" id="reg-strand" name="strand" required>
-                        <option value="" selected disabled>Select strand</option>
-                        <option value="HUMSS">HUMSS</option>
-                        <option value="STEM">STEM</option>
-                    </select>
+            <section class="register-section" aria-labelledby="academic-information-heading">
+                <h3 class="register-section-title" id="academic-information-heading">Academic information</h3>
+                <div class="row g-2">
+                    <div class="col-12">
+                        <label for="reg-strand" class="form-label">ACADEMIC STRAND</label>
+                        <select class="form-select" id="reg-strand" name="strand" required>
+                            <option value="" {% if form_data.strand != "HUMSS" and form_data.strand != "STEM" %}selected{% endif %} disabled>Select strand</option>
+                            <option value="HUMSS" {% if form_data.strand == "HUMSS" %}selected{% endif %}>HUMSS</option>
+                            <option value="STEM" {% if form_data.strand == "STEM" %}selected{% endif %}>STEM</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label for="reg-year" class="form-label">YEAR LEVEL</label>
+                        <select class="form-select" id="reg-year" name="year_level" required disabled
+                            data-initial-value="{{ form_data.year_level|default:'' }}">
+                            <option value="" selected>Select strand first</option>
+                            <option value="11" {% if form_data.year_level == "11" %}selected{% endif %}>Grade 11</option>
+                            <option value="12" {% if form_data.year_level == "12" %}selected{% endif %}>Grade 12</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label for="reg-section" class="form-label">SECTION</label>
+                        <select class="form-select" id="reg-section" name="section" required disabled
+                            data-initial-value="{{ form_data.section|default:'' }}">
+                            <option value="" selected>Select year level first</option>
+                        </select>
+                    </div>
                 </div>
-                <div class="col-12 col-md-6">
-                    <label for="reg-year" class="form-label">YEAR LEVEL</label>
-                    <select class="form-select" id="reg-year" name="year_level" required disabled>
-                        <option value="" selected>Select strand first</option>
-                        <option value="11">Grade 11</option>
-                        <option value="12">Grade 12</option>
-                    </select>
-                </div>
-                <div class="col-12 col-md-6">
-                    <label for="reg-section" class="form-label">SECTION</label>
-                    <select class="form-select" id="reg-section" name="section" required disabled>
-                        <option value="" selected>Select year level first</option>
-                    </select>
-                </div>
-            </div>
+            </section>
 
-            <!-- Password field with toggle -->
-            <div class="mb-3">
-                <label for="reg-password" class="form-label">PASSWORD</label>
-                <div class="position-relative">
-                    <input type="password" class="form-control pe-5" id="reg-password" name="password"
-                        placeholder="Choose a strong password" required>
-                    <button type="button"
-                        class="btn btn-link position-absolute top-50 end-0 translate-middle-y p-0 border-0"
-                        id="togglePasswordBtn" aria-label="Toggle password visibility">
-                        <img src="{% static 'core/img/hidden.png' %}" alt="Show password" class="toggle-pw-icon"
-                            height="20" style="padding-right: 10px;">
-                    </button>
+            <section class="register-section" aria-labelledby="account-information-heading">
+                <h3 class="register-section-title" id="account-information-heading">Account information</h3>
+                <div class="mb-2">
+                    <label for="reg-password" class="form-label">PASSWORD</label>
+                    <div class="position-relative">
+                        <input type="password" class="form-control pe-5" id="reg-password" name="password"
+                            placeholder="Choose a strong password" required>
+                        <button type="button"
+                            class="btn btn-link position-absolute top-50 end-0 translate-middle-y p-0 border-0"
+                            id="togglePasswordBtn" aria-label="Toggle password visibility">
+                            <img src="{% static 'core/img/hidden.png' %}" alt="Show password" class="toggle-pw-icon"
+                                height="20" style="padding-right: 10px;">
+                        </button>
+                    </div>
                 </div>
-            </div>
 
-            <!-- Confirm Password field with toggle -->
-            <div class="mb-3">
-                <label for="reg-confirm-password" class="form-label">CONFIRM PASSWORD</label>
-                <div class="position-relative">
-                    <input type="password" class="form-control pe-5" id="reg-confirm-password" name="confirm_password"
-                        placeholder="Re-enter your password" required>
-                    <button type="button"
-                        class="btn btn-link position-absolute top-50 end-0 translate-middle-y p-0 border-0"
-                        id="toggleConfirmPasswordBtn" aria-label="Toggle confirm password visibility">
-                        <img src="{% static 'core/img/hidden.png' %}" alt="Show confirm password" class="toggle-pw-icon"
-                            height="20" style="padding-right: 10px;">
-                    </button>
+                <div class="mb-2">
+                    <label for="reg-confirm-password" class="form-label">CONFIRM PASSWORD</label>
+                    <div class="position-relative">
+                        <input type="password" class="form-control pe-5" id="reg-confirm-password"
+                            name="confirm_password" placeholder="Re-enter your password" required>
+                        <button type="button"
+                            class="btn btn-link position-absolute top-50 end-0 translate-middle-y p-0 border-0"
+                            id="toggleConfirmPasswordBtn" aria-label="Toggle confirm password visibility">
+                            <img src="{% static 'core/img/hidden.png' %}" alt="Show confirm password"
+                                class="toggle-pw-icon" height="20" style="padding-right: 10px;">
+                        </button>
+                    </div>
                 </div>
-            </div>
+            </section>
 
-            <div class="form-check text-start mb-4">
+            <div class="form-check text-start">
                 <input class="form-check-input" type="checkbox" value="1" id="reg-privacy-agreement"
-                    name="privacy_agreement" required>
+                    name="privacy_agreement" {% if form_data.privacy_agreement %}checked{% endif %} required>
                 <label class="form-check-label small text-muted" for="reg-privacy-agreement">
                     I have read and agree to the data privacy agreement.
                 </label>
@@ -177,7 +220,7 @@
             <div class="modal-body text-start">
                 <p class="small text-muted">
                     By registering for a LDM Learn Path student account, you consent to the collection and use of your
-                    LRN number, name, email address, year level, section, and account credentials for student identity
+                    LRN number, name, email address, gender, year level, section, and account credentials for student identity
                     verification, registration review, account approval, and learning platform access.
                 </p>
                 <p class="small text-muted mb-0">
@@ -210,7 +253,7 @@
         const privacyModal = privacyModalNode && window.bootstrap
             ? new bootstrap.Modal(privacyModalNode)
             : null;
-        let privacyAccepted = false;
+        let privacyAccepted = privacyAgreement.checked;
         const sectionsByStrand = {
             "HUMSS": {
                 "11": ["ASSH", "STEM (SET)", "BAE"],
@@ -256,6 +299,25 @@
         strandSelect.addEventListener("change", onStrandChange);
         yearSelect.addEventListener("change", setSections);
         onStrandChange();
+        const initialYearLevel = yearSelect.dataset.initialValue;
+        const initialSection = sectionSelect.dataset.initialValue;
+        if (
+            initialYearLevel
+            && Array.from(yearSelect.options).some(function (option) {
+                return option.value === initialYearLevel;
+            })
+        ) {
+            yearSelect.value = initialYearLevel;
+            setSections();
+            if (
+                initialSection
+                && Array.from(sectionSelect.options).some(function (option) {
+                    return option.value === initialSection;
+                })
+            ) {
+                sectionSelect.value = initialSection;
+            }
+        }
 
         function setSubmitState() {
             privacyAgreement.checked = privacyAccepted;

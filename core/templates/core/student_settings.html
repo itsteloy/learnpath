@@ -129,6 +129,11 @@
                                id="email" name="email" value="{{ student_user.email|default:'' }}" required>
                     </div>
                     <div class="col-md-6">
+                        <label for="gender" class="form-label small fw-bold text-muted">Gender</label>
+                        <input type="text" class="form-control bg-light border-0 py-2"
+                               id="gender" value="{{ student_profile.gender|default:'—' }}" disabled>
+                    </div>
+                    <div class="col-md-6">
                         <label for="year-level" class="form-label small fw-bold text-muted">Year Level</label>
                         <input type="text" class="form-control bg-light border-0 py-2"
                                id="year-level" value="Grade {{ student_year_level|default:'12' }} Senior High" disabled>

@@ -1202,7 +1202,7 @@
         <div
           class="path-node activity {% if act.student_submission %}completed{% endif %} {% if act.is_locked %}locked{% endif %}">
           <i
-            class="bi {% if act.is_locked %}bi-lock-fill{% elif act.student_submission %}bi-check-lg{% elif act.activity_type == 'DRAWING' %}bi-brush-fill{% elif act.activity_type == 'CREATIVE_WRITING' %}bi-pencil-square{% elif act.activity_type == 'FILE_QUIZ' %}bi-file-earmark-pdf-fill{% elif act.activity_type == 'MATCHING' %}bi-shuffle{% else %}bi-star-fill{% endif %}"></i>
+            class="bi {% if act.is_locked %}bi-lock-fill{% elif act.student_submission %}bi-check-lg{% elif act.activity_type == 'DRAWING' %}bi-brush-fill{% elif act.activity_type == 'CREATIVE_WRITING' %}bi-pencil-square{% elif act.activity_type == 'FILE_QUIZ' %}bi-file-earmark-pdf-fill{% elif act.activity_type == 'MATCHING' %}bi-shuffle{% elif act.activity_type == 'WORD_SCRAMBLE' %}bi-fonts{% elif act.activity_type == 'CATEGORIZATION' %}bi-grid-3x3-gap-fill{% elif act.activity_type == 'SCENARIO_CHALLENGE' %}bi-signpost-split-fill{% else %}bi-star-fill{% endif %}"></i>
         </div>
         <span class="stop-number">{{ forloop.counter }}</span>
       </div>
@@ -1227,6 +1227,8 @@
           <span class="path-pill"><i class="bi bi-lightning-fill text-success"></i>{{ act.xp_reward }} XP</span>
           {% if act.activity_type == 'MATCHING' %}
           <span class="path-pill"><i class="bi bi-shuffle"></i>{{ act.matching_pair_count }} pairs</span>
+          {% elif act.activity_type == 'CATEGORIZATION' %}
+          <span class="path-pill"><i class="bi bi-grid-3x3-gap-fill"></i>{{ act.activity_config.items|length }} items · {{ act.activity_config.categories|length }} categories</span>
           {% endif %}
           {% if act.is_locked %}
           <span class="path-pill"><i class="bi bi-lock-fill"></i>Needs {{ act.required_xp_to_unlock }} XP</span>
@@ -1252,24 +1254,37 @@
         {% endif %}
 
         {% if not act.is_locked %}
-        {% if act.activity_type == 'MATCHING' %}
+        {% if act.activity_type == 'MATCHING' or act.activity_type == 'WORD_SCRAMBLE' or act.activity_type == 'CATEGORIZATION' or act.activity_type == 'SCENARIO_CHALLENGE' %}
               <div class="matching-launch-panel border rounded-4 p-3 bg-white">
                 <div class="d-flex align-items-center justify-content-between gap-3">
                   <div>
-                    <div class="small fw-bold text-uppercase text-muted">{{ act.matching_pair_count }} pairs</div>
+                    <div class="small fw-bold text-uppercase text-muted">
+                      {% if act.activity_type == 'MATCHING' %}{{ act.matching_pair_count }} pairs
+                      {% elif act.activity_type == 'WORD_SCRAMBLE' %}{% if act.activity_config.words %}Unscramble {{ act.activity_config.words|length }} words{% else %}Unscramble the hidden word{% endif %}
+                      {% elif act.activity_type == 'CATEGORIZATION' %}Sort {{ act.activity_config.items|length }} items into categories
+                      {% else %}Choose the best response to the scenario{% endif %}
+                    </div>
                     {% if act.student_submission %}
                     <div class="small text-success fw-bold mt-1">
                       <i class="bi bi-check-circle-fill me-1"></i>Completed: {{ act.student_submission.score }}/{{ act.student_submission.max_score }}
                     </div>
                     {% else %}
-                    <div class="small text-muted mt-1">Server-backed 10:00 mission with 5 lives</div>
+                    <div class="small text-muted mt-1">10-minute game · 5 lives · 1 reset</div>
                     {% endif %}
                   </div>
+                  {% if act.activity_type == 'MATCHING' %}
                   <a href="{% url 'student_activity_play' act.id %}" class="btn btn-pink rounded-pill fw-bold px-4">
                     {% if act.student_submission %}<i class="bi bi-arrow-repeat me-1"></i>Replay{% else %}<i class="bi bi-play-fill me-1"></i>Play Matching{% endif %}
                   </a>
+                  {% elif act.student_submission %}
+                  <span class="badge rounded-pill bg-success px-3 py-2">Submitted</span>
+                  {% else %}
+                  <a href="{% url 'student_phaser_game_play' act.id %}" class="btn btn-pink rounded-pill fw-bold px-4">
+                    <i class="bi bi-play-fill me-1"></i>Play Game
+                  </a>
+                  {% endif %}
                 </div>
-                {% if act.student_submission %}
+                {% if act.student_submission and act.activity_type == 'MATCHING' %}
                 <div class="small text-muted mt-2">Replay for practice — XP is only awarded once.</div>
                 {% endif %}
               </div>

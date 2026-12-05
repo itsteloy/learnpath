@@ -9,6 +9,10 @@
   const rightButtons = Array.from(arena.querySelectorAll('.matching-right'));
   const statusEl = arena.querySelector('[data-match-status]');
   const overlay = arena.querySelector('[data-match-overlay]');
+  const overlayTitle = arena.querySelector('[data-match-overlay-title]');
+  const overlayCopy = arena.querySelector('[data-match-overlay-copy]');
+  const submittedCopy = arena.querySelector('[data-match-submitted-copy]');
+  const returnBtn = arena.querySelector('[data-match-return]');
   const startBtn = arena.querySelector('[data-match-start]');
   const startError = arena.querySelector('[data-match-start-error]');
   const checkBtn = arena.querySelector('[data-match-check]');
@@ -214,17 +218,18 @@
     }, 1000);
   }
 
-  function lockMission(status) {
+  function lockMission(status, message) {
     locked = true;
     leftButtons.concat(rightButtons).forEach(button => button.classList.add('is-locked'));
     updateControls();
-    overlay.querySelector('h3').textContent = status === 'failed' ? 'Out of Lives' : status === 'expired' ? "Time's Up" : 'Mission Complete';
-    const startButton = overlay.querySelector('[data-match-start]');
-    startButton.textContent = status === 'completed' ? 'Play Again' : 'Try Again';
+    overlayTitle.textContent = status === 'failed' ? 'Out of Lives' : status === 'expired' ? "Time's Up" : 'Mission Complete';
+    startBtn.textContent = status === 'completed'
+      ? (config.dataset.completed === '1' ? 'Practice Again' : 'Play Again')
+      : 'Try Again';
     if (status === 'completed') {
-      overlay.querySelector('p').textContent = 'All pairs linked successfully!';
+      overlayCopy.textContent = message || 'All pairs linked successfully!';
     } else {
-      overlay.querySelector('p').textContent = status === 'failed' ? 'No lives remain for this attempt.' : 'The 10-minute timer has ended.';
+      overlayCopy.textContent = status === 'failed' ? 'No lives remain for this attempt.' : 'The 10-minute timer has ended.';
     }
     overlay.classList.add('is-visible');
   }
@@ -308,9 +313,22 @@
         right.classList.add(correct ? 'is-correct' : 'is-wrong');
       }
     });
-    if (data.completed) {
+    if (data.submitted) {
       if (timer) clearInterval(timer);
-      lockMission('completed');
+      locked = true;
+      active = false;
+      leftButtons.concat(rightButtons).forEach(button => button.classList.add('is-locked'));
+      overlayTitle.textContent = 'Answers submitted';
+      overlayCopy.classList.add('d-none');
+      submittedCopy.classList.remove('d-none');
+      startBtn.classList.add('d-none');
+      returnBtn.classList.remove('d-none');
+      overlay.classList.add('is-visible');
+      setStatus(data.message);
+    } else if (data.completed) {
+      if (timer) clearInterval(timer);
+      lockMission('completed', data.message);
+      setStatus(data.message);
     } else if (data.status === 'FAILED') {
       if (timer) clearInterval(timer);
       lockMission('failed');

@@ -1,0 +1,9 @@
+{
+  "name": "learnpath-game-assets",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Pinned frontend game dependencies for the Learn Path Django app.",
+  "dependencies": {
+    "phaser": "3.90.0"
+  }
+}

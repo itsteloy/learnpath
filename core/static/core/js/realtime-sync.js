@@ -3,6 +3,7 @@
   if (!config.stateUrl) return;
   if (document.getElementById('quiz-config')) return;
   if (document.getElementById('match-config')) return;
+  if (document.getElementById('phaser-config')) return;
 
   const POLL_VISIBLE_MS = 3000;
   const POLL_HIDDEN_MS = 15000;

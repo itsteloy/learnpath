@@ -231,7 +231,7 @@
               </div>
               <div class="col-md-6">
                 <label class="form-label fw-bold">ACTIVITY TYPE</label>
-                <select class="form-select activity-type-select" name="activity_type" data-quiz-file-target="edit-quiz-file-field-{{ act.id }}" data-matching-target="edit-matching-field-{{ act.id }}">
+                <select class="form-select activity-type-select" name="activity_type" data-activity-game-select data-quiz-file-target="edit-quiz-file-field-{{ act.id }}" data-matching-target="edit-matching-field-{{ act.id }}">
                   <option value="CREATIVE_WRITING" {% if act.activity_type == 'CREATIVE_WRITING' %}selected{% endif %}>Creative writing</option>
                   <option value="DRAWING" {% if act.activity_type == 'DRAWING' %}selected{% endif %}>Drawing / image upload</option>
                   <option value="FILE_QUIZ" {% if act.activity_type == 'FILE_QUIZ' %}selected{% endif %}>File quiz (PDF + answer upload)</option>
@@ -239,6 +239,9 @@
                   {% if working_strand == 'HUMSS' or act.activity_type == 'MATCHING' %}
                   <option value="MATCHING" {% if act.activity_type == 'MATCHING' %}selected{% endif %}>Matching type</option>
                   {% endif %}
+                  <option value="WORD_SCRAMBLE" {% if act.activity_type == 'WORD_SCRAMBLE' %}selected{% endif %}>Word Scramble (Phaser)</option>
+                  <option value="CATEGORIZATION" {% if act.activity_type == 'CATEGORIZATION' %}selected{% endif %}>Categorization (Phaser)</option>
+                  <option value="SCENARIO_CHALLENGE" {% if act.activity_type == 'SCENARIO_CHALLENGE' %}selected{% endif %}>Scenario Challenge (Phaser)</option>
                 </select>
               </div>
               <div class="col-md-6 activity-quiz-file-field" id="edit-quiz-file-field-{{ act.id }}">
@@ -279,6 +282,73 @@
                     <div class="col-2 d-grid"><button type="button" class="btn btn-outline-danger matching-remove-btn" title="Remove pair"><i class="bi bi-x-lg"></i></button></div>
                   </div>
                 </template>
+              </div>
+              <div class="col-12 activity-game-field activity-scramble-field" data-game-type="WORD_SCRAMBLE">
+                <label class="form-label fw-bold">WORD SCRAMBLE</label>
+                <div data-scramble-rows>
+                  {% for word in act.phaser_scramble_words %}
+                  <div class="row g-2 align-items-end scramble-word-row mb-2">
+                    <div class="col-md-4"><label class="form-label small">Answer word</label><input type="text" class="form-control" name="scramble_answer" maxlength="30" value="{{ word.answer }}" placeholder="Example: ecosystem"></div>
+                    <div class="col-md-7"><label class="form-label small">Hint (optional)</label><input type="text" class="form-control" name="scramble_hint" maxlength="200" value="{{ word.hint|default:'' }}" placeholder="A community of organisms and their environment"></div>
+                    <div class="col-md-1 d-grid"><button type="button" class="btn btn-outline-danger scramble-remove-btn" aria-label="Remove word"><i class="bi bi-x-lg"></i></button></div>
+                  </div>
+                  {% endfor %}
+                </div>
+                <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+                  <div class="form-text mb-0">Add 1–20 words. Each word may have its own hint.</div>
+                  <button type="button" class="btn btn-sm btn-outline-primary rounded-pill scramble-add-btn"><i class="bi bi-plus-lg me-1"></i>Add word</button>
+                </div>
+                <template class="scramble-word-template">
+                  <div class="row g-2 align-items-end scramble-word-row mb-2">
+                    <div class="col-md-4"><label class="form-label small">Answer word</label><input type="text" class="form-control" name="scramble_answer" maxlength="30" placeholder="Example: ecosystem"></div>
+                    <div class="col-md-7"><label class="form-label small">Hint (optional)</label><input type="text" class="form-control" name="scramble_hint" maxlength="200" placeholder="A community of organisms and their environment"></div>
+                    <div class="col-md-1 d-grid"><button type="button" class="btn btn-outline-danger scramble-remove-btn" aria-label="Remove word"><i class="bi bi-x-lg"></i></button></div>
+                  </div>
+                </template>
+              </div>
+              <div class="col-12 activity-game-field activity-category-field" data-game-type="CATEGORIZATION">
+                <label class="form-label fw-bold">CATEGORIZATION ITEMS</label>
+                <div class="row g-2 small text-muted fw-bold mb-1 px-1">
+                  <div class="col-5">ITEM</div><div class="col-5">CATEGORY</div><div class="col-2">REMOVE</div>
+                </div>
+                <div data-category-rows>
+                  {% for item in act.phaser_category_rows %}
+                  <div class="row g-2 align-items-center category-item-row mb-2">
+                    <div class="col-5"><input type="text" class="form-control" name="category_item" maxlength="160" value="{{ item.text }}" placeholder="e.g. Mango" aria-label="Item {{ forloop.counter }}"></div>
+                    <div class="col-5"><input type="text" class="form-control" name="category_category" maxlength="60" value="{{ item.category }}" placeholder="e.g. Fruit" aria-label="Category for item {{ forloop.counter }}"></div>
+                    <div class="col-2 d-grid"><button type="button" class="btn btn-outline-danger category-remove-btn" aria-label="Remove item {{ forloop.counter }}"><i class="bi bi-x-lg"></i></button></div>
+                  </div>
+                  {% endfor %}
+                </div>
+                <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+                  <div class="form-text mb-0">Add 4–20 items. Reuse category names to group items (2–6 categories).</div>
+                  <button type="button" class="btn btn-sm btn-outline-primary rounded-pill category-add-btn"><i class="bi bi-plus-lg me-1"></i>Add item</button>
+                </div>
+                <template class="category-item-template">
+                  <div class="row g-2 align-items-center category-item-row mb-2">
+                    <div class="col-5"><input type="text" class="form-control" name="category_item" maxlength="160" placeholder="e.g. Mango" aria-label="Item"></div>
+                    <div class="col-5"><input type="text" class="form-control" name="category_category" maxlength="60" placeholder="e.g. Fruit" aria-label="Category"></div>
+                    <div class="col-2 d-grid"><button type="button" class="btn btn-outline-danger category-remove-btn" aria-label="Remove item"><i class="bi bi-x-lg"></i></button></div>
+                  </div>
+                </template>
+              </div>
+              <div class="col-12 activity-game-field" data-game-type="SCENARIO_CHALLENGE">
+                <label class="form-label fw-bold">SCENARIO CHALLENGE</label>
+                <textarea class="form-control mb-2" name="scenario_text" rows="3" maxlength="2000" placeholder="Describe the scenario">{{ act.activity_config.scenario|default:'' }}</textarea>
+                <input type="text" class="form-control mb-2" name="scenario_question" maxlength="500" value="{{ act.activity_config.question|default:'' }}" placeholder="What should the student do?">
+                <div class="row g-2">
+                  <div class="col-md-6"><label class="form-label small">Option A</label><input type="text" class="form-control" name="scenario_option_a" maxlength="300" value="{{ act.phaser_options.A|default:'' }}"></div>
+                  <div class="col-md-6"><label class="form-label small">Option B</label><input type="text" class="form-control" name="scenario_option_b" maxlength="300" value="{{ act.phaser_options.B|default:'' }}"></div>
+                  <div class="col-md-6"><label class="form-label small">Option C (optional)</label><input type="text" class="form-control" name="scenario_option_c" maxlength="300" value="{{ act.phaser_options.C|default:'' }}"></div>
+                  <div class="col-md-6"><label class="form-label small">Option D (optional)</label><input type="text" class="form-control" name="scenario_option_d" maxlength="300" value="{{ act.phaser_options.D|default:'' }}"></div>
+                </div>
+                <label class="form-label small mt-2">Correct answer</label>
+                <select class="form-select" name="scenario_correct_option">
+                  <option value="A" {% if act.activity_config.correct_option == 'A' %}selected{% endif %}>Option A</option>
+                  <option value="B" {% if act.activity_config.correct_option == 'B' %}selected{% endif %}>Option B</option>
+                  <option value="C" {% if act.activity_config.correct_option == 'C' %}selected{% endif %}>Option C</option>
+                  <option value="D" {% if act.activity_config.correct_option == 'D' %}selected{% endif %}>Option D</option>
+                </select>
               </div>
               <div class="col-md-3">
                 <label class="form-label fw-bold">TARGET YEAR</label>
@@ -395,7 +465,7 @@
           </div>
           <div class="col-md-6">
             <label class="form-label fw-bold">ACTIVITY TYPE</label>
-            <select class="form-select activity-type-select" name="activity_type" data-quiz-file-target="create-quiz-file-field" data-matching-target="create-matching-field">
+            <select class="form-select activity-type-select" name="activity_type" data-activity-game-select data-quiz-file-target="create-quiz-file-field" data-matching-target="create-matching-field">
               <option value="CREATIVE_WRITING">Creative writing</option>
               <option value="DRAWING">Drawing / image upload</option>
               <option value="FILE_QUIZ">File quiz (PDF + answer upload)</option>
@@ -403,6 +473,9 @@
               {% if working_strand == 'HUMSS' %}
               <option value="MATCHING">Matching type</option>
               {% endif %}
+              <option value="WORD_SCRAMBLE">Word Scramble (Phaser)</option>
+              <option value="CATEGORIZATION">Categorization (Phaser)</option>
+              <option value="SCENARIO_CHALLENGE">Scenario Challenge (Phaser)</option>
             </select>
           </div>
           <div class="col-md-6 activity-quiz-file-field" id="create-quiz-file-field">
@@ -432,6 +505,69 @@
                 <div class="col-2 d-grid"><button type="button" class="btn btn-outline-danger matching-remove-btn" title="Remove pair"><i class="bi bi-x-lg"></i></button></div>
               </div>
             </template>
+          </div>
+          <div class="col-12 activity-game-field activity-scramble-field" data-game-type="WORD_SCRAMBLE">
+            <label class="form-label fw-bold">WORD SCRAMBLE</label>
+            <div data-scramble-rows>
+              <div class="row g-2 align-items-end scramble-word-row mb-2">
+                <div class="col-md-4"><label class="form-label small">Answer word</label><input type="text" class="form-control" name="scramble_answer" maxlength="30" placeholder="Example: ecosystem"></div>
+                <div class="col-md-7"><label class="form-label small">Hint (optional)</label><input type="text" class="form-control" name="scramble_hint" maxlength="200" placeholder="A community of organisms and their environment"></div>
+                <div class="col-md-1 d-grid"><button type="button" class="btn btn-outline-danger scramble-remove-btn" aria-label="Remove word"><i class="bi bi-x-lg"></i></button></div>
+              </div>
+            </div>
+            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+              <div class="form-text mb-0">Add 1–20 words. Each word may have its own hint.</div>
+              <button type="button" class="btn btn-sm btn-outline-primary rounded-pill scramble-add-btn"><i class="bi bi-plus-lg me-1"></i>Add word</button>
+            </div>
+            <template class="scramble-word-template">
+              <div class="row g-2 align-items-end scramble-word-row mb-2">
+                <div class="col-md-4"><label class="form-label small">Answer word</label><input type="text" class="form-control" name="scramble_answer" maxlength="30" placeholder="Example: ecosystem"></div>
+                <div class="col-md-7"><label class="form-label small">Hint (optional)</label><input type="text" class="form-control" name="scramble_hint" maxlength="200" placeholder="A community of organisms and their environment"></div>
+                <div class="col-md-1 d-grid"><button type="button" class="btn btn-outline-danger scramble-remove-btn" aria-label="Remove word"><i class="bi bi-x-lg"></i></button></div>
+              </div>
+            </template>
+          </div>
+          <div class="col-12 activity-game-field activity-category-field" data-game-type="CATEGORIZATION">
+            <label class="form-label fw-bold">CATEGORIZATION ITEMS</label>
+            <div class="row g-2 small text-muted fw-bold mb-1 px-1">
+              <div class="col-5">ITEM</div><div class="col-5">CATEGORY</div><div class="col-2">REMOVE</div>
+            </div>
+            <div data-category-rows>
+              {% for _ in "1234" %}
+              <div class="row g-2 align-items-center category-item-row mb-2">
+                <div class="col-5"><input type="text" class="form-control" name="category_item" maxlength="160" placeholder="e.g. Mango" aria-label="Item"></div>
+                <div class="col-5"><input type="text" class="form-control" name="category_category" maxlength="60" placeholder="e.g. Fruit" aria-label="Category"></div>
+                <div class="col-2 d-grid"><button type="button" class="btn btn-outline-danger category-remove-btn" aria-label="Remove item"><i class="bi bi-x-lg"></i></button></div>
+              </div>
+              {% endfor %}
+            </div>
+            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+              <div class="form-text mb-0">Add 4–20 items. Reuse category names to group items (2–6 categories).</div>
+              <button type="button" class="btn btn-sm btn-outline-primary rounded-pill category-add-btn"><i class="bi bi-plus-lg me-1"></i>Add item</button>
+            </div>
+            <template class="category-item-template">
+              <div class="row g-2 align-items-center category-item-row mb-2">
+                <div class="col-5"><input type="text" class="form-control" name="category_item" maxlength="160" placeholder="e.g. Mango" aria-label="Item"></div>
+                <div class="col-5"><input type="text" class="form-control" name="category_category" maxlength="60" placeholder="e.g. Fruit" aria-label="Category"></div>
+                <div class="col-2 d-grid"><button type="button" class="btn btn-outline-danger category-remove-btn" aria-label="Remove item"><i class="bi bi-x-lg"></i></button></div>
+              </div>
+            </template>
+          </div>
+          <div class="col-12 activity-game-field" data-game-type="SCENARIO_CHALLENGE">
+            <label class="form-label fw-bold">SCENARIO CHALLENGE</label>
+            <textarea class="form-control mb-2" name="scenario_text" rows="3" maxlength="2000" placeholder="Describe the scenario"></textarea>
+            <input type="text" class="form-control mb-2" name="scenario_question" maxlength="500" placeholder="What should the student do?">
+            <div class="row g-2">
+              <div class="col-md-6"><label class="form-label small">Option A</label><input type="text" class="form-control" name="scenario_option_a" maxlength="300"></div>
+              <div class="col-md-6"><label class="form-label small">Option B</label><input type="text" class="form-control" name="scenario_option_b" maxlength="300"></div>
+              <div class="col-md-6"><label class="form-label small">Option C (optional)</label><input type="text" class="form-control" name="scenario_option_c" maxlength="300"></div>
+              <div class="col-md-6"><label class="form-label small">Option D (optional)</label><input type="text" class="form-control" name="scenario_option_d" maxlength="300"></div>
+            </div>
+            <label class="form-label small mt-2">Correct answer</label>
+            <select class="form-select" name="scenario_correct_option">
+              <option value="A">Option A</option><option value="B">Option B</option>
+              <option value="C">Option C</option><option value="D">Option D</option>
+            </select>
           </div>
           <div class="col-md-3">
             <label class="form-label fw-bold">TARGET YEAR</label>
@@ -580,6 +716,108 @@ function bindMatchingFieldToggle(select) {
 document.querySelectorAll('.activity-type-select').forEach(bindActivityTypeToggle);
 document.querySelectorAll('.activity-matching-field').forEach(bindMatchingBuilder);
 document.querySelectorAll('.activity-type-select[data-matching-target]').forEach(bindMatchingFieldToggle);
+document.querySelectorAll('[data-activity-game-select]').forEach((select) => {
+  const form = select.closest('form');
+  if (!form) return;
+  const fields = Array.from(form.querySelectorAll('.activity-game-field'));
+  function syncGameFields() {
+    fields.forEach((field) => {
+      const active = field.dataset.gameType === select.value;
+      field.classList.toggle('d-none', !active);
+      field.querySelectorAll('input, textarea, select').forEach((control) => {
+        control.disabled = !active;
+      });
+    });
+  }
+  select.addEventListener('change', syncGameFields);
+  syncGameFields();
+});
+
+function bindScrambleBuilder(container) {
+  const rows = container.querySelector('[data-scramble-rows]');
+  const template = container.querySelector('template.scramble-word-template');
+  const addButton = container.querySelector('.scramble-add-btn');
+  const select = container.closest('form').querySelector('[data-activity-game-select]');
+  if (!rows || !template || !addButton || !select) return;
+
+  const maxWords = 20;
+  function syncScrambleInputs() {
+    const enabled = select.value === 'WORD_SCRAMBLE';
+    const wordRows = rows.querySelectorAll('.scramble-word-row');
+    rows.querySelectorAll('input').forEach((input) => { input.disabled = !enabled; });
+    rows.querySelectorAll('.scramble-remove-btn').forEach((button) => { button.disabled = !enabled; });
+    addButton.disabled = !enabled || wordRows.length >= maxWords;
+  }
+
+  addButton.addEventListener('click', () => {
+    if (rows.querySelectorAll('.scramble-word-row').length >= maxWords) return;
+    rows.appendChild(template.content.cloneNode(true));
+    syncScrambleInputs();
+  });
+
+  rows.addEventListener('click', (event) => {
+    const removeButton = event.target.closest('.scramble-remove-btn');
+    if (!removeButton) return;
+    const row = removeButton.closest('.scramble-word-row');
+    if (!row) return;
+    if (rows.querySelectorAll('.scramble-word-row').length <= 1) {
+      row.querySelectorAll('input').forEach((input) => { input.value = ''; });
+    } else {
+      row.remove();
+    }
+    syncScrambleInputs();
+  });
+
+  select.addEventListener('change', syncScrambleInputs);
+  syncScrambleInputs();
+}
+
+document.querySelectorAll('.activity-scramble-field').forEach(bindScrambleBuilder);
+
+function bindCategoryBuilder(container) {
+  const rows = container.querySelector('[data-category-rows]');
+  const template = container.querySelector('template.category-item-template');
+  const addButton = container.querySelector('.category-add-btn');
+  const form = container.closest('form');
+  const select = form && form.querySelector('[data-activity-game-select]');
+  if (!rows || !template || !addButton || !select) return;
+
+  const minRows = 4;
+  const maxRows = 20;
+  function syncCategoryInputs() {
+    const enabled = select.value === 'CATEGORIZATION';
+    const itemRows = rows.querySelectorAll('.category-item-row');
+    rows.querySelectorAll('input').forEach((input) => { input.disabled = !enabled; });
+    rows.querySelectorAll('.category-remove-btn').forEach((button) => {
+      button.disabled = !enabled || itemRows.length <= minRows;
+    });
+    addButton.disabled = !enabled || itemRows.length >= maxRows;
+  }
+
+  addButton.addEventListener('click', () => {
+    if (rows.querySelectorAll('.category-item-row').length >= maxRows) return;
+    rows.appendChild(template.content.cloneNode(true));
+    syncCategoryInputs();
+  });
+
+  rows.addEventListener('click', (event) => {
+    const removeButton = event.target.closest('.category-remove-btn');
+    if (!removeButton) return;
+    const row = removeButton.closest('.category-item-row');
+    if (!row) return;
+    if (rows.querySelectorAll('.category-item-row').length <= minRows) {
+      row.querySelectorAll('input').forEach((input) => { input.value = ''; });
+    } else {
+      row.remove();
+    }
+    syncCategoryInputs();
+  });
+
+  select.addEventListener('change', syncCategoryInputs);
+  syncCategoryInputs();
+}
+
+document.querySelectorAll('.activity-category-field').forEach(bindCategoryBuilder);
 
 function createSectionAssignmentManager(config) {
   const yearSelect = document.getElementById(config.yearSelectId);

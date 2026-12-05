@@ -255,6 +255,71 @@
         box-shadow: 0 12px 26px rgba(40, 49, 59, .06);
     }
 
+    .dashboard-stat-grid {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        margin-bottom: 20px;
+    }
+
+    .dashboard-stat {
+        border: 1px solid #eceef3;
+        border-radius: 14px;
+        min-height: 122px;
+        padding: 18px;
+    }
+
+    .dashboard-stat-value {
+        color: #27313d;
+        font-size: clamp(1.7rem, 3vw, 2.2rem);
+        font-weight: 900;
+        line-height: 1.1;
+        margin-top: 12px;
+    }
+
+    .dashboard-chart-grid {
+        display: grid;
+        gap: 18px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .dashboard-chart-card {
+        min-width: 0;
+        padding: 20px;
+    }
+
+    .dashboard-chart-card--wide {
+        grid-column: 1 / -1;
+    }
+
+    .dashboard-chart-wrap {
+        height: 320px;
+        position: relative;
+    }
+
+    .dashboard-chart-empty {
+        align-items: center;
+        color: #7b8794;
+        display: flex;
+        height: 100%;
+        justify-content: center;
+        text-align: center;
+    }
+
+    .dashboard-chart-empty[hidden] {
+        display: none !important;
+    }
+
+    .dashboard-data-note {
+        background: #f8f9ff;
+        border: 1px solid #e8ebf3;
+        border-radius: 12px;
+        color: #66727a;
+        font-size: .9rem;
+        margin-top: 18px;
+        padding: 14px 16px;
+    }
+
     .portal-label {
         color: #7b8794;
         font-size: .7rem;
@@ -300,26 +365,33 @@
     .student-master-table {
         table-layout: fixed;
         width: 100%;
+        min-width: 720px;
     }
 
     .student-master-table th:nth-child(1),
     .student-master-table td:nth-child(1) {
-        width: 24%;
+        width: 20%;
     }
 
     .student-master-table th:nth-child(2),
     .student-master-table td:nth-child(2) {
-        width: 24%;
+        width: 20%;
     }
 
     .student-master-table th:nth-child(3),
     .student-master-table td:nth-child(3) {
-        width: 24%;
+        width: 20%;
     }
 
     .student-master-table th:nth-child(4),
     .student-master-table td:nth-child(4) {
-        width: 28%;
+        width: 24%;
+    }
+
+    .student-master-table th:nth-child(5),
+    .student-master-table td:nth-child(5) {
+        white-space: nowrap;
+        width: 16%;
     }
 
     .student-master-table th,
@@ -662,6 +734,14 @@
         .report-toolbar {
             grid-template-columns: 1fr;
         }
+
+        .dashboard-chart-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .dashboard-chart-card--wide {
+            grid-column: auto;
+        }
     }
 
     @media (max-width: 575.98px) {
@@ -680,8 +760,13 @@
             <span class="admin-realm">ADMIN PORTAL</span>
         </div>
         <div class="nav flex-column admin-nav" id="adminPortalTabs" role="tablist" aria-orientation="vertical">
-            <button class="nav-link active" id="admission-tab" data-bs-toggle="pill" data-bs-target="#admission-pane"
-                type="button" role="tab" aria-controls="admission-pane" aria-selected="true">
+            <button class="nav-link active" id="dashboard-tab" data-bs-toggle="pill" data-bs-target="#dashboard-pane"
+                type="button" role="tab" aria-controls="dashboard-pane" aria-selected="true">
+                <i class="bi bi-speedometer2"></i>
+                <span>Dashboard</span>
+            </button>
+            <button class="nav-link" id="admission-tab" data-bs-toggle="pill" data-bs-target="#admission-pane"
+                type="button" role="tab" aria-controls="admission-pane" aria-selected="false">
                 <i class="bi bi-person-check"></i>
                 <span>Manage Admission</span>
             </button>
@@ -731,17 +816,6 @@
                         <option value="{{ ay.id }}" {% if current_academic_year and current_academic_year.id == ay.id %}selected{% endif %} {% if not ay.is_active %}disabled{% endif %}>
                             {{ ay.label }}{% if ay.is_active %} (school active){% else %} (inactive){% endif %}
                         </option>
-                        {% endfor %}
-                    </select>
-                </form>
-                <form method="POST" action="{% url 'select_working_strand' %}" class="d-flex align-items-center gap-2 mb-0">
-                    {% csrf_token %}
-                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                    <label for="admin-strand-select" class="small text-muted mb-0 text-nowrap">Strand</label>
-                    <select id="admin-strand-select" name="strand" class="form-select form-select-sm"
-                            style="min-width: 110px;" onchange="this.form.submit()" aria-label="Select working strand">
-                        {% for value, label in strand_choices %}
-                        <option value="{{ value }}" {% if working_strand == value %}selected{% endif %}>{{ label }}</option>
                         {% endfor %}
                     </select>
                 </form>
@@ -799,7 +873,88 @@
             </div>
         </header>
         <div class="tab-content">
-            <section class="tab-pane fade show active" id="admission-pane" role="tabpanel"
+            <section class="tab-pane fade show active" id="dashboard-pane" role="tabpanel"
+                aria-labelledby="dashboard-tab" tabindex="0">
+                <div class="d-flex align-items-start justify-content-between flex-wrap gap-3 mb-3">
+                    <div>
+                        <div class="portal-label">Student analytics</div>
+                        <h2 class="h4 fw-bold mb-1">Dashboard Overview</h2>
+                        <p class="text-muted mb-0">Population summaries from approved student masterlist records.</p>
+                    </div>
+                    <span class="badge bg-light text-dark border rounded-pill px-3 py-2">
+                        {{ dashboard_analytics.total }} approved student{{ dashboard_analytics.total|pluralize }}
+                    </span>
+                </div>
+
+                <div class="dashboard-stat-grid">
+                    <article class="dashboard-stat portal-card">
+                        <div class="portal-label">Total Approved Students</div>
+                        <div class="dashboard-stat-value">{{ dashboard_analytics.total }}</div>
+                    </article>
+                    <article class="dashboard-stat portal-card">
+                        <div class="portal-label">Male Students</div>
+                        <div class="dashboard-stat-value">{{ dashboard_analytics.male_students }}</div>
+                    </article>
+                    <article class="dashboard-stat portal-card">
+                        <div class="portal-label">Female Students</div>
+                        <div class="dashboard-stat-value">{{ dashboard_analytics.female_students }}</div>
+                    </article>
+                    <article class="dashboard-stat portal-card">
+                        <div class="portal-label">Grade 11 Students</div>
+                        <div class="dashboard-stat-value">{{ dashboard_analytics.grade.values.0 }}</div>
+                    </article>
+                    <article class="dashboard-stat portal-card">
+                        <div class="portal-label">Grade 12 Students</div>
+                        <div class="dashboard-stat-value">{{ dashboard_analytics.grade.values.1 }}</div>
+                    </article>
+                    <article class="dashboard-stat portal-card">
+                        <div class="portal-label">Assigned Sections</div>
+                        <div class="dashboard-stat-value">{{ dashboard_analytics.assigned_sections }}</div>
+                    </article>
+                </div>
+
+                {{ dashboard_analytics|json_script:"admin-dashboard-data" }}
+                <div class="dashboard-chart-grid">
+                    <article class="portal-card dashboard-chart-card">
+                        <div class="portal-label">Gender distribution</div>
+                        <h3 class="h6 fw-bold mb-3">Students by Gender</h3>
+                        <div class="dashboard-chart-wrap">
+                            <canvas id="dashboard-gender-chart" aria-label="Approved students by gender"></canvas>
+                            <div class="dashboard-chart-empty" id="dashboard-gender-empty" hidden></div>
+                        </div>
+                    </article>
+                    <article class="portal-card dashboard-chart-card">
+                        <div class="portal-label">Grade-level distribution</div>
+                        <h3 class="h6 fw-bold mb-3">Students by Grade Level</h3>
+                        <div class="dashboard-chart-wrap">
+                            <canvas id="dashboard-grade-chart" aria-label="Approved students by grade level"></canvas>
+                            <div class="dashboard-chart-empty" id="dashboard-grade-empty" hidden></div>
+                        </div>
+                    </article>
+                    <article class="portal-card dashboard-chart-card">
+                        <div class="portal-label">Program distribution</div>
+                        <h3 class="h6 fw-bold mb-3">Students by Strand</h3>
+                        <div class="dashboard-chart-wrap">
+                            <canvas id="dashboard-strand-chart" aria-label="Approved students by strand"></canvas>
+                            <div class="dashboard-chart-empty" id="dashboard-strand-empty" hidden></div>
+                        </div>
+                    </article>
+                    <article class="portal-card dashboard-chart-card dashboard-chart-card--wide">
+                        <div class="portal-label">Section distribution</div>
+                        <h3 class="h6 fw-bold mb-3">Students by Section</h3>
+                        <div class="dashboard-chart-wrap" id="dashboard-section-chart-wrap">
+                            <canvas id="dashboard-section-chart" aria-label="Approved students by section"></canvas>
+                            <div class="dashboard-chart-empty" id="dashboard-section-empty" hidden></div>
+                        </div>
+                    </article>
+                </div>
+                <div class="dashboard-data-note">
+                    <i class="bi bi-info-circle me-1"></i>
+                    Age analytics are unavailable because date of birth is not stored in the current student masterlist. Older student records without a gender value appear as "Not provided" in the gender chart.
+                </div>
+            </section>
+
+            <section class="tab-pane fade" id="admission-pane" role="tabpanel"
                 aria-labelledby="admission-tab" tabindex="0">
                 <div class="portal-card p-4">
                     <div class="d-flex align-items-start justify-content-between gap-3 flex-column flex-md-row mb-3">
@@ -826,6 +981,7 @@
                                     </h3>
                                     <div class="admission-card-meta">
                                         <span><i class="bi bi-person-badge"></i> {{ profile.user.username }}</span>
+                                        <span><i class="bi bi-person-vcard"></i> {{ profile.gender|default:"Not provided" }}</span>
                                         <span><i class="bi bi-diagram-3"></i> {{ profile.strand }}</span>
                                         <span><i class="bi bi-mortarboard"></i> Grade {{ profile.year_level }}</span>
                                         <span><i class="bi bi-people"></i> {% if profile.section %}{{ profile.section.name }}{% else %}No section{% endif %}</span>
@@ -906,7 +1062,7 @@
                                 type="search"
                                 class="form-control"
                                 id="approved-students-search"
-                                placeholder="Search approved students (name, LRN, grade, section)"
+                                placeholder="Search approved students (name, LRN, gender, grade, section)"
                                 aria-label="Search approved students"
                             >
                         </div>
@@ -919,6 +1075,7 @@
                                     <th>First Name</th>
                                     <th>Middle Name</th>
                                     <th>ID</th>
+                                    <th>Gender</th>
                                     <th>Strand</th>
                                     <th>Grade Level</th>
                                     <th>Section</th>
@@ -927,18 +1084,19 @@
                             <tbody>
                                 {% for profile in approved_students %}
                                 <tr class="approved-student-row"
-                                    data-search="{{ profile.user.last_name|default:''|lower }} {{ profile.user.first_name|default:''|lower }} {{ profile.middle_name|default:''|lower }} {{ profile.user.username|default:''|lower }} {{ profile.strand|default:''|lower }} grade {{ profile.year_level|default:''|lower }} {{ profile.section|default:''|lower }}">
+                                    data-search="{{ profile.user.last_name|default:''|lower }} {{ profile.user.first_name|default:''|lower }} {{ profile.middle_name|default:''|lower }} {{ profile.user.username|default:''|lower }} {{ profile.gender|default:''|lower }} {{ profile.strand|default:''|lower }} grade {{ profile.year_level|default:''|lower }} {{ profile.section|default:''|lower }}">
                                     <td class="fw-bold">{{ profile.user.last_name|default:"—" }}</td>
                                     <td>{{ profile.user.first_name|default:"—" }}</td>
                                     <td>{{ profile.middle_name|default:"—" }}</td>
                                     <td>{{ profile.user.username }}</td>
+                                    <td>{{ profile.gender|default:"—" }}</td>
                                     <td>{{ profile.strand }}</td>
                                     <td>Grade {{ profile.year_level }}</td>
                                     <td>{{ profile.section }}</td>
                                 </tr>
                                 {% empty %}
                                 <tr id="approved-empty-row">
-                                    <td colspan="7" class="text-center text-muted py-4">No approved students found.</td>
+                                    <td colspan="8" class="text-center text-muted py-4">No approved students found.</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -1026,11 +1184,10 @@
 
             <script>
                 document.addEventListener('DOMContentLoaded', function () {
-                    const savedTab = localStorage.getItem('adminPortalActiveTab');
                     const reportParams = new URLSearchParams(window.location.search);
                     const hasReportFilters = reportParams.has('report_grade') || reportParams.has('report_section');
                     const hashTab = window.location.hash && document.querySelector(window.location.hash) ? window.location.hash : '';
-                    const preferredTab = hasReportFilters ? '#report-pane' : (hashTab || savedTab);
+                    const preferredTab = hasReportFilters ? '#report-pane' : hashTab;
                     const activeTabButton = preferredTab ? document.querySelector(`[data-bs-target="${preferredTab}"]`) : null;
                     if (activeTabButton && window.bootstrap) {
                         bootstrap.Tab.getOrCreateInstance(activeTabButton).show();
@@ -1063,14 +1220,8 @@
                         applyApprovedSearch();
                     }
 
-                    const reportFilterForm = document.getElementById('admin-report-filter-form');
                     const reportGradeFilter = document.getElementById('report-grade-filter');
                     const reportSectionFilter = document.getElementById('report-section-filter');
-                    if (reportFilterForm) {
-                        reportFilterForm.addEventListener('submit', function () {
-                            localStorage.setItem('adminPortalActiveTab', '#report-pane');
-                        });
-                    }
                     if (reportGradeFilter && reportSectionFilter) {
                         function syncReportSetOptions() {
                             const selectedGrade = reportGradeFilter.value;
@@ -1187,12 +1338,6 @@
                             });
                         });
                     }
-
-                    document.querySelectorAll('#adminPortalTabs [data-bs-toggle="pill"]').forEach(tabButton => {
-                        tabButton.addEventListener('shown.bs.tab', event => {
-                            localStorage.setItem('adminPortalActiveTab', event.target.dataset.bsTarget);
-                        });
-                    });
 
                     const gradeFilter = document.getElementById('section-grade-filter');
                     const sectionDropdown = document.getElementById('section-choice-dropdown');
@@ -1351,6 +1496,7 @@
                                         <th>First Name</th>
                                         <th>Middle Name</th>
                                         <th>LRN</th>
+                                        <th>Gender</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -1360,10 +1506,11 @@
                                         <td>{{ profile.user.first_name|default:"—" }}</td>
                                         <td>{{ profile.middle_name|default:"—" }}</td>
                                         <td>{{ profile.user.username }}</td>
+                                        <td>{{ profile.gender|default:"—" }}</td>
                                     </tr>
                                     {% empty %}
                                     <tr>
-                                        <td colspan="4" class="text-center text-muted py-4">No students in this section.</td>
+                                        <td colspan="5" class="text-center text-muted py-4">No students in this section.</td>
                                     </tr>
                                     {% endfor %}
                                 </tbody>
@@ -1405,6 +1552,7 @@
                                         <th>First Name</th>
                                         <th>Middle Name</th>
                                         <th>LRN</th>
+                                        <th>Gender</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -1414,10 +1562,11 @@
                                         <td>{{ profile.user.first_name|default:"—" }}</td>
                                         <td>{{ profile.middle_name|default:"—" }}</td>
                                         <td>{{ profile.user.username }}</td>
+                                        <td>{{ profile.gender|default:"—" }}</td>
                                     </tr>
                                     {% empty %}
                                     <tr>
-                                        <td colspan="4" class="text-center text-muted py-4">No students in this section.</td>
+                                        <td colspan="5" class="text-center text-muted py-4">No students in this section.</td>
                                     </tr>
                                     {% endfor %}
                                 </tbody>
@@ -1894,4 +2043,134 @@
 {% url 'admin_portal_login' as admin_login_url %}
 {% url 'admin_portal' as admin_dashboard_url %}
 {% include 'core/partials/_auth_history_guard.html' with login_url=admin_login_url dashboard_url=admin_dashboard_url %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+    (function () {
+        const dataNode = document.getElementById('admin-dashboard-data');
+        if (!dataNode) return;
+
+        const data = JSON.parse(dataNode.textContent);
+        const chartDefinitions = [
+            {
+                canvasId: 'dashboard-gender-chart',
+                emptyId: 'dashboard-gender-empty',
+                labels: data.gender.labels,
+                values: data.gender.values,
+                type: 'doughnut',
+                legendPosition: 'bottom'
+            },
+            {
+                canvasId: 'dashboard-grade-chart',
+                emptyId: 'dashboard-grade-empty',
+                labels: data.grade.labels,
+                values: data.grade.values,
+                type: 'bar',
+                scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+            },
+            {
+                canvasId: 'dashboard-section-chart',
+                emptyId: 'dashboard-section-empty',
+                labels: data.sections.labels,
+                values: data.sections.values,
+                type: 'bar',
+                indexAxis: 'y',
+                scales: { x: { beginAtZero: true, ticks: { precision: 0 } } }
+            },
+            {
+                canvasId: 'dashboard-strand-chart',
+                emptyId: 'dashboard-strand-empty',
+                labels: data.strands.labels,
+                values: data.strands.values,
+                type: 'doughnut',
+                legendPosition: 'bottom'
+            }
+        ];
+        const palette = ['#d4af37', '#e88eae', '#78a6d8', '#79b89a', '#b69ad8', '#edaa6c'];
+
+        if (data.total === 0 || typeof Chart === 'undefined') {
+            const message = data.total === 0
+                ? 'No approved student records are available yet.'
+                : 'Charts could not be loaded. Please refresh the dashboard.';
+            chartDefinitions.forEach(function (definition) {
+                const canvas = document.getElementById(definition.canvasId);
+                const empty = document.getElementById(definition.emptyId);
+                if (canvas) canvas.hidden = true;
+                if (empty) {
+                    empty.textContent = message;
+                    empty.hidden = false;
+                }
+            });
+            return;
+        }
+
+        const sectionChartWrap = document.getElementById('dashboard-section-chart-wrap');
+        if (sectionChartWrap) {
+            sectionChartWrap.style.height = Math.min(720, Math.max(320, data.sections.labels.length * 36)) + 'px';
+        }
+
+        chartDefinitions.forEach(function (definition) {
+            const canvas = document.getElementById(definition.canvasId);
+            if (!canvas || !definition.values.length) {
+                const empty = document.getElementById(definition.emptyId);
+                if (canvas) canvas.hidden = true;
+                if (empty) {
+                    empty.textContent = 'No student information is available for this chart.';
+                    empty.hidden = false;
+                }
+                return;
+            }
+
+            const dataset = {
+                data: definition.values,
+                backgroundColor: definition.values.map(function (_, index) {
+                    return palette[index % palette.length];
+                }),
+                borderWidth: definition.type === 'doughnut' ? 2 : 0,
+                borderColor: '#ffffff',
+                borderRadius: definition.type === 'bar' ? 6 : 0,
+                maxBarThickness: 38
+            };
+            const options = {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: false,
+                plugins: {
+                    legend: { display: definition.type === 'doughnut', position: 'bottom' },
+                    tooltip: {
+                        callbacks: {
+                            label: function (context) {
+                                const count = definition.type === 'doughnut'
+                                    ? context.parsed
+                                    : (definition.indexAxis === 'y' ? context.parsed.x : context.parsed.y);
+                                const total = context.dataset.data.reduce(function (sum, value) {
+                                    return sum + Number(value);
+                                }, 0);
+                                const percentage = total ? (Number(count) / total * 100).toFixed(1) : '0.0';
+                                return context.label + ': ' + count + ' students (' + percentage + '%)';
+                            }
+                        }
+                    }
+                }
+            };
+            if (definition.indexAxis) options.indexAxis = definition.indexAxis;
+            if (definition.scales) options.scales = definition.scales;
+            if (definition.legendPosition) options.plugins.legend.position = definition.legendPosition;
+            if (definition.type === 'bar') {
+                options.plugins.legend.display = false;
+            }
+
+            new Chart(canvas, {
+                type: definition.type,
+                data: {
+                    labels: definition.labels,
+                    datasets: [dataset]
+                },
+                options: options
+            });
+        });
+    })();
+</script>
 {% endblock %}

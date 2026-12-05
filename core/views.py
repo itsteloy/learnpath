@@ -27,7 +27,7 @@ from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_GET, require_POST
 from django.views.decorators.cache import never_cache
 from django.db import models, transaction
-from django.db.models import Q, Sum
+from django.db.models import Count, Q, Sum
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.mail import BadHeaderError
@@ -64,6 +64,7 @@ from core.models import (
     InteractiveActivity,
     ActivitySubmission,
     MatchingSession,
+    PhaserGameSession,
     Notification,
     STRAND_CHOICES,
     STRAND_HUMSS,
@@ -84,9 +85,39 @@ MATCHING_LEFT_MAX_LEN = 200
 MATCHING_RIGHT_MAX_LEN = 300
 MATCHING_DEFAULT_TIME_LIMIT_SECONDS = 600
 MATCHING_DEFAULT_LIVES = 5
+WORD_SCRAMBLE_MAX_WORDS = 20
+PHASER_ACTIVITY_TYPES = (
+    "WORD_SCRAMBLE",
+    "CATEGORIZATION",
+    "SCENARIO_CHALLENGE",
+)
 LESSON_DOCUMENT_MIN_VIEW_SECONDS = 60
 SESSION_ACADEMIC_YEAR_KEY = "selected_academic_year_id"
 SESSION_WORKING_STRAND_KEY = "selected_working_strand"
+
+
+def _is_restricted_faculty_strand_user(user):
+    return bool(
+        user
+        and user.is_authenticated
+        and user.is_faculty
+        and not user.is_superuser
+    )
+
+
+def _faculty_assigned_strands(user):
+    if not user or not user.is_authenticated:
+        return []
+    assigned_strands = set(
+        Section.objects.filter(
+            Q(adviser__user=user) | Q(subject_teachers__user=user)
+        )
+        .values_list("strand", flat=True)
+        .distinct()
+    )
+    return [
+        value for value, _label in STRAND_CHOICES if value in assigned_strands
+    ]
 
 
 def get_active_academic_year():
@@ -196,7 +227,7 @@ def get_request_working_strand(request):
     ):
         try:
             strand = user.student_profile.strand
-            if strand in (STRAND_HUMSS, STRAND_STEM):
+            if strand in {value for value, _label in STRAND_CHOICES}:
                 return strand
         except StudentProfile.DoesNotExist:
             pass
@@ -208,14 +239,25 @@ def get_request_working_strand(request):
         and (getattr(user, "is_faculty", False) or user.is_staff or user.is_superuser)
     )
     if can_override:
+        if _is_restricted_faculty_strand_user(user):
+            available_strands = _faculty_assigned_strands(user)
+            selected = request.session.get(SESSION_WORKING_STRAND_KEY)
+            if selected in available_strands:
+                return selected
+            if available_strands:
+                request.session[SESSION_WORKING_STRAND_KEY] = available_strands[0]
+                return available_strands[0]
+            request.session.pop(SESSION_WORKING_STRAND_KEY, None)
+            return ""
+
         selected = request.session.get(SESSION_WORKING_STRAND_KEY)
-        if selected in (STRAND_HUMSS, STRAND_STEM):
+        if selected in {value for value, _label in STRAND_CHOICES}:
             return selected
     return STRAND_HUMSS
 
 
 def set_request_working_strand(request, strand):
-    if strand not in (STRAND_HUMSS, STRAND_STEM):
+    if strand not in {value for value, _label in STRAND_CHOICES}:
         return None
     request.session[SESSION_WORKING_STRAND_KEY] = strand
     return strand
@@ -223,8 +265,13 @@ def set_request_working_strand(request, strand):
 
 def _working_strand_context(request):
     current = get_request_working_strand(request)
+    if _is_restricted_faculty_strand_user(request.user):
+        available_strands = _faculty_assigned_strands(request.user)
+    else:
+        available_strands = [value for value, _label in STRAND_CHOICES]
     return {
         "strand_choices": STRAND_CHOICES,
+        "available_working_strands": available_strands,
         "working_strand": current,
         "current_working_strand": current,
     }
@@ -240,11 +287,22 @@ def select_working_strand(request):
         messages.error(request, "You cannot change the working strand.")
         return redirect(_safe_redirect_target(request))
 
-    strand = set_request_working_strand(request, request.POST.get("strand"))
-    if not strand:
+    strand = (request.POST.get("strand") or "").strip()
+    valid_strands = {value for value, _label in STRAND_CHOICES}
+    if strand not in valid_strands:
         messages.error(request, "Selected strand was not found.")
+    elif (
+        _is_restricted_faculty_strand_user(user)
+        and strand not in _faculty_assigned_strands(user)
+    ):
+        messages.error(
+            request,
+            "No active class assignment is available for that strand.",
+        )
     else:
-        messages.success(request, f"Working strand set to {strand}.")
+        selected_strand = set_request_working_strand(request, strand)
+        if selected_strand:
+            messages.success(request, f"Working strand set to {selected_strand}.")
 
     fallback = "faculty_dashboard"
     if user.is_staff or user.is_superuser:
@@ -1111,7 +1169,7 @@ def _get_selected_faculty_target_sections(fp, section_ids, year_level, strand=No
 
 
 def _curriculum_subjects_for_faculty(fp, academic_year=None, strand=None):
-    if not fp:
+    if not fp or strand not in {value for value, _label in STRAND_CHOICES}:
         return SubjectContainer.objects.none()
     if academic_year is None:
         academic_year = get_active_academic_year()
@@ -1123,9 +1181,7 @@ def _curriculum_subjects_for_faculty(fp, academic_year=None, strand=None):
     )
     if academic_year is not None:
         qs = qs.filter(academic_year=academic_year)
-    if strand in (STRAND_HUMSS, STRAND_STEM):
-        qs = qs.filter(strand=strand)
-    return qs
+    return qs.filter(strand=strand)
 
 
 def _curriculum_subjects_for_student(profile, academic_year=None):
@@ -1347,11 +1403,201 @@ def _matching_settings(activity):
     return time_limit, lives
 
 
+def _parse_word_scramble_config(post_data):
+    if hasattr(post_data, "getlist"):
+        answers = post_data.getlist("scramble_answer")
+        hints = post_data.getlist("scramble_hint")
+    else:
+        answers = post_data.get("scramble_answer") or []
+        hints = post_data.get("scramble_hint") or []
+        answers = answers if isinstance(answers, list) else [answers]
+        hints = hints if isinstance(hints, list) else [hints]
+
+    if max(len(answers), len(hints)) > WORD_SCRAMBLE_MAX_WORDS:
+        return None, f"Add no more than {WORD_SCRAMBLE_MAX_WORDS} words."
+
+    words = []
+    for index in range(max(len(answers), len(hints))):
+        answer = (answers[index] if index < len(answers) else "").strip()
+        hint = (hints[index] if index < len(hints) else "").strip()
+        if not answer and not hint:
+            continue
+        if not answer.isalpha() or not 2 <= len(answer) <= 30:
+            return None, "Each Word Scramble answer must be one word with 2 to 30 letters."
+        if len(hint) > 200:
+            return None, "Each Word Scramble hint must be 200 characters or fewer."
+        words.append({
+            "id": uuid.uuid4().hex,
+            "answer": answer,
+            "hint": hint,
+        })
+
+    if not words:
+        return None, "Add at least one Word Scramble answer."
+    return {"version": 1, "words": words}, None
+
+
+def _word_scramble_entries(config):
+    raw_words = config.get("words")
+    if isinstance(raw_words, list) and raw_words:
+        return [
+            word
+            for word in raw_words
+            if isinstance(word, dict) and word.get("answer")
+        ]
+    answer = str(config.get("answer") or "")
+    if answer:
+        return [{"id": "word-1", "answer": answer, "hint": config.get("hint", "")}]
+    return []
+
+
+def _parse_categorization_config(post_data):
+    rows = []
+    if hasattr(post_data, "getlist") and "category_item" in post_data:
+        item_texts = post_data.getlist("category_item")
+        category_texts = post_data.getlist("category_category")
+        for index in range(max(len(item_texts), len(category_texts))):
+            text = item_texts[index] if index < len(item_texts) else ""
+            category = category_texts[index] if index < len(category_texts) else ""
+            rows.append((text.strip(), category.strip()))
+    else:
+        lines = (post_data.get("category_items") or "").splitlines()
+        for line in lines:
+            if not line.strip():
+                continue
+            if "|" not in line:
+                return None, "Enter each categorization row as Item | Category."
+            text, category = (part.strip() for part in line.split("|", 1))
+            rows.append((text, category))
+
+    items = []
+    categories = []
+    category_keys = set()
+    item_keys = set()
+    for text, category in rows:
+        if not text and not category:
+            continue
+        if not text or not category:
+            return None, "Each categorization row needs both an item and category."
+        if len(text) > 160 or len(category) > 60:
+            return None, "Items must be 160 characters and categories 60 characters or fewer."
+        item_key = _normalize_match_text(text)
+        if item_key in item_keys:
+            return None, f'Duplicate categorization item: "{text}".'
+        item_keys.add(item_key)
+        category_key = _normalize_match_text(category)
+        if category_key not in category_keys:
+            categories.append(category)
+            category_keys.add(category_key)
+        items.append({"id": uuid.uuid4().hex, "text": text, "category": category})
+
+    if not 4 <= len(items) <= 20:
+        return None, "Add between 4 and 20 categorization items."
+    if not 2 <= len(categories) <= 6:
+        return None, "Use between 2 and 6 distinct categories."
+    return {"categories": categories, "items": items}, None
+
+
+def _parse_scenario_config(post_data):
+    scenario = (post_data.get("scenario_text") or "").strip()
+    question = (post_data.get("scenario_question") or "").strip()
+    options = [
+        {"id": key, "text": (post_data.get(f"scenario_option_{key.lower()}") or "").strip()}
+        for key in ("A", "B", "C", "D")
+    ]
+    options = [option for option in options if option["text"]]
+    correct_option = (post_data.get("scenario_correct_option") or "").strip().upper()
+    if not scenario or len(scenario) > 2000:
+        return None, "Enter a scenario of up to 2,000 characters."
+    if not question or len(question) > 500:
+        return None, "Enter a scenario question of up to 500 characters."
+    if not 2 <= len(options) <= 4:
+        return None, "Provide between 2 and 4 scenario answer choices."
+    if any(len(option["text"]) > 300 for option in options):
+        return None, "Scenario answer choices must be 300 characters or fewer."
+    if correct_option not in {option["id"] for option in options}:
+        return None, "Choose one of the provided scenario answers as correct."
+    return {
+        "scenario": scenario,
+        "question": question,
+        "options": options,
+        "correct_option": correct_option,
+    }, None
+
+
+def _phaser_student_payload(activity):
+    config = activity.activity_config if isinstance(activity.activity_config, dict) else {}
+    if activity.activity_type == "WORD_SCRAMBLE":
+        rng = random.SystemRandom()
+        words = []
+        for index, word in enumerate(_word_scramble_entries(config)):
+            letters = list(str(word.get("answer") or "").upper())
+            for _ in range(10):
+                rng.shuffle(letters)
+                if "".join(letters) != str(word.get("answer") or "").upper():
+                    break
+            words.append({
+                "id": str(word.get("id") or f"word-{index + 1}"),
+                "hint": str(word.get("hint") or ""),
+                "letters": letters,
+            })
+        return {
+            "type": activity.activity_type,
+            "words": words,
+        }
+    if activity.activity_type == "CATEGORIZATION":
+        items = config.get("items") or []
+        return {
+            "type": activity.activity_type,
+            "categories": config.get("categories") or [],
+            "items": [
+                {"id": item["id"], "text": item["text"]}
+                for item in items
+                if isinstance(item, dict) and item.get("id") and item.get("text")
+            ],
+        }
+    if activity.activity_type == "SCENARIO_CHALLENGE":
+        return {
+            "type": activity.activity_type,
+            "scenario": str(config.get("scenario") or ""),
+            "question": str(config.get("question") or ""),
+            "options": [
+                {"id": option["id"], "text": option["text"]}
+                for option in (config.get("options") or [])
+                if isinstance(option, dict) and option.get("id") and option.get("text")
+            ],
+        }
+    return {}
+
+
 def _activity_has_content(activity):
     if activity.activity_type == "FILE_QUIZ":
         return bool(activity.quiz_file)
     if activity.activity_type == "MATCHING":
         return len(_matching_pairs_from_config(activity)) >= MATCHING_MIN_PAIRS
+    config = activity.activity_config if isinstance(activity.activity_config, dict) else {}
+    if activity.activity_type == "WORD_SCRAMBLE":
+        words = _word_scramble_entries(config)
+        return (
+            1 <= len(words) <= WORD_SCRAMBLE_MAX_WORDS
+            and all(
+                str(word.get("answer") or "").isalpha()
+                and 2 <= len(str(word.get("answer") or "")) <= 30
+                and len(str(word.get("hint") or "")) <= 200
+                for word in words
+            )
+        )
+    if activity.activity_type == "CATEGORIZATION":
+        categories = config.get("categories") or []
+        items = config.get("items") or []
+        return 2 <= len(categories) <= 6 and 4 <= len(items) <= 20
+    if activity.activity_type == "SCENARIO_CHALLENGE":
+        options = config.get("options") or []
+        return bool(config.get("scenario")) and bool(config.get("question")) and (
+            2 <= len(options) <= 4
+        ) and config.get("correct_option") in {
+            option.get("id") for option in options if isinstance(option, dict)
+        }
     return bool((activity.instructions or "").strip())
 
 
@@ -1423,10 +1669,12 @@ def _performance_distribution(leaderboard_rows):
     return bands
 
 
-def _faculty_grade_trend(fp, grade_filter="", section_filter="", academic_year=None):
+def _faculty_grade_trend(
+    fp, grade_filter="", section_filter="", academic_year=None, strand=None
+):
     """Weekly class quiz-average trend from QuizAttempt.completed_at (last 12 weeks)."""
     empty = {"labels": [], "averages": []}
-    if not fp:
+    if not fp or strand not in {value for value, _label in STRAND_CHOICES}:
         return empty
 
     if academic_year is None:
@@ -1435,9 +1683,11 @@ def _faculty_grade_trend(fp, grade_filter="", section_filter="", academic_year=N
     students = StudentProfile.objects.filter(
         admission_status=StudentProfile.ADMISSION_APPROVED
     )
-    assigned_sections = fp.assigned_sections
-    if assigned_sections.exists():
-        students = students.filter(section__in=assigned_sections)
+    if _is_restricted_faculty_strand_user(fp.user):
+        assigned_sections = fp.assigned_sections.filter(strand=strand)
+        students = students.filter(section__in=assigned_sections, strand=strand)
+    else:
+        students = students.filter(strand=strand)
     if grade_filter in ("11", "12"):
         students = students.filter(year_level=grade_filter)
     if section_filter:
@@ -1484,7 +1734,7 @@ def _faculty_grade_trend(fp, grade_filter="", section_filter="", academic_year=N
 def _faculty_student_leaderboard(
     fp, grade_filter="", section_filter="", academic_year=None, strand=None
 ):
-    if not fp:
+    if not fp or strand not in {value for value, _label in STRAND_CHOICES}:
         return {
             "rows": [],
             "class_average": 0,
@@ -1494,8 +1744,6 @@ def _faculty_student_leaderboard(
 
     if academic_year is None:
         academic_year = get_active_academic_year()
-    if strand not in (STRAND_HUMSS, STRAND_STEM):
-        strand = None
     subjects = list(
         _curriculum_subjects_for_faculty(
             fp, academic_year=academic_year, strand=strand
@@ -1529,11 +1777,10 @@ def _faculty_student_leaderboard(
     students = StudentProfile.objects.filter(
         admission_status=StudentProfile.ADMISSION_APPROVED
     ).select_related("user", "section")
-    assigned_sections = fp.assigned_sections
-    if assigned_sections.exists():
-        students = students.filter(section__in=assigned_sections)
-
-    if strand in (STRAND_HUMSS, STRAND_STEM):
+    if _is_restricted_faculty_strand_user(fp.user):
+        assigned_sections = fp.assigned_sections.filter(strand=strand)
+        students = students.filter(section__in=assigned_sections, strand=strand)
+    else:
         students = students.filter(strand=strand)
 
     if grade_filter in ("11", "12"):
@@ -1652,14 +1899,20 @@ def _faculty_student_leaderboard(
     }
 
 
-def _faculty_report_students_queryset(fp, grade_filter="", section_filter=""):
+def _faculty_report_students_queryset(
+    fp, grade_filter="", section_filter="", strand=None
+):
+    if not fp or strand not in {value for value, _label in STRAND_CHOICES}:
+        return StudentProfile.objects.none()
+
     students = StudentProfile.objects.filter(
         admission_status=StudentProfile.ADMISSION_APPROVED
     ).select_related("user", "section")
-
-    assigned_sections = fp.assigned_sections if fp else Section.objects.none()
-    if assigned_sections.exists():
-        students = students.filter(section__in=assigned_sections)
+    if _is_restricted_faculty_strand_user(fp.user):
+        assigned_sections = fp.assigned_sections.filter(strand=strand)
+        students = students.filter(section__in=assigned_sections, strand=strand)
+    else:
+        students = students.filter(strand=strand)
 
     if grade_filter in ("11", "12"):
         students = students.filter(year_level=grade_filter)
@@ -1792,7 +2045,9 @@ def _faculty_generate_report_rows(
     if academic_year is None:
         academic_year = get_active_academic_year()
     period_label = academic_year.label if academic_year else None
-    students = _faculty_report_students_queryset(fp, grade_filter, section_filter)
+    students = _faculty_report_students_queryset(
+        fp, grade_filter, section_filter, strand
+    )
     if strand in (STRAND_HUMSS, STRAND_STEM):
         students = students.filter(strand=strand)
     performance_by_student = {
@@ -3195,10 +3450,11 @@ def admin_portal(request):
         .select_related("user", "section")
         .order_by("user__first_name", "user__username")
     )
+    dashboard_student_queryset = StudentProfile.objects.filter(
+        admission_status=StudentProfile.ADMISSION_APPROVED
+    )
     approved_students = (
-        StudentProfile.objects.filter(
-            admission_status=StudentProfile.ADMISSION_APPROVED
-        )
+        dashboard_student_queryset
         .select_related("user", "section")
         .order_by(
             "user__last_name",
@@ -3242,9 +3498,9 @@ def admin_portal(request):
         str(row["student"].id): json.loads(row["report_json"]) for row in report_rows
     }
 
-    student_master_students = StudentProfile.objects.filter(
-        admission_status=StudentProfile.ADMISSION_APPROVED
-    ).select_related("user", "section")
+    student_master_students = dashboard_student_queryset.select_related(
+        "user", "section"
+    )
     student_master_students = student_master_students.order_by(
         "user__last_name",
         "user__first_name",
@@ -3279,6 +3535,76 @@ def admin_portal(request):
             sorted(grouped_sections.items(), key=lambda item: item[0].lower())
         )
 
+        dashboard_grade_counts = {
+            row["year_level"]: row["total"]
+            for row in dashboard_student_queryset.values("year_level").annotate(
+                total=Count("id")
+            )
+        }
+        dashboard_gender_counts = {
+            row["gender"]: row["total"]
+            for row in dashboard_student_queryset.values("gender").annotate(
+                total=Count("id")
+            )
+        }
+        dashboard_section_rows = list(
+            dashboard_student_queryset.values(
+                "section_id", "section__name", "year_level", "strand"
+            )
+            .annotate(total=Count("id"))
+            .order_by("year_level", "strand", "section__name")
+        )
+        dashboard_strand_rows = list(
+            dashboard_student_queryset.values("strand")
+            .annotate(total=Count("id"))
+            .order_by("strand")
+        )
+        dashboard_gender_labels = ["Male", "Female"]
+        dashboard_gender_values = [
+            dashboard_gender_counts.get("Male", 0),
+            dashboard_gender_counts.get("Female", 0),
+        ]
+        if dashboard_gender_counts.get("", 0):
+            dashboard_gender_labels.append("Not provided")
+            dashboard_gender_values.append(dashboard_gender_counts[""])
+
+        dashboard_analytics = {
+            "total": dashboard_student_queryset.count(),
+            "male_students": dashboard_gender_counts.get("Male", 0),
+            "female_students": dashboard_gender_counts.get("Female", 0),
+            "grade": {
+                "labels": ["Grade 11", "Grade 12"],
+                "values": [
+                    dashboard_grade_counts.get("11", 0),
+                    dashboard_grade_counts.get("12", 0),
+                ],
+            },
+            "gender": {
+                "labels": dashboard_gender_labels,
+                "values": dashboard_gender_values,
+            },
+            "sections": {
+                "labels": [
+                    "Grade {} - {} - {}".format(
+                        row["year_level"] or "Unknown",
+                        row["strand"] or "Unknown strand",
+                        row["section__name"] or "Unassigned",
+                    )
+                    for row in dashboard_section_rows
+                ],
+                "values": [row["total"] for row in dashboard_section_rows],
+            },
+            "strands": {
+                "labels": [
+                    row["strand"] or "Unspecified" for row in dashboard_strand_rows
+                ],
+                "values": [row["total"] for row in dashboard_strand_rows],
+            },
+            "assigned_sections": sum(
+                1 for row in dashboard_section_rows if row["section_id"] is not None
+            ),
+        }
+
     faculty_profiles = FacultyProfile.objects.select_related("user").order_by(
         "user__first_name", "user__username"
     )
@@ -3293,6 +3619,7 @@ def admin_portal(request):
         {
             "pending_admissions": pending_admissions,
             "approved_students": approved_students,
+            "dashboard_analytics": dashboard_analytics,
             "student_master_groups": student_master_groups,
             "available_sections": available_sections,
             "overview_section_options": overview_section_options,
@@ -3776,7 +4103,7 @@ def student_login(request):
 
 
 def student_register(request):
-    context = {}
+    context = {"form_data": {}}
     valid_sections = {
         strand: {
             year: set(names) for year, names in by_year.items()
@@ -3784,11 +4111,31 @@ def student_register(request):
         for strand, by_year in Section.DEFAULT_SECTIONS.items()
     }
     if request.method == "POST":
+        def invalid_form(message, level=messages.ERROR):
+            messages.add_message(request, level, message)
+            context["form_data"] = {
+                field: request.POST.get(field, "")
+                for field in (
+                    "student_id",
+                    "first_name",
+                    "middle_name",
+                    "last_name",
+                    "email",
+                    "gender",
+                    "strand",
+                    "year_level",
+                    "section",
+                    "privacy_agreement",
+                )
+            }
+            return render(request, "core/student_register.html", context)
+
         student_id = (request.POST.get("student_id") or "").strip()
         first_name = (request.POST.get("first_name") or "").strip()
         middle_name = (request.POST.get("middle_name") or "").strip()
         last_name = (request.POST.get("last_name") or "").strip()
         email = (request.POST.get("email") or "").strip()
+        gender = (request.POST.get("gender") or "").strip()
         strand = (request.POST.get("strand") or "").strip().upper()
         year_level = (request.POST.get("year_level") or "").strip()
         section_raw = (request.POST.get("section") or "").strip()
@@ -3797,43 +4144,45 @@ def student_register(request):
         privacy_agreement = request.POST.get("privacy_agreement")
 
         if not first_name or not last_name:
-            messages.error(request, "First name and last name are required.")
-            return redirect("student_register")
+            return invalid_form("First name and last name are required.")
 
         if any(ch.isdigit() for ch in first_name) or any(
             ch.isdigit() for ch in last_name
         ):
-            messages.error(request, "First name and last name cannot contain numbers.")
-            return redirect("student_register")
+            return invalid_form("First name and last name cannot contain numbers.")
 
         if middle_name and any(ch.isdigit() for ch in middle_name):
-            messages.error(request, "Middle name cannot contain numbers.")
-            return redirect("student_register")
+            return invalid_form("Middle name cannot contain numbers.")
 
         if not email:
-            messages.error(request, "Email address is required.")
-            return redirect("student_register")
+            return invalid_form("Email address is required.")
 
         try:
             validate_email(email)
         except ValidationError:
-            messages.error(
-                request,
+            return invalid_form(
                 "Enter a valid email address (example: name@gmail.com).",
             )
-            return redirect("student_register")
 
         if not student_id.isdigit() or len(student_id) != 12:
-            messages.warning(request, "LRN Number must be exactly 12 digits.")
-            return redirect("student_register")
+            return invalid_form(
+                "LRN Number must be exactly 12 digits.",
+                level=messages.WARNING,
+            )
+
+        valid_genders = {
+            value for value, _label in StudentProfile.GENDER_CHOICES
+        }
+        if not gender:
+            return invalid_form("Please select your gender.")
+        if gender not in valid_genders:
+            return invalid_form("Please select either Male or Female.")
 
         if strand not in valid_sections:
-            messages.error(request, "Please select a valid academic strand.")
-            return redirect("student_register")
+            return invalid_form("Please select a valid academic strand.")
 
         if year_level not in valid_sections[strand]:
-            messages.error(request, "Please select a valid year level.")
-            return redirect("student_register")
+            return invalid_form("Please select a valid year level.")
 
         section_name = next(
             (
@@ -3844,27 +4193,21 @@ def student_register(request):
             None,
         )
         if not section_name:
-            messages.error(
-                request,
+            return invalid_form(
                 "Please select a valid section for the chosen strand and year level.",
             )
-            return redirect("student_register")
 
         if not password or not confirm_password:
-            messages.error(request, "Password and confirm password are required.")
-            return redirect("student_register")
+            return invalid_form("Password and confirm password are required.")
 
         if password != confirm_password:
-            messages.error(request, "Passwords do not match.")
-            return redirect("student_register")
+            return invalid_form("Passwords do not match.")
 
         if not privacy_agreement:
-            messages.error(request, "Please accept the data privacy agreement.")
-            return redirect("student_register")
+            return invalid_form("Please accept the data privacy agreement.")
 
         if User.objects.filter(username=student_id).exists():
-            messages.error(request, "That LRN Number is already registered.")
-            return redirect("student_register")
+            return invalid_form("That LRN Number is already registered.")
 
         Section.ensure_defaults()
         section, _created = Section.objects.get_or_create(
@@ -3885,6 +4228,7 @@ def student_register(request):
         profile = StudentProfile.objects.create(
             user=user,
             middle_name=middle_name,
+            gender=gender,
             year_level=year_level,
             section=section,
             strand=strand,
@@ -4644,6 +4988,364 @@ def student_activity_play(request, activity_id):
 
 
 @login_required(login_url="student_login")
+def student_phaser_game_play(request, activity_id):
+    try:
+        profile = request.user.student_profile
+    except StudentProfile.DoesNotExist:
+        return redirect("student_login")
+
+    activity = profile.get_accessible_activities().filter(id=activity_id).first()
+    if not activity or activity.activity_type not in PHASER_ACTIVITY_TYPES:
+        messages.error(request, "This Phaser activity is unavailable.")
+        return redirect("student_quizzes")
+    if profile.xp < activity.required_xp_to_unlock:
+        messages.error(request, "This activity is locked.")
+        return redirect("student_quizzes")
+
+    submission = ActivitySubmission.objects.filter(
+        student=profile, activity=activity
+    ).first()
+    if submission:
+        messages.info(request, "This activity has already been submitted.")
+        return redirect("student_quizzes")
+
+    now = timezone.now()
+    session = PhaserGameSession.objects.filter(
+        student=profile,
+        activity=activity,
+        status=PhaserGameSession.STATUS_ACTIVE,
+    ).first()
+    if session and session.ends_at <= now:
+        session.status = PhaserGameSession.STATUS_EXPIRED
+        session.save(update_fields=["status"])
+        session = None
+
+    time_limit, lives = _matching_settings(activity)
+    referrer = request.META.get("HTTP_REFERER", "")
+    back_url = (
+        referrer
+        if url_has_allowed_host_and_scheme(
+            referrer,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        )
+        else reverse("student_quizzes")
+    )
+    ctx = get_student_context(request)
+    ctx.update({
+        "activity": activity,
+        "game_config": _phaser_student_payload(activity),
+        "game_submission": submission,
+        "game_session": session,
+        "game_remaining_seconds": session.remaining_seconds(now) if session else time_limit,
+        "game_lives": session.lives_remaining if session else lives,
+        "game_reset_used": session.reset_used if session else False,
+        "game_start_url": reverse("student_phaser_game_session_start", args=[activity.id]),
+        "game_reset_url": reverse("student_phaser_game_session_reset", args=[activity.id]),
+        "game_submit_url": reverse("student_phaser_game_submit", args=[activity.id]),
+        "game_back_url": back_url,
+    })
+    return render(request, "core/student_activity_phaser_game.html", ctx)
+
+
+@login_required(login_url="student_login")
+@require_POST
+def student_phaser_game_session_start(request, activity_id):
+    try:
+        profile = request.user.student_profile
+    except StudentProfile.DoesNotExist:
+        return JsonResponse({"ok": False, "error": "student_not_found"}, status=403)
+    activity = profile.get_accessible_activities().filter(id=activity_id).first()
+    if not activity or activity.activity_type not in PHASER_ACTIVITY_TYPES:
+        return JsonResponse({"ok": False, "error": "not_available"}, status=404)
+    if profile.xp < activity.required_xp_to_unlock:
+        return JsonResponse({"ok": False, "error": "locked"}, status=403)
+
+    now = timezone.now()
+    with transaction.atomic():
+        if ActivitySubmission.objects.select_for_update().filter(
+            student=profile, activity=activity
+        ).exists():
+            return JsonResponse(
+                {"ok": False, "error": "already_submitted"},
+                status=409,
+            )
+        session = (
+            PhaserGameSession.objects.select_for_update()
+            .filter(
+                student=profile,
+                activity=activity,
+                status=PhaserGameSession.STATUS_ACTIVE,
+            )
+            .first()
+        )
+        if session and session.ends_at > now:
+            return JsonResponse({
+                "ok": True,
+                "session_id": session.id,
+                "remaining_seconds": session.remaining_seconds(now),
+                "lives_remaining": session.lives_remaining,
+                "reset_used": session.reset_used,
+                "status": session.status,
+                "resume": True,
+            })
+        if session:
+            session.status = PhaserGameSession.STATUS_EXPIRED
+            session.save(update_fields=["status"])
+        time_limit, lives = _matching_settings(activity)
+        attempt_number = PhaserGameSession.objects.filter(
+            student=profile, activity=activity
+        ).count() + 1
+        session = PhaserGameSession.objects.create(
+            student=profile,
+            activity=activity,
+            ends_at=now + timedelta(seconds=time_limit),
+            lives_remaining=lives,
+            attempt_number=attempt_number,
+        )
+    return JsonResponse({
+        "ok": True,
+        "session_id": session.id,
+        "remaining_seconds": session.remaining_seconds(now),
+        "lives_remaining": session.lives_remaining,
+        "reset_used": session.reset_used,
+        "status": session.status,
+        "resume": False,
+    })
+
+
+@login_required(login_url="student_login")
+@require_POST
+def student_phaser_game_session_reset(request, activity_id):
+    try:
+        profile = request.user.student_profile
+    except StudentProfile.DoesNotExist:
+        return JsonResponse({"ok": False, "error": "student_not_found"}, status=403)
+    activity = profile.get_accessible_activities().filter(id=activity_id).first()
+    if not activity or activity.activity_type not in PHASER_ACTIVITY_TYPES:
+        return JsonResponse({"ok": False, "error": "not_available"}, status=404)
+    if ActivitySubmission.objects.filter(student=profile, activity=activity).exists():
+        return JsonResponse({"ok": False, "error": "already_submitted"}, status=409)
+
+    now = timezone.now()
+    with transaction.atomic():
+        session = (
+            PhaserGameSession.objects.select_for_update()
+            .filter(
+                student=profile,
+                activity=activity,
+                status=PhaserGameSession.STATUS_ACTIVE,
+            )
+            .order_by("-started_at")
+            .first()
+        )
+        if not session:
+            return JsonResponse({"ok": False, "error": "session_not_active"}, status=409)
+        if session.ends_at <= now:
+            session.status = PhaserGameSession.STATUS_EXPIRED
+            session.save(update_fields=["status"])
+            return JsonResponse({"ok": False, "error": "expired"}, status=410)
+        if session.reset_used:
+            return JsonResponse(
+                {"ok": False, "error": "reset_already_used", "reset_used": True},
+                status=409,
+            )
+        session.reset_used = True
+        session.save(update_fields=["reset_used"])
+    return JsonResponse({"ok": True, "reset_used": True})
+
+
+@login_required(login_url="student_login")
+@require_POST
+def student_phaser_game_submit(request, activity_id):
+    try:
+        profile = request.user.student_profile
+    except StudentProfile.DoesNotExist:
+        return JsonResponse({"ok": False, "error": "student_not_found"}, status=403)
+    activity = profile.get_accessible_activities().filter(id=activity_id).first()
+    if not activity or activity.activity_type not in PHASER_ACTIVITY_TYPES:
+        return JsonResponse({"ok": False, "error": "not_available"}, status=404)
+    if profile.xp < activity.required_xp_to_unlock:
+        return JsonResponse({"ok": False, "error": "locked"}, status=403)
+    if ActivitySubmission.objects.filter(student=profile, activity=activity).exists():
+        return JsonResponse({"ok": False, "error": "already_submitted"}, status=409)
+
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse({"ok": False, "error": "invalid_json"}, status=400)
+    if not isinstance(payload, dict):
+        return JsonResponse({"ok": False, "error": "invalid_answers"}, status=400)
+
+    config = activity.activity_config if isinstance(activity.activity_config, dict) else {}
+    if activity.activity_type == "WORD_SCRAMBLE":
+        words = _word_scramble_entries(config)
+        if not 1 <= len(words) <= WORD_SCRAMBLE_MAX_WORDS:
+            return JsonResponse({"ok": False, "error": "invalid_game_config"}, status=400)
+        submitted = payload.get("answers")
+        if not isinstance(submitted, dict):
+            submitted = {}
+        results = {}
+        submitted_answers = []
+        score = 0
+        total = len(words)
+        for index, word in enumerate(words):
+            word_id = str(word.get("id") or f"word-{index + 1}")
+            answer = str(
+                submitted.get(word_id)
+                or (payload.get("answer") if total == 1 else "")
+                or ""
+            ).strip()
+            if not answer:
+                return JsonResponse({"ok": False, "error": "incomplete_answers"}, status=400)
+            is_correct = _normalize_match_text(answer) == _normalize_match_text(
+                word.get("answer")
+            )
+            results[word_id] = is_correct
+            score += int(is_correct)
+            submitted_answers.append({
+                "word_number": index + 1,
+                "answer": answer,
+                "correct": is_correct,
+            })
+    elif activity.activity_type == "CATEGORIZATION":
+        submitted = payload.get("assignments")
+        if not isinstance(submitted, dict):
+            return JsonResponse({"ok": False, "error": "invalid_answers"}, status=400)
+        items = config.get("items") or []
+        categories = {
+            _normalize_match_text(category)
+            for category in (config.get("categories") or [])
+        }
+        results = {}
+        submitted_answers = []
+        score = 0
+        total = len(items)
+        for item in items:
+            item_id = str(item.get("id") or "")
+            chosen = str(submitted.get(item_id) or "").strip()
+            valid_choice = _normalize_match_text(chosen) in categories
+            if not valid_choice:
+                return JsonResponse({"ok": False, "error": "incomplete_answers"}, status=400)
+            is_correct = valid_choice and (
+                _normalize_match_text(chosen)
+                == _normalize_match_text(item.get("category"))
+            )
+            results[item_id] = is_correct
+            score += int(is_correct)
+            submitted_answers.append({
+                "item": item.get("text", ""),
+                "chosen": chosen,
+                "correct": is_correct,
+            })
+    else:
+        choice = str(payload.get("choice") or "").strip().upper()
+        options = config.get("options") or []
+        valid_options = {str(option.get("id") or "").upper() for option in options}
+        if choice not in valid_options:
+            return JsonResponse({"ok": False, "error": "invalid_choice"}, status=400)
+        total = 1
+        score = int(choice == str(config.get("correct_option") or "").upper())
+        results = {"choice": bool(score)}
+        submitted_answers = {
+            "scenario": str(config.get("scenario") or ""),
+            "choice": choice,
+        }
+
+    if total < 1:
+        return JsonResponse({"ok": False, "error": "invalid_game_config"}, status=400)
+    now = timezone.now()
+    xp_awarded = 0
+    xp_for_score = int(activity.xp_reward * (score / max(total, 1)))
+    notify_submission = False
+    with transaction.atomic():
+        session = (
+            PhaserGameSession.objects.select_for_update()
+            .filter(student=profile, activity=activity)
+            .order_by("-started_at")
+            .first()
+        )
+        if not session or session.status != PhaserGameSession.STATUS_ACTIVE:
+            return JsonResponse({
+                "ok": False,
+                "error": "session_not_active",
+                "status": session.status if session else "NONE",
+            }, status=409)
+        if session.ends_at <= now:
+            session.status = PhaserGameSession.STATUS_EXPIRED
+            session.save(update_fields=["status"])
+            return JsonResponse({
+                "ok": False,
+                "error": "expired",
+                "status": PhaserGameSession.STATUS_EXPIRED,
+                "remaining_seconds": 0,
+                "lives_remaining": session.lives_remaining,
+            }, status=410)
+
+        submission, _created = (
+            ActivitySubmission.objects.select_for_update().get_or_create(
+                student=profile,
+                activity=activity,
+                defaults={"response_text": "", "xp_awarded": 0},
+            )
+        )
+        submission.answers_json = {
+            "game_type": activity.activity_type,
+            "answers": submitted_answers,
+            "results": results,
+            "score": score,
+            "total": total,
+        }
+        submission.score = score
+        submission.max_score = total
+        submission.response_text = (
+            f"Submitted {activity.get_activity_type_display()}: {score}/{total}."
+        )
+        if xp_for_score > 0 and submission.xp_awarded == 0:
+            profile.xp = (profile.xp or 0) + xp_for_score
+            profile.save(update_fields=["xp"])
+            _sync_student_progression(profile)
+            submission.xp_awarded = xp_for_score
+            xp_awarded = xp_for_score
+        submission.save()
+        if not PhaserGameSession.objects.filter(submission=submission).exclude(pk=session.pk).exists():
+            session.submission = submission
+        session.status = PhaserGameSession.STATUS_COMPLETED
+        session.completed_at = now
+        session.save(update_fields=["submission", "status", "completed_at"])
+        notify_submission = True
+
+    if notify_submission:
+        _notify_faculty_for_student_work(
+            activity.faculty,
+            "Activity submitted",
+            (
+                f"{profile.user.get_full_name() or profile.user.username} submitted "
+                f"{activity.title} ({score}/{total})."
+            ),
+            _faculty_subject_url("faculty_submissions", activity.subject),
+            "bi-file-earmark-check-fill",
+        )
+
+    return JsonResponse({
+        "ok": True,
+        "score": score,
+        "total": total,
+        "results": results,
+        "completed": True,
+        "xp_awarded": xp_awarded,
+        "message": (
+            f"You're done answering. Your activity has been submitted to your faculty. "
+            f"Score: {score}/{total}."
+            + (f" You earned {xp_awarded} XP." if xp_awarded else "")
+        ),
+        "remaining_seconds": session.remaining_seconds(now),
+        "lives_remaining": session.lives_remaining,
+        "status": session.status,
+    })
+
+
+@login_required(login_url="student_login")
 @require_POST
 def student_activity_match(request, activity_id):
     """Grade a matching-type activity server-side and award XP on completion."""
@@ -4714,6 +5416,10 @@ def student_activity_match(request, activity_id):
         return JsonResponse({"ok": False, "error": "no_pairs"}, status=400)
 
     correct_by_id = {pair["id"]: pair for pair in pairs}
+    valid_rights = {
+        _normalize_match_text(pair["right"])
+        for pair in pairs
+    }
     answered = {}
     for left_id, right in submitted_items:
         left_id = str(left_id or "").strip()
@@ -4722,7 +5428,12 @@ def student_activity_match(request, activity_id):
         right = str(right or "")
         if not _normalize_match_text(right):
             continue
+        if _normalize_match_text(right) not in valid_rights:
+            return JsonResponse({"ok": False, "error": "invalid_matches"}, status=400)
         answered[left_id] = right
+
+    if any(pair["id"] not in answered for pair in pairs):
+        return JsonResponse({"ok": False, "error": "incomplete_matches"}, status=400)
 
     results = {}
     matched_rows = []
@@ -4745,18 +5456,19 @@ def student_activity_match(request, activity_id):
         )
 
     total = len(pairs)
-    completed = score == total
+    completed = True
+    xp_for_score = int(activity.xp_reward * (score / max(total, 1)))
     xp_awarded = 0
-
-    if completed:
-        with transaction.atomic():
-            sub, _created = (
-                ActivitySubmission.objects.select_for_update().get_or_create(
-                    student=profile,
-                    activity=activity,
-                    defaults={"response_text": "", "xp_awarded": 0},
-                )
+    submitted_to_faculty = False
+    with transaction.atomic():
+        sub, submitted_to_faculty = (
+            ActivitySubmission.objects.select_for_update().get_or_create(
+                student=profile,
+                activity=activity,
+                defaults={"response_text": "", "xp_awarded": 0},
             )
+        )
+        if submitted_to_faculty:
             sub.answers_json = {
                 "matches": matched_rows,
                 "score": score,
@@ -4764,41 +5476,43 @@ def student_activity_match(request, activity_id):
             }
             sub.score = score
             sub.max_score = total
-            sub.response_text = f"Matched {score}/{total} pairs correctly."
-            if sub.xp_awarded == 0 and activity.xp_reward > 0:
-                profile.xp = (profile.xp or 0) + activity.xp_reward
+            sub.response_text = f"Submitted Matching: {score}/{total} pairs correct."
+            if xp_for_score > 0 and sub.xp_awarded == 0:
+                profile.xp = (profile.xp or 0) + xp_for_score
                 profile.save(update_fields=["xp"])
                 _sync_student_progression(profile)
-                sub.xp_awarded = activity.xp_reward
-                xp_awarded = activity.xp_reward
+                sub.xp_awarded = xp_for_score
+                xp_awarded = xp_for_score
             sub.save()
-            if not MatchingSession.objects.filter(submission=sub).exclude(pk=session.pk).exists():
-                session.submission = sub
-            session.status = MatchingSession.STATUS_COMPLETED
-            session.completed_at = timezone.now()
-            session.save(update_fields=["status", "completed_at", "submission"])
+        if not MatchingSession.objects.filter(submission=sub).exclude(pk=session.pk).exists():
+            session.submission = sub
+        session.status = MatchingSession.STATUS_COMPLETED
+        session.completed_at = now
+        session.save(update_fields=["status", "completed_at", "submission"])
 
+    if submitted_to_faculty:
         _notify_faculty_for_student_work(
             activity.faculty,
             "Activity submitted",
-            f"{profile.user.get_full_name() or profile.user.username} completed {activity.title}.",
+            (
+                f"{profile.user.get_full_name() or profile.user.username} submitted "
+                f"{activity.title} ({score}/{total})."
+            ),
             _faculty_subject_url("faculty_submissions", activity.subject),
             "bi-file-earmark-check-fill",
         )
 
-    if completed:
-        if xp_awarded:
-            message = f"All {total} pairs matched! You earned {xp_awarded} XP."
-        elif activity.xp_reward == 0:
-            message = f"All {total} pairs matched!"
-        else:
-            message = f"All {total} pairs matched! This activity is already complete."
+    if submitted_to_faculty:
+        message = (
+            "You're done answering. Your activity has been submitted to your faculty. "
+            f"Score: {score}/{total}."
+            + (f" You earned {xp_awarded} XP." if xp_awarded else "")
+        )
     else:
-        message = f"{score} of {total} pairs are correct. Try again."
-        session.lives_remaining = max(0, session.lives_remaining - 1)
-        if session.lives_remaining == 0:
-            session.status = MatchingSession.STATUS_FAILED
-        session.save(update_fields=["lives_remaining", "status"])
+        message = (
+            f"Practice complete: {score}/{total} pairs are correct. "
+            "Your submitted answers remain unchanged."
+        )
 
     return JsonResponse(
         {
@@ -4807,6 +5521,7 @@ def student_activity_match(request, activity_id):
             "total": total,
             "results": results,
             "completed": completed,
+            "submitted": submitted_to_faculty,
             "xp_awarded": xp_awarded,
             "message": message,
             "remaining_seconds": session.remaining_seconds(now),
@@ -5538,15 +6253,19 @@ def faculty_dashboard(request):
     grade_filter = (request.GET.get("grade") or "").strip()
     section_filter = (request.GET.get("section") or "").strip()
 
-    assigned_sections = fp.assigned_sections if fp else Section.objects.none()
     working_strand = get_request_working_strand(request)
-    section_options = assigned_sections.filter(strand=working_strand).order_by(
-        "year_level", "name"
-    )
-    if not section_options.exists():
-        section_options = Section.objects.filter(strand=working_strand).order_by(
-            "year_level", "name"
-        )
+    restricted_faculty = _is_restricted_faculty_strand_user(request.user)
+    if fp:
+        assigned_sections = fp.assigned_sections.filter(strand=working_strand)
+        section_options = assigned_sections.order_by("year_level", "name")
+        if not restricted_faculty and not section_options.exists():
+            section_options = Section.objects.filter(strand=working_strand).order_by(
+                "year_level", "name"
+            )
+    else:
+        assigned_sections = Section.objects.none()
+        section_options = Section.objects.none()
+
     if grade_filter in ("11", "12"):
         section_options = section_options.filter(year_level=grade_filter)
     if section_filter and not section_options.filter(id=section_filter).exists():
@@ -5555,11 +6274,15 @@ def faculty_dashboard(request):
     students = StudentProfile.objects.filter(
         admission_status=StudentProfile.ADMISSION_APPROVED
     )
-    if fp:
-        assigned_sections = fp.assigned_sections
+    if restricted_faculty:
+        students = students.filter(
+            section__in=assigned_sections,
+            strand=working_strand,
+        )
+    else:
         if assigned_sections.exists():
             students = students.filter(section__in=assigned_sections)
-    students = students.filter(strand=working_strand)
+        students = students.filter(strand=working_strand)
     if grade_filter in ("11", "12"):
         students = students.filter(year_level=grade_filter)
     if section_filter:
@@ -5569,7 +6292,10 @@ def faculty_dashboard(request):
     academic_year = get_request_academic_year(request)
     lessons = Lesson.objects.filter(faculty=fp) if fp else Lesson.objects.none()
     quizzes = Quiz.objects.filter(faculty=fp) if fp else Quiz.objects.none()
-    if academic_year is not None:
+    if restricted_faculty and not working_strand:
+        lessons = Lesson.objects.none()
+        quizzes = Quiz.objects.none()
+    elif academic_year is not None:
         lessons = lessons.filter(
             models.Q(academic_year=academic_year)
             | models.Q(
@@ -5807,6 +6533,7 @@ def faculty_performance(request):
                 grade_filter=grade_filter,
                 section_filter=section_filter,
                 academic_year=get_request_academic_year(request),
+                strand=get_request_working_strand(request),
             ),
             "grade_filter": grade_filter,
             "section_filter": section_filter,
@@ -6480,10 +7207,32 @@ def faculty_activities(request):
         else:
             ctx["activities"] = InteractiveActivity.objects.none()
         for activity in ctx["activities"]:
+            activity_config = (
+                activity.activity_config
+                if isinstance(activity.activity_config, dict)
+                else {}
+            )
             activity.section_ids = [section.id for section in activity.sections.all()]
             activity.section_labels = [
                 str(section) for section in activity.sections.all()
             ]
+            scramble_words = _word_scramble_entries(activity_config)
+            activity.phaser_scramble_words = scramble_words or [
+                {"answer": "", "hint": ""}
+            ]
+            category_rows = [
+                {"text": item.get("text", ""), "category": item.get("category", "")}
+                for item in (activity_config.get("items") or [])
+                if isinstance(item, dict)
+            ]
+            while len(category_rows) < 4:
+                category_rows.append({"text": "", "category": ""})
+            activity.phaser_category_rows = category_rows
+            activity.phaser_options = {
+                option.get("id"): option.get("text", "")
+                for option in (activity_config.get("options") or [])
+                if isinstance(option, dict)
+            }
         _add_curriculum_context(ctx, subjects, activities=ctx["activities"])
     else:
         ctx["activities"] = InteractiveActivity.objects.none()
@@ -6524,7 +7273,7 @@ def faculty_activity_create(request):
         messages.error(request, "Please choose a subject container first.")
         return _redirect_back(request, "faculty_activities")
 
-    matching_pairs = None
+    activity_config = {}
     if activity_type == "MATCHING":
         if getattr(subject, "strand", None) != STRAND_HUMSS:
             messages.error(
@@ -6532,6 +7281,22 @@ def faculty_activity_create(request):
             )
             return _redirect_back(request, "faculty_activities")
         matching_pairs, err = _parse_matching_pairs(request.POST)
+        if err:
+            messages.error(request, err)
+            return _redirect_back(request, "faculty_activities")
+        activity_config = {"version": 1, "pairs": matching_pairs}
+    elif activity_type == "WORD_SCRAMBLE":
+        activity_config, err = _parse_word_scramble_config(request.POST)
+        if err:
+            messages.error(request, err)
+            return _redirect_back(request, "faculty_activities")
+    elif activity_type == "CATEGORIZATION":
+        activity_config, err = _parse_categorization_config(request.POST)
+        if err:
+            messages.error(request, err)
+            return _redirect_back(request, "faculty_activities")
+    elif activity_type == "SCENARIO_CHALLENGE":
+        activity_config, err = _parse_scenario_config(request.POST)
         if err:
             messages.error(request, err)
             return _redirect_back(request, "faculty_activities")
@@ -6551,7 +7316,7 @@ def faculty_activity_create(request):
         messages.error(request, "Please select at least one target section.")
         return _redirect_back(request, "faculty_activities")
 
-    if activity_type not in ("FILE_QUIZ", "MATCHING") and not instructions:
+    if activity_type not in ("FILE_QUIZ", "MATCHING", *PHASER_ACTIVITY_TYPES) and not instructions:
         messages.error(
             request, "Please add activity instructions before creating the activity."
         )
@@ -6564,9 +7329,7 @@ def faculty_activity_create(request):
         instructions=instructions,
         activity_type=activity_type,
         quiz_file=quiz_file if activity_type == "FILE_QUIZ" else None,
-        activity_config=(
-            {"version": 1, "pairs": matching_pairs} if matching_pairs else {}
-        ),
+        activity_config=activity_config,
         target_year_level=year_level,
         subject=subject,
         academic_year=_resolve_content_academic_year(subject, request),
@@ -6645,6 +7408,23 @@ def faculty_activity_edit(request, activity_id):
             messages.error(request, err)
             return _redirect_back(request, "faculty_activities")
         act.activity_config = {"version": 1, "pairs": matching_pairs}
+    elif act.activity_type == "WORD_SCRAMBLE":
+        act.activity_config, err = _parse_word_scramble_config(request.POST)
+        if err:
+            messages.error(request, err)
+            return _redirect_back(request, "faculty_activities")
+    elif act.activity_type == "CATEGORIZATION":
+        act.activity_config, err = _parse_categorization_config(request.POST)
+        if err:
+            messages.error(request, err)
+            return _redirect_back(request, "faculty_activities")
+    elif act.activity_type == "SCENARIO_CHALLENGE":
+        act.activity_config, err = _parse_scenario_config(request.POST)
+        if err:
+            messages.error(request, err)
+            return _redirect_back(request, "faculty_activities")
+    else:
+        act.activity_config = {}
 
     act.xp_reward = max(0, int(request.POST.get("xp_reward") or act.xp_reward))
     act.required_xp_to_unlock = int(

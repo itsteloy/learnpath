@@ -102,9 +102,15 @@
 
   <div class="matching-overlay {% if not matching_session %}is-visible{% endif %}" data-match-overlay>
     <div class="matching-overlay-card">
-      <h3 class="fw-bold">Start Mission</h3>
-      <p class="text-muted">The 10-minute timer and 5 lives begin only when you start.</p>
+      <h3 class="fw-bold" data-match-overlay-title>Start Mission</h3>
+      <p class="text-muted" data-match-overlay-copy>The 10-minute timer and 5 lives begin only when you start.</p>
+      <p class="text-muted d-none" data-match-submitted-copy aria-live="polite">
+        You're done answering. Your activity has been submitted to your faculty.
+      </p>
       <button type="button" class="btn btn-pink rounded-pill fw-bold px-4" data-match-start>Start Mission</button>
+      <a href="{{ matching_back_url }}" class="btn btn-pink rounded-pill fw-bold px-4 d-none" data-match-return>
+        Back to activities
+      </a>
       <div class="text-danger small mt-2" data-match-start-error role="alert"></div>
     </div>
   </div>
@@ -112,5 +118,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'core/js/matching-game.js' %}?v=2"></script>
+<script src="{% static 'core/js/matching-game.js' %}?v=3"></script>
 {% endblock %}

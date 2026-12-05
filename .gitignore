@@ -39,3 +39,4 @@ media/
 *.mp4
 *.mov
 *.avi
+node_modules/
