@@ -252,6 +252,7 @@
                       {{ submission_data.submission.activity.get_activity_type_display }} &middot;
                       {{ submission_data.submission.xp_awarded }} XP &middot;
                       {{ submission_data.submission.updated_at|date:"M j, Y g:i A" }}
+                      {% if submission_data.submission.answers_json.timed_out %}&middot; <span class="badge bg-warning text-dark rounded-pill">Timer ended — answered questions only</span>{% endif %}
                     </p>
                   </div>
                   {% if submission_data.submission.activity.activity_type == 'MATCHING' %}

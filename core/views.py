@@ -6,6 +6,7 @@ Full dynamic views for the LDM Learn Path platform.
 
 import json
 import logging
+import math
 import random
 import re
 import secrets
@@ -42,6 +43,12 @@ from core.services.quiz_ai import (
     generate_quiz_from_text,
     normalize_difficulty,
     normalize_question_count,
+)
+from core.services.activity_ai import (
+    HUMSS_ACTIVITY_TYPES as AI_HUMSS_ACTIVITY_TYPES,
+    AiActivityGenerationError,
+    generate_activity_from_text,
+    normalize_activity_type as normalize_ai_activity_type,
 )
 from core.models import User, PasswordResetToken, StudentProfile
 from core.models import (
@@ -90,7 +97,20 @@ PHASER_ACTIVITY_TYPES = (
     "WORD_SCRAMBLE",
     "CATEGORIZATION",
     "SCENARIO_CHALLENGE",
+    "EQUATION_PUZZLE",
+    "NUMBER_PATTERN",
+    "LABEL_DIAGRAM",
+    "SCIENTIFIC_CLASSIFICATION",
+    "GRAPH_INTERPRETATION",
 )
+STEM_ACTIVITY_TYPES = (
+    "EQUATION_PUZZLE",
+    "NUMBER_PATTERN",
+    "LABEL_DIAGRAM",
+    "SCIENTIFIC_CLASSIFICATION",
+    "GRAPH_INTERPRETATION",
+)
+HUMSS_AI_ACTIVITY_TYPES = AI_HUMSS_ACTIVITY_TYPES
 LESSON_DOCUMENT_MIN_VIEW_SECONDS = 60
 SESSION_ACADEMIC_YEAR_KEY = "selected_academic_year_id"
 SESSION_WORKING_STRAND_KEY = "selected_working_strand"
@@ -1403,6 +1423,559 @@ def _matching_settings(activity):
     return time_limit, lives
 
 
+def _extract_matching_answers(activity, submitted):
+    """Normalize submitted matches into {pair_id: right} for answered pairs only.
+
+    Returns (answered, invalid) where invalid flags a non-empty right value
+    that is not one of the activity's right items.
+    """
+    pairs = _matching_pairs_from_config(activity)
+    correct_ids = {pair["id"] for pair in pairs}
+    valid_rights = {_normalize_match_text(pair["right"]) for pair in pairs}
+    items = []
+    if isinstance(submitted, dict):
+        items = list(submitted.items())
+    elif isinstance(submitted, list):
+        for item in submitted:
+            if isinstance(item, dict):
+                items.append((item.get("left_id"), item.get("right")))
+    answered = {}
+    invalid = False
+    for left_id, right in items:
+        left_id = str(left_id or "").strip()
+        if left_id not in correct_ids:
+            continue
+        right = str(right or "")
+        if not _normalize_match_text(right):
+            continue
+        if _normalize_match_text(right) not in valid_rights:
+            invalid = True
+            continue
+        answered[left_id] = right
+    return answered, invalid
+
+
+def _grade_matching_answers(activity, answered):
+    """Grade (possibly partial) matching answers.
+
+    Returns (score, total, results, matched_rows); matched_rows contains
+    answered pairs only, results covers every pair.
+    """
+    pairs = _matching_pairs_from_config(activity)
+    results = {}
+    matched_rows = []
+    score = 0
+    for pair in pairs:
+        if pair["id"] not in answered:
+            results[pair["id"]] = False
+            continue
+        chosen = answered.get(pair["id"])
+        is_correct = _normalize_match_text(chosen) == _normalize_match_text(pair["right"])
+        results[pair["id"]] = is_correct
+        if is_correct:
+            score += 1
+        matched_rows.append(
+            {
+                "left": pair["left"],
+                "right": pair["right"],
+                "chosen": chosen or "",
+                "correct": is_correct,
+            }
+        )
+    return score, len(pairs), results, matched_rows
+
+
+def _finalize_matching_session(profile, activity, session, *, timed_out, score, total, results, matched_rows):
+    """Record a matching session's graded answers exactly once.
+
+    Pre-existing submissions (practice replays) are never overwritten.
+    Returns a dict describing the outcome for the caller.
+    """
+    now = timezone.now()
+    xp_for_score = int(activity.xp_reward * (score / max(total, 1)))
+    outcome = {
+        "submission": None,
+        "created_submission": False,
+        "xp_awarded": 0,
+        "score": score,
+        "total": total,
+        "results": results,
+        "status": session.status,
+        "lives_remaining": session.lives_remaining,
+        "already_finalized": False,
+    }
+    notify = False
+    with transaction.atomic():
+        locked = MatchingSession.objects.select_for_update().get(pk=session.pk)
+        outcome["lives_remaining"] = locked.lives_remaining
+        if locked.status != MatchingSession.STATUS_ACTIVE:
+            outcome["already_finalized"] = True
+            outcome["status"] = locked.status
+            outcome["submission"] = locked.submission
+            if locked.submission is not None:
+                outcome["score"] = locked.submission.score
+                outcome["total"] = locked.submission.max_score or total
+            session.status = locked.status
+            return outcome
+        sub, created = ActivitySubmission.objects.select_for_update().get_or_create(
+            student=profile,
+            activity=activity,
+            defaults={"response_text": "", "xp_awarded": 0},
+        )
+        outcome["submission"] = sub
+        if created:
+            outcome["created_submission"] = True
+            sub.answers_json = {
+                "matches": matched_rows,
+                "score": score,
+                "total": total,
+                "timed_out": bool(timed_out),
+                "answered_count": len(matched_rows),
+            }
+            sub.score = score
+            sub.max_score = total
+            sub.response_text = (
+                f"Timed out (timer ended) — Matching: {score}/{total} pairs correct "
+                f"({len(matched_rows)} answered)."
+                if timed_out
+                else f"Submitted Matching: {score}/{total} pairs correct."
+            )
+            if xp_for_score > 0 and sub.xp_awarded == 0:
+                profile.xp = (profile.xp or 0) + xp_for_score
+                profile.save(update_fields=["xp"])
+                _sync_student_progression(profile)
+                sub.xp_awarded = xp_for_score
+                outcome["xp_awarded"] = xp_for_score
+            sub.save()
+            notify = True
+        if not MatchingSession.objects.filter(submission=sub).exclude(pk=locked.pk).exists():
+            locked.submission = sub
+        locked.status = (
+            MatchingSession.STATUS_EXPIRED if timed_out else MatchingSession.STATUS_COMPLETED
+        )
+        locked.completed_at = now
+        locked.save(update_fields=["status", "completed_at", "submission"])
+        session.status = locked.status
+        outcome["status"] = locked.status
+    if notify:
+        _notify_faculty_for_student_work(
+            activity.faculty,
+            "Activity submitted" if not timed_out else "Activity timed out",
+            (
+                f"{profile.user.get_full_name() or profile.user.username} "
+                f"{'timed out on' if timed_out else 'submitted'} "
+                f"{activity.title} ({score}/{total})."
+            ),
+            _faculty_subject_url("faculty_submissions", activity.subject),
+            "bi-file-earmark-check-fill",
+        )
+    return outcome
+
+
+def _expire_matching_session(profile, activity, session):
+    """Finalize an ACTIVE matching session whose timer has ended.
+
+    Grades only the answers progressively saved on the session.
+    Returns the finalize outcome, or None if the session was not expirable.
+    """
+    if not session or session.status != MatchingSession.STATUS_ACTIVE:
+        return None
+    if timezone.now() < session.ends_at:
+        return None
+    saved = session.answers_json if isinstance(session.answers_json, dict) else {}
+    answered, _invalid = _extract_matching_answers(activity, saved.get("matches"))
+    score, total, results, matched_rows = _grade_matching_answers(activity, answered)
+    if total < 1:
+        session.status = MatchingSession.STATUS_EXPIRED
+        session.save(update_fields=["status"])
+        return None
+    return _finalize_matching_session(
+        profile, activity, session, timed_out=True,
+        score=score, total=total, results=results, matched_rows=matched_rows,
+    )
+
+
+def _phaser_clean_answers(activity, payload):
+    """Keep only valid, answered Phaser entries from a client payload.
+
+    The result uses the same shape the Phaser client submits, so it can be
+    stored on the session and graded later with allow_partial=True.
+    """
+    if not isinstance(payload, dict):
+        return {}
+    config = activity.activity_config if isinstance(activity.activity_config, dict) else {}
+    atype = activity.activity_type
+    cleaned = {}
+    if atype == "WORD_SCRAMBLE":
+        words = _word_scramble_entries(config)
+        valid_ids = {
+            str(word.get("id") or f"word-{index + 1}")
+            for index, word in enumerate(words)
+        }
+        submitted = payload.get("answers")
+        answers = {}
+        if isinstance(submitted, dict):
+            for word_id, answer in submitted.items():
+                answer = str(answer or "").strip()
+                if str(word_id) in valid_ids and answer:
+                    answers[str(word_id)] = answer
+        if not answers:
+            single = str(payload.get("answer") or "").strip()
+            if single and len(words) == 1:
+                answers[str(words[0].get("id") or "word-1")] = single
+        if answers:
+            cleaned["answers"] = answers
+    elif atype in ("CATEGORIZATION", "SCIENTIFIC_CLASSIFICATION"):
+        items = config.get("items") or []
+        valid_ids = {str(item.get("id") or "") for item in items if isinstance(item, dict)}
+        categories = {
+            _normalize_match_text(category)
+            for category in (config.get("categories") or [])
+        }
+        submitted = payload.get("assignments")
+        assignments = {}
+        if isinstance(submitted, dict):
+            for item_id, chosen in submitted.items():
+                chosen = str(chosen or "").strip()
+                if (
+                    str(item_id) in valid_ids
+                    and chosen
+                    and _normalize_match_text(chosen) in categories
+                ):
+                    assignments[str(item_id)] = chosen
+        if assignments:
+            cleaned["assignments"] = assignments
+    elif atype == "SCENARIO_CHALLENGE":
+        choice = str(payload.get("choice") or "").strip().upper()
+        valid_options = {str(option.get("id") or "").upper() for option in (config.get("options") or []) if isinstance(option, dict)}
+        if choice and choice in valid_options:
+            cleaned["choice"] = choice
+    elif atype == "LABEL_DIAGRAM":
+        targets = config.get("targets") or []
+        valid_ids = {str(target.get("id") or "") for target in targets if isinstance(target, dict)}
+        submitted = payload.get("placements")
+        placements = {}
+        if isinstance(submitted, dict):
+            for target_id, placed in submitted.items():
+                placed = str(placed or "").strip()
+                if str(target_id) in valid_ids and placed in valid_ids:
+                    placements[str(target_id)] = placed
+        if placements:
+            cleaned["placements"] = placements
+    elif atype in ("EQUATION_PUZZLE", "NUMBER_PATTERN", "GRAPH_INTERPRETATION"):
+        questions = [q for q in (config.get("questions") or []) if isinstance(q, dict)]
+        by_id = {str(q.get("id") or ""): q for q in questions}
+        submitted = payload.get("answers")
+        answers = {}
+        if isinstance(submitted, dict):
+            for question_id, answer in submitted.items():
+                question = by_id.get(str(question_id))
+                if question is None:
+                    continue
+                answer = str(answer or "").strip()
+                choices = [str(choice) for choice in (question.get("choices") or [])]
+                if answer and (not choices or answer in choices):
+                    answers[str(question_id)] = answer
+        if answers:
+            cleaned["answers"] = answers
+    return cleaned
+
+
+def _grade_phaser_answers(activity, payload, *, allow_partial):
+    """Grade a Phaser payload, optionally allowing unanswered items.
+
+    Returns (score, total, results, submitted_answers, answered_count, error).
+    With allow_partial=False the first unanswered/invalid item yields an
+    error code matching the historical manual-submit responses.
+    """
+    if not isinstance(payload, dict):
+        payload = {}
+    config = activity.activity_config if isinstance(activity.activity_config, dict) else {}
+    atype = activity.activity_type
+    results = {}
+    submitted_answers = {}
+    score = 0
+    total = 0
+    answered_count = 0
+
+    def incomplete(code="incomplete_answers"):
+        return (score, total, results, submitted_answers, answered_count, code)
+
+    if atype == "WORD_SCRAMBLE":
+        words = _word_scramble_entries(config)
+        if not 1 <= len(words) <= WORD_SCRAMBLE_MAX_WORDS:
+            return (0, 0, {}, {}, 0, "invalid_game_config")
+        submitted = payload.get("answers")
+        if not isinstance(submitted, dict):
+            submitted = {}
+        total = len(words)
+        rows = []
+        for index, word in enumerate(words):
+            word_id = str(word.get("id") or f"word-{index + 1}")
+            answer = str(
+                submitted.get(word_id)
+                or (payload.get("answer") if total == 1 else "")
+                or ""
+            ).strip()
+            if not answer:
+                results[word_id] = False
+                if not allow_partial:
+                    return incomplete()
+                continue
+            answered_count += 1
+            is_correct = _normalize_match_text(answer) == _normalize_match_text(word.get("answer"))
+            results[word_id] = is_correct
+            score += int(is_correct)
+            rows.append({
+                "word_number": index + 1,
+                "answer": answer,
+                "correct": is_correct,
+            })
+        submitted_answers = rows
+    elif atype in ("CATEGORIZATION", "SCIENTIFIC_CLASSIFICATION"):
+        submitted = payload.get("assignments")
+        if not isinstance(submitted, dict):
+            if not allow_partial:
+                return (0, 0, {}, {}, 0, "invalid_answers")
+            submitted = {}
+        items = config.get("items") or []
+        categories = {
+            _normalize_match_text(category)
+            for category in (config.get("categories") or [])
+        }
+        rows = []
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            item_id = str(item.get("id") or "")
+            chosen = str(submitted.get(item_id) or "").strip()
+            valid_choice = _normalize_match_text(chosen) in categories
+            if not chosen or not valid_choice:
+                results[item_id] = False
+                total += 1
+                if not allow_partial:
+                    return incomplete()
+                continue
+            answered_count += 1
+            total += 1
+            is_correct = _normalize_match_text(chosen) == _normalize_match_text(item.get("category"))
+            results[item_id] = is_correct
+            score += int(is_correct)
+            rows.append({
+                "item": item.get("text", ""),
+                "chosen": chosen,
+                "correct": is_correct,
+            })
+        submitted_answers = rows
+    elif atype == "SCENARIO_CHALLENGE":
+        choice = str(payload.get("choice") or "").strip().upper()
+        options = config.get("options") or []
+        valid_options = {str(option.get("id") or "").upper() for option in options if isinstance(option, dict)}
+        total = 1
+        if choice not in valid_options:
+            results = {"choice": False}
+            if not allow_partial:
+                return (0, 1, results, {}, 0, "invalid_choice")
+            submitted_answers = {}
+        else:
+            answered_count = 1
+            score = int(choice == str(config.get("correct_option") or "").upper())
+            results = {"choice": bool(score)}
+            submitted_answers = {
+                "scenario": str(config.get("scenario") or ""),
+                "choice": choice,
+            }
+    elif atype == "LABEL_DIAGRAM":
+        submitted = payload.get("placements")
+        if not isinstance(submitted, dict):
+            if not allow_partial:
+                return (0, 0, {}, {}, 0, "invalid_answers")
+            submitted = {}
+        targets = config.get("targets") or []
+        rows = []
+        for target in targets:
+            if not isinstance(target, dict):
+                continue
+            target_id = str(target.get("id") or "")
+            placed_label = str(submitted.get(target_id) or "").strip()
+            points = max(1, int(target.get("points", 1)))
+            total += points
+            if not placed_label:
+                results[target_id] = False
+                if not allow_partial:
+                    return incomplete()
+                continue
+            answered_count += 1
+            is_correct = placed_label == target_id
+            score += points if is_correct else 0
+            results[target_id] = is_correct
+            rows.append({"label": target.get("label"), "placed_label": placed_label, "correct": is_correct})
+        submitted_answers = rows
+    elif atype in ("EQUATION_PUZZLE", "NUMBER_PATTERN", "GRAPH_INTERPRETATION"):
+        submitted = payload.get("answers")
+        if not isinstance(submitted, dict):
+            if not allow_partial:
+                return (0, 0, {}, {}, 0, "invalid_answers")
+            submitted = {}
+        questions = config.get("questions") or []
+        rows = []
+        for question in questions:
+            if not isinstance(question, dict):
+                continue
+            question_id = str(question.get("id") or "")
+            answer = str(submitted.get(question_id) or "").strip()
+            choices = [str(choice) for choice in (question.get("choices") or [])]
+            points = max(1, int(question.get("points", 1)))
+            total += points
+            if not answer or (choices and answer not in choices):
+                results[question_id] = False
+                if not allow_partial:
+                    return incomplete()
+                continue
+            answered_count += 1
+            is_correct = _normalize_match_text(answer) == _normalize_match_text(question.get("answer"))
+            score += points if is_correct else 0
+            results[question_id] = is_correct
+            if atype == "EQUATION_PUZZLE":
+                rows.append({"question": question.get("prompt"), "answer": answer, "correct": is_correct})
+            elif atype == "NUMBER_PATTERN":
+                rows.append({
+                    "sequence": question.get("sequence"),
+                    "answer": answer,
+                    "correct": is_correct,
+                    "explanation": question.get("explanation") or "",
+                })
+            else:
+                rows.append({
+                    "question": question.get("question"),
+                    "answer": answer,
+                    "correct": is_correct,
+                    "explanation": question.get("explanation") or "",
+                })
+        submitted_answers = rows
+    else:
+        return (0, 0, {}, {}, 0, "invalid_game_config")
+    return (score, total, results, submitted_answers, answered_count, None)
+
+
+def _finalize_phaser_session(profile, activity, session, *, timed_out, score, total, results, submitted_answers, answered_count):
+    """Record a Phaser session's graded answers exactly once."""
+    now = timezone.now()
+    xp_for_score = int(activity.xp_reward * (score / max(total, 1)))
+    outcome = {
+        "submission": None,
+        "created_submission": False,
+        "xp_awarded": 0,
+        "score": score,
+        "total": total,
+        "results": results,
+        "status": session.status,
+        "lives_remaining": session.lives_remaining,
+        "already_finalized": False,
+    }
+    notify = False
+    with transaction.atomic():
+        locked = PhaserGameSession.objects.select_for_update().get(pk=session.pk)
+        outcome["lives_remaining"] = locked.lives_remaining
+        if locked.status != PhaserGameSession.STATUS_ACTIVE:
+            outcome["already_finalized"] = True
+            outcome["status"] = locked.status
+            outcome["submission"] = locked.submission
+            if locked.submission is not None:
+                outcome["score"] = locked.submission.score
+                outcome["total"] = locked.submission.max_score or total
+            session.status = locked.status
+            return outcome
+        submission, created = ActivitySubmission.objects.select_for_update().get_or_create(
+            student=profile,
+            activity=activity,
+            defaults={"response_text": "", "xp_awarded": 0},
+        )
+        outcome["submission"] = submission
+        if created:
+            outcome["created_submission"] = True
+            submission.answers_json = {
+                "game_type": activity.activity_type,
+                "answers": submitted_answers,
+                "results": results,
+                "score": score,
+                "total": total,
+                "timed_out": bool(timed_out),
+                "answered_count": answered_count,
+            }
+            submission.score = score
+            submission.max_score = total
+            submission.response_text = (
+                f"Timed out (timer ended) — {activity.get_activity_type_display()}: "
+                f"{score}/{total} ({answered_count} answered)."
+                if timed_out
+                else f"Submitted {activity.get_activity_type_display()}: {score}/{total}."
+            )
+            if xp_for_score > 0 and submission.xp_awarded == 0:
+                profile.xp = (profile.xp or 0) + xp_for_score
+                profile.save(update_fields=["xp"])
+                _sync_student_progression(profile)
+                submission.xp_awarded = xp_for_score
+                outcome["xp_awarded"] = xp_for_score
+            submission.save()
+            notify = True
+        if not PhaserGameSession.objects.filter(submission=submission).exclude(pk=locked.pk).exists():
+            locked.submission = submission
+        locked.status = (
+            PhaserGameSession.STATUS_EXPIRED if timed_out else PhaserGameSession.STATUS_COMPLETED
+        )
+        locked.completed_at = now
+        locked.save(update_fields=["submission", "status", "completed_at"])
+        session.status = locked.status
+        outcome["status"] = locked.status
+    if notify:
+        _notify_faculty_for_student_work(
+            activity.faculty,
+            "Activity submitted" if not timed_out else "Activity timed out",
+            (
+                f"{profile.user.get_full_name() or profile.user.username} "
+                f"{'timed out on' if timed_out else 'submitted'} "
+                f"{activity.title} ({score}/{total})."
+            ),
+            _faculty_subject_url("faculty_submissions", activity.subject),
+            "bi-file-earmark-check-fill",
+        )
+    return outcome
+
+
+def _expire_phaser_session(profile, activity, session):
+    """Finalize an ACTIVE Phaser session whose timer has ended.
+
+    Grades only the answers progressively saved on the session.
+    Returns the finalize outcome, or None if not expirable / invalid config.
+    """
+    if not session or session.status != PhaserGameSession.STATUS_ACTIVE:
+        return None
+    if timezone.now() < session.ends_at:
+        return None
+    saved = session.answers_json if isinstance(session.answers_json, dict) else {}
+    score, total, results, submitted_answers, answered_count, error = _grade_phaser_answers(
+        activity, saved, allow_partial=True
+    )
+    if error or total < 1:
+        session.status = PhaserGameSession.STATUS_EXPIRED
+        session.save(update_fields=["status"])
+        return None
+    return _finalize_phaser_session(
+        profile, activity, session, timed_out=True,
+        score=score, total=total, results=results,
+        submitted_answers=submitted_answers, answered_count=answered_count,
+    )
+
+
+def _activity_timed_out_submission(profile, activity):
+    """Return the student's submission if it was recorded from a timer expiry."""
+    submission = ActivitySubmission.objects.filter(student=profile, activity=activity).first()
+    if submission and isinstance(submission.answers_json, dict) and submission.answers_json.get("timed_out"):
+        return submission
+    return None
+
+
 def _parse_word_scramble_config(post_data):
     if hasattr(post_data, "getlist"):
         answers = post_data.getlist("scramble_answer")
@@ -1525,6 +2098,248 @@ def _parse_scenario_config(post_data):
     }, None
 
 
+def _parse_equation_puzzle(post_data):
+    prompts = post_data.getlist("equation_prompt") if hasattr(post_data, "getlist") else (post_data.get("equation_prompt") or [])
+    answers = post_data.getlist("equation_answer") if hasattr(post_data, "getlist") else (post_data.get("equation_answer") or [])
+    choices = post_data.getlist("equation_choices") if hasattr(post_data, "getlist") else (post_data.get("equation_choices") or [])
+    points = post_data.getlist("equation_points") if hasattr(post_data, "getlist") else (post_data.get("equation_points") or [])
+    if not isinstance(prompts, (list, tuple)):
+        prompts = [prompts]
+    questions = []
+    for index in range(max(len(prompts), len(answers), len(choices), len(points))):
+        prompt = str(prompts[index] if index < len(prompts) else "").strip()
+        answer = str(answers[index] if index < len(answers) else "").strip()
+        raw_choices = str(choices[index] if index < len(choices) else "").strip()
+        point = str(points[index] if index < len(points) else "1").strip()
+        if not prompt and not answer:
+            continue
+        if not prompt or not answer:
+            return None, "Each Equation Puzzle question needs both a prompt and an answer."
+        choice_list = [choice.strip() for choice in raw_choices.split(",") if choice.strip()]
+        if len(choice_list) < 2:
+            choice_list = [answer]
+        if answer not in choice_list:
+            choice_list.append(answer)
+        try:
+            points_value = max(1, int(point))
+        except (TypeError, ValueError):
+            points_value = 1
+        questions.append({
+            "id": uuid.uuid4().hex,
+            "prompt": prompt,
+            "answer": answer,
+            "choices": choice_list,
+            "points": points_value,
+            "hint": "",
+        })
+    if not questions:
+        return None, "Add at least one Equation Puzzle question."
+    return {"version": 1, "questions": questions}, None
+
+
+def _parse_number_pattern(post_data):
+    sequences = post_data.getlist("pattern_sequence") if hasattr(post_data, "getlist") else (post_data.get("pattern_sequence") or [])
+    missing = post_data.getlist("pattern_missing") if hasattr(post_data, "getlist") else (post_data.get("pattern_missing") or [])
+    answers = post_data.getlist("pattern_answer") if hasattr(post_data, "getlist") else (post_data.get("pattern_answer") or [])
+    choices = post_data.getlist("pattern_choices") if hasattr(post_data, "getlist") else (post_data.get("pattern_choices") or [])
+    explanations = post_data.getlist("pattern_explanation") if hasattr(post_data, "getlist") else (post_data.get("pattern_explanation") or [])
+    points = post_data.getlist("pattern_points") if hasattr(post_data, "getlist") else (post_data.get("pattern_points") or [])
+    questions = []
+    for index in range(max(len(sequences), len(missing), len(answers), len(explanations), len(points))):
+        sequence = str(sequences[index] if index < len(sequences) else "").strip()
+        missing_value = str(missing[index] if index < len(missing) else "").strip()
+        answer = str(answers[index] if index < len(answers) else "").strip()
+        choice_text = str(choices[index] if index < len(choices) else "").strip()
+        explanation = str(explanations[index] if index < len(explanations) else "").strip()
+        if not sequence and not answer:
+            continue
+        if not sequence or not missing_value or not answer:
+            return None, "Each Number Pattern needs a sequence, missing position, and answer."
+        choice_list = [choice.strip() for choice in choice_text.split(",") if choice.strip()]
+        if choice_list and answer not in choice_list:
+            choice_list.append(answer)
+        try:
+            points_value = max(1, int(points[index] if index < len(points) else "1"))
+        except (TypeError, ValueError):
+            points_value = 1
+        questions.append({
+            "id": uuid.uuid4().hex,
+            "sequence": sequence,
+            "missing_position": missing_value,
+            "answer": answer,
+            "choices": choice_list,
+            "explanation": explanation,
+            "points": points_value,
+        })
+    if not questions:
+        return None, "Add at least one Number Pattern question."
+    return {"version": 1, "questions": questions}, None
+
+
+def _parse_label_diagram(post_data):
+    labels = post_data.getlist("diagram_label") if hasattr(post_data, "getlist") else (post_data.get("diagram_label") or [])
+    xs = post_data.getlist("diagram_x") if hasattr(post_data, "getlist") else (post_data.get("diagram_x") or [])
+    ys = post_data.getlist("diagram_y") if hasattr(post_data, "getlist") else (post_data.get("diagram_y") or [])
+    points = post_data.getlist("diagram_points") if hasattr(post_data, "getlist") else (post_data.get("diagram_points") or [])
+    targets = []
+    for index in range(max(len(labels), len(xs), len(ys), len(points))):
+        label = str(labels[index] if index < len(labels) else "").strip()
+        if not label:
+            continue
+        try:
+            x = float(xs[index] if index < len(xs) else "")
+            y = float(ys[index] if index < len(ys) else "")
+            point = max(1, int(points[index] if index < len(points) else "1"))
+        except (TypeError, ValueError):
+            return None, "Diagram labels require numeric X/Y coordinates and points."
+        if not (0 <= x <= 1 and 0 <= y <= 1):
+            return None, "Diagram target coordinates must be normalized between 0 and 1."
+        targets.append({
+            "id": uuid.uuid4().hex,
+            "label": label,
+            "x": round(x, 4),
+            "y": round(y, 4),
+            "points": point,
+        })
+    if not targets:
+        return None, "Add at least one label and normalized target position."
+    return {"version": 1, "targets": targets}, None
+
+
+def _parse_scientific_classification(post_data):
+    category_rows = _parse_categorization_config(post_data)
+    if category_rows[1]:
+        return None, category_rows[1]
+    return {"version": 1, "categories": category_rows[0]["categories"], "items": category_rows[0]["items"]}, None
+
+
+def _parse_graph_interpretation(post_data):
+    graph_type = (post_data.get("graph_type") or "LINE").strip().upper()
+    title = (post_data.get("graph_title") or "").strip()
+    x_label = (post_data.get("graph_x_label") or "").strip()
+    y_label = (post_data.get("graph_y_label") or "").strip()
+    if graph_type not in {"LINE", "BAR", "SCATTER"}:
+        graph_type = "LINE"
+
+    normalized_dataset = []
+    if "graph_x_value" in post_data:
+        x_values = post_data.getlist("graph_x_value") if hasattr(post_data, "getlist") else post_data.get("graph_x_value", [])
+        y_values = post_data.getlist("graph_y_value") if hasattr(post_data, "getlist") else post_data.get("graph_y_value", [])
+        if not isinstance(x_values, (list, tuple)):
+            x_values = [x_values]
+        if not isinstance(y_values, (list, tuple)):
+            y_values = [y_values]
+        for index in range(max(len(x_values), len(y_values))):
+            x_value = str(x_values[index] if index < len(x_values) else "").strip()
+            y_value = str(y_values[index] if index < len(y_values) else "").strip()
+            if not x_value and not y_value:
+                continue
+            if not x_value or not y_value:
+                return None, "Each graph data point needs both an X value and a numeric Y value."
+            try:
+                numeric_y = float(y_value)
+            except ValueError:
+                return None, "Graph Y values must be numeric."
+            if not math.isfinite(numeric_y):
+                return None, "Graph Y values must be finite numbers."
+            normalized_dataset.append({"x": x_value, "y": y_value})
+    else:
+        dataset_text = (post_data.get("graph_dataset") or "").strip()
+        try:
+            dataset = json.loads(dataset_text)
+        except json.JSONDecodeError:
+            return None, "Graph dataset must be valid JSON."
+        if isinstance(dataset, list):
+            for point in dataset:
+                if isinstance(point, dict) and "x" in point and "y" in point:
+                    normalized_dataset.append({"x": str(point["x"]), "y": str(point["y"])})
+                elif isinstance(point, list) and len(point) == 2:
+                    normalized_dataset.append({"x": str(point[0]), "y": str(point[1])})
+                else:
+                    return None, "Each dataset point must contain x and y values."
+    if not 1 <= len(normalized_dataset) <= 30:
+        return None, "Add between 1 and 30 graph data points."
+
+    questions = []
+    if "graph_question" in post_data:
+        question_values = post_data.getlist("graph_question") if hasattr(post_data, "getlist") else post_data.get("graph_question", [])
+        answer_values = post_data.getlist("graph_answer") if hasattr(post_data, "getlist") else post_data.get("graph_answer", [])
+        choice_values = post_data.getlist("graph_choices") if hasattr(post_data, "getlist") else post_data.get("graph_choices", [])
+        explanation_values = post_data.getlist("graph_explanation") if hasattr(post_data, "getlist") else post_data.get("graph_explanation", [])
+        point_values = post_data.getlist("graph_points") if hasattr(post_data, "getlist") else post_data.get("graph_points", [])
+        fields = [question_values, answer_values, choice_values, explanation_values, point_values]
+        fields = [values if isinstance(values, (list, tuple)) else [values] for values in fields]
+        row_count = max(len(values) for values in fields)
+        for index in range(row_count):
+            question = str(fields[0][index] if index < len(fields[0]) else "").strip()
+            answer = str(fields[1][index] if index < len(fields[1]) else "").strip()
+            choice_text = str(fields[2][index] if index < len(fields[2]) else "")
+            explanation = str(fields[3][index] if index < len(fields[3]) else "").strip()
+            point_text = str(fields[4][index] if index < len(fields[4]) else "1").strip()
+            if not question and not answer and not choice_text.strip() and not explanation:
+                continue
+            if not question or not answer:
+                return None, "Each graph question needs both a question and a correct answer."
+            choices = [choice.strip() for choice in choice_text.splitlines() if choice.strip()]
+            if choices and answer not in choices:
+                choices.append(answer)
+            try:
+                points = max(1, int(point_text or "1"))
+            except ValueError:
+                return None, "Question points must be a whole number greater than zero."
+            questions.append({
+                "id": uuid.uuid4().hex,
+                "question": question,
+                "answer": answer,
+                "choices": choices,
+                "explanation": explanation,
+                "points": points,
+            })
+    else:
+        questions_text = (post_data.get("graph_questions") or "").strip()
+        try:
+            raw_questions = json.loads(questions_text)
+        except json.JSONDecodeError:
+            return None, "Graph questions must be valid JSON."
+        if isinstance(raw_questions, list):
+            for item in raw_questions:
+                if not isinstance(item, dict):
+                    return None, "Each graph question must be a JSON object."
+                question = str(item.get("question") or "").strip()
+                answer = str(item.get("answer") or "").strip()
+                choices = item.get("choices") or []
+                if not question or not answer:
+                    return None, "Each graph question needs a question and answer."
+                if not isinstance(choices, list):
+                    choices = []
+                choices = [str(choice).strip() for choice in choices if str(choice).strip()]
+                if choices and answer not in choices:
+                    choices.append(answer)
+                try:
+                    points = max(1, int(item.get("points", 1)))
+                except (TypeError, ValueError):
+                    points = 1
+                questions.append({
+                    "id": uuid.uuid4().hex,
+                    "question": question,
+                    "answer": answer,
+                    "choices": choices,
+                    "explanation": str(item.get("explanation") or "").strip(),
+                    "points": points,
+                })
+    if not 1 <= len(questions) <= 30:
+        return None, "Add between 1 and 30 Graph Interpretation questions."
+    return {
+        "version": 1,
+        "graph_type": graph_type,
+        "title": title,
+        "x_label": x_label,
+        "y_label": y_label,
+        "dataset": normalized_dataset,
+        "questions": questions,
+    }, None
+
+
 def _phaser_student_payload(activity):
     config = activity.activity_config if isinstance(activity.activity_config, dict) else {}
     if activity.activity_type == "WORD_SCRAMBLE":
@@ -1567,6 +2382,84 @@ def _phaser_student_payload(activity):
                 if isinstance(option, dict) and option.get("id") and option.get("text")
             ],
         }
+    if activity.activity_type == "EQUATION_PUZZLE":
+        return {
+            "type": activity.activity_type,
+            "questions": [
+                {
+                    "id": question["id"],
+                    "prompt": question["prompt"],
+                    "choices": question.get("choices") or [],
+                    "points": question.get("points", 1),
+                }
+                for question in (config.get("questions") or [])
+                if isinstance(question, dict) and question.get("id")
+            ],
+        }
+    if activity.activity_type == "NUMBER_PATTERN":
+        return {
+            "type": activity.activity_type,
+            "questions": [
+                {
+                    "id": question["id"],
+                    "sequence": question["sequence"],
+                    "missing_position": question["missing_position"],
+                    "choices": question.get("choices") or [],
+                    "explanation": question.get("explanation") or "",
+                    "points": question.get("points", 1),
+                }
+                for question in (config.get("questions") or [])
+                if isinstance(question, dict) and question.get("id")
+            ],
+        }
+    if activity.activity_type == "LABEL_DIAGRAM":
+        return {
+            "type": activity.activity_type,
+            "image_url": activity.diagram_file.url if activity.diagram_file else "",
+            "targets": [
+                {
+                    "id": target["id"],
+                    "x": target["x"],
+                    "y": target["y"],
+                }
+                for target in (config.get("targets") or [])
+                if isinstance(target, dict) and target.get("id")
+            ],
+            "labels": [
+                {"id": target["id"], "label": target["label"]}
+                for target in (config.get("targets") or [])
+                if isinstance(target, dict) and target.get("id") and target.get("label")
+            ],
+        }
+    if activity.activity_type == "SCIENTIFIC_CLASSIFICATION":
+        return {
+            "type": activity.activity_type,
+            "categories": config.get("categories") or [],
+            "items": [
+                {"id": item["id"], "text": item["text"]}
+                for item in (config.get("items") or [])
+                if isinstance(item, dict) and item.get("id") and item.get("text")
+            ],
+        }
+    if activity.activity_type == "GRAPH_INTERPRETATION":
+        return {
+            "type": activity.activity_type,
+            "graph_type": config.get("graph_type", "LINE"),
+            "title": config.get("title") or "",
+            "x_label": config.get("x_label") or "",
+            "y_label": config.get("y_label") or "",
+            "dataset": config.get("dataset") or [],
+            "questions": [
+                {
+                    "id": question["id"],
+                    "question": question["question"],
+                    "choices": question.get("choices") or [],
+                    "points": question.get("points", 1),
+                }
+                for question in (config.get("questions") or [])
+                if isinstance(question, dict) and question.get("id")
+            ],
+        }
     return {}
 
 
@@ -1598,6 +2491,20 @@ def _activity_has_content(activity):
         ) and config.get("correct_option") in {
             option.get("id") for option in options if isinstance(option, dict)
         }
+    if activity.activity_type == "EQUATION_PUZZLE":
+        questions = config.get("questions") or []
+        return bool(questions) and all(question.get("answer") for question in questions)
+    if activity.activity_type == "NUMBER_PATTERN":
+        questions = config.get("questions") or []
+        return bool(questions) and all(question.get("answer") for question in questions)
+    if activity.activity_type == "LABEL_DIAGRAM":
+        return bool(activity.diagram_file) and bool(config.get("targets"))
+    if activity.activity_type == "SCIENTIFIC_CLASSIFICATION":
+        categories = config.get("categories") or []
+        items = config.get("items") or []
+        return 2 <= len(categories) <= 6 and 4 <= len(items) <= 20
+    if activity.activity_type == "GRAPH_INTERPRETATION":
+        return bool(config.get("dataset")) and bool(config.get("questions"))
     return bool((activity.instructions or "").strip())
 
 
@@ -4848,9 +5755,17 @@ def student_matching_session_start(request, activity_id):
         )
         if session:
             if session.ends_at <= now:
-                session.status = MatchingSession.STATUS_EXPIRED
-                session.save(update_fields=["status"])
+                outcome = _expire_matching_session(profile, activity, session)
                 session = None
+                if outcome and outcome["created_submission"]:
+                    return JsonResponse({
+                        "ok": False,
+                        "error": "already_submitted",
+                        "status": MatchingSession.STATUS_EXPIRED,
+                        "score": outcome["score"],
+                        "total": outcome["total"],
+                        "timed_out": True,
+                    }, status=409)
             else:
                 return JsonResponse({
                     "ok": True,
@@ -4861,6 +5776,14 @@ def student_matching_session_start(request, activity_id):
                     "status": session.status,
                     "resume": True,
                 })
+
+        if _activity_timed_out_submission(profile, activity):
+            return JsonResponse({
+                "ok": False,
+                "error": "already_submitted",
+                "status": MatchingSession.STATUS_EXPIRED,
+                "timed_out": True,
+            }, status=409)
 
         time_limit, lives = _matching_settings(activity)
         attempt_number = MatchingSession.objects.filter(student=profile, activity=activity).count() + 1
@@ -4911,9 +5834,14 @@ def student_matching_session_reset(request, activity_id):
         if not session:
             return JsonResponse({"ok": False, "error": "session_not_active"}, status=409)
         if session.ends_at <= now:
-            session.status = MatchingSession.STATUS_EXPIRED
-            session.save(update_fields=["status"])
-            return JsonResponse({"ok": False, "error": "expired"}, status=410)
+            outcome = _expire_matching_session(profile, activity, session)
+            return JsonResponse({
+                "ok": False,
+                "error": "expired",
+                "timed_out": True,
+                "score": outcome["score"] if outcome else 0,
+                "total": outcome["total"] if outcome else 0,
+            }, status=410)
         if session.reset_used:
             return JsonResponse(
                 {"ok": False, "error": "reset_already_used", "reset_used": True},
@@ -4923,6 +5851,59 @@ def student_matching_session_reset(request, activity_id):
         session.reset_used = True
         session.save(update_fields=["reset_used"])
     return JsonResponse({"ok": True, "reset_used": True})
+
+
+@login_required(login_url="student_login")
+@require_POST
+def student_matching_session_save(request, activity_id):
+    """Persist matching answers progressively during an active session."""
+    try:
+        profile = request.user.student_profile
+    except StudentProfile.DoesNotExist:
+        return JsonResponse({"ok": False, "error": "student_not_found"}, status=403)
+
+    activity = profile.get_accessible_activities().filter(id=activity_id).first()
+    if not activity or activity.activity_type != "MATCHING":
+        return JsonResponse({"ok": False, "error": "not_found"}, status=404)
+    if profile.xp < activity.required_xp_to_unlock:
+        return JsonResponse({"ok": False, "error": "locked"}, status=403)
+
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse({"ok": False, "error": "invalid_json"}, status=400)
+    if not isinstance(payload, dict):
+        return JsonResponse({"ok": False, "error": "invalid_matches"}, status=400)
+
+    answered, _invalid = _extract_matching_answers(activity, payload.get("matches"))
+    now = timezone.now()
+    grace = timedelta(seconds=QUIZ_SUBMIT_GRACE_SECONDS)
+    with transaction.atomic():
+        session = (
+            MatchingSession.objects.select_for_update()
+            .filter(student=profile, activity=activity, status=MatchingSession.STATUS_ACTIVE)
+            .order_by("-started_at")
+            .first()
+        )
+        if not session:
+            return JsonResponse({"ok": False, "error": "session_not_active"}, status=409)
+        if now > session.ends_at + grace:
+            outcome = _expire_matching_session(profile, activity, session)
+            return JsonResponse({
+                "ok": False,
+                "error": "expired",
+                "timed_out": True,
+                "score": outcome["score"] if outcome else 0,
+                "total": outcome["total"] if outcome else 0,
+                "remaining_seconds": 0,
+            }, status=410)
+        session.answers_json = {"matches": answered}
+        session.save(update_fields=["answers_json"])
+    return JsonResponse({
+        "ok": True,
+        "remaining_seconds": session.remaining_seconds(now),
+        "lives_remaining": session.lives_remaining,
+    })
 
 
 @login_required(login_url="student_login")
@@ -4950,8 +5931,7 @@ def student_activity_play(request, activity_id):
         status=MatchingSession.STATUS_ACTIVE,
     ).first()
     if session and session.ends_at <= now:
-        session.status = MatchingSession.STATUS_EXPIRED
-        session.save(update_fields=["status"])
+        _expire_matching_session(profile, activity, session)
         session = None
 
     payload = _matching_payload(activity)
@@ -4982,6 +5962,12 @@ def student_activity_play(request, activity_id):
         "matching_back_url": back_url,
         "matching_start_url": reverse("student_matching_session_start", args=[activity.id]),
         "matching_reset_url": reverse("student_matching_session_reset", args=[activity.id]),
+        "matching_save_url": reverse("student_matching_session_save", args=[activity.id]),
+        "matching_timed_out": bool(
+            submission
+            and isinstance(submission.answers_json, dict)
+            and submission.answers_json.get("timed_out")
+        ),
         "matching_submit_url": reverse("student_activity_match", args=[activity.id]),
     })
     return render(request, "core/student_activity_matching.html", ctx)
@@ -5016,9 +6002,15 @@ def student_phaser_game_play(request, activity_id):
         status=PhaserGameSession.STATUS_ACTIVE,
     ).first()
     if session and session.ends_at <= now:
-        session.status = PhaserGameSession.STATUS_EXPIRED
-        session.save(update_fields=["status"])
+        outcome = _expire_phaser_session(profile, activity, session)
         session = None
+        if outcome and outcome["created_submission"]:
+            messages.warning(
+                request,
+                "Time's up! Your activity was auto-submitted with your saved answers "
+                f"({outcome['score']}/{outcome['total']}).",
+            )
+            return redirect("student_quizzes")
 
     time_limit, lives = _matching_settings(activity)
     referrer = request.META.get("HTTP_REFERER", "")
@@ -5042,6 +6034,7 @@ def student_phaser_game_play(request, activity_id):
         "game_reset_used": session.reset_used if session else False,
         "game_start_url": reverse("student_phaser_game_session_start", args=[activity.id]),
         "game_reset_url": reverse("student_phaser_game_session_reset", args=[activity.id]),
+        "game_save_url": reverse("student_phaser_game_session_save", args=[activity.id]),
         "game_submit_url": reverse("student_phaser_game_submit", args=[activity.id]),
         "game_back_url": back_url,
     })
@@ -5090,8 +6083,16 @@ def student_phaser_game_session_start(request, activity_id):
                 "resume": True,
             })
         if session:
-            session.status = PhaserGameSession.STATUS_EXPIRED
-            session.save(update_fields=["status"])
+            outcome = _expire_phaser_session(profile, activity, session)
+            if outcome and outcome["created_submission"]:
+                return JsonResponse({
+                    "ok": False,
+                    "error": "already_submitted",
+                    "status": PhaserGameSession.STATUS_EXPIRED,
+                    "score": outcome["score"],
+                    "total": outcome["total"],
+                    "timed_out": True,
+                }, status=409)
         time_limit, lives = _matching_settings(activity)
         attempt_number = PhaserGameSession.objects.filter(
             student=profile, activity=activity
@@ -5142,9 +6143,14 @@ def student_phaser_game_session_reset(request, activity_id):
         if not session:
             return JsonResponse({"ok": False, "error": "session_not_active"}, status=409)
         if session.ends_at <= now:
-            session.status = PhaserGameSession.STATUS_EXPIRED
-            session.save(update_fields=["status"])
-            return JsonResponse({"ok": False, "error": "expired"}, status=410)
+            outcome = _expire_phaser_session(profile, activity, session)
+            return JsonResponse({
+                "ok": False,
+                "error": "expired",
+                "timed_out": True,
+                "score": outcome["score"] if outcome else 0,
+                "total": outcome["total"] if outcome else 0,
+            }, status=410)
         if session.reset_used:
             return JsonResponse(
                 {"ok": False, "error": "reset_already_used", "reset_used": True},
@@ -5153,6 +6159,58 @@ def student_phaser_game_session_reset(request, activity_id):
         session.reset_used = True
         session.save(update_fields=["reset_used"])
     return JsonResponse({"ok": True, "reset_used": True})
+
+
+@login_required(login_url="student_login")
+@require_POST
+def student_phaser_game_session_save(request, activity_id):
+    """Persist Phaser answers progressively during an active session."""
+    try:
+        profile = request.user.student_profile
+    except StudentProfile.DoesNotExist:
+        return JsonResponse({"ok": False, "error": "student_not_found"}, status=403)
+    activity = profile.get_accessible_activities().filter(id=activity_id).first()
+    if not activity or activity.activity_type not in PHASER_ACTIVITY_TYPES:
+        return JsonResponse({"ok": False, "error": "not_available"}, status=404)
+    if profile.xp < activity.required_xp_to_unlock:
+        return JsonResponse({"ok": False, "error": "locked"}, status=403)
+
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse({"ok": False, "error": "invalid_json"}, status=400)
+    if not isinstance(payload, dict):
+        return JsonResponse({"ok": False, "error": "invalid_answers"}, status=400)
+
+    cleaned = _phaser_clean_answers(activity, payload)
+    now = timezone.now()
+    grace = timedelta(seconds=QUIZ_SUBMIT_GRACE_SECONDS)
+    with transaction.atomic():
+        session = (
+            PhaserGameSession.objects.select_for_update()
+            .filter(student=profile, activity=activity, status=PhaserGameSession.STATUS_ACTIVE)
+            .order_by("-started_at")
+            .first()
+        )
+        if not session:
+            return JsonResponse({"ok": False, "error": "session_not_active"}, status=409)
+        if now > session.ends_at + grace:
+            outcome = _expire_phaser_session(profile, activity, session)
+            return JsonResponse({
+                "ok": False,
+                "error": "expired",
+                "timed_out": True,
+                "score": outcome["score"] if outcome else 0,
+                "total": outcome["total"] if outcome else 0,
+                "remaining_seconds": 0,
+            }, status=410)
+        session.answers_json = cleaned
+        session.save(update_fields=["answers_json"])
+    return JsonResponse({
+        "ok": True,
+        "remaining_seconds": session.remaining_seconds(now),
+        "lives_remaining": session.lives_remaining,
+    })
 
 
 @login_required(login_url="student_login")
@@ -5176,6 +6234,69 @@ def student_phaser_game_submit(request, activity_id):
         return JsonResponse({"ok": False, "error": "invalid_json"}, status=400)
     if not isinstance(payload, dict):
         return JsonResponse({"ok": False, "error": "invalid_answers"}, status=400)
+
+    # Timer expiry: record only answered questions and terminate the session.
+    _now = timezone.now()
+    _session_check = (
+        PhaserGameSession.objects.filter(student=profile, activity=activity)
+        .order_by("-started_at")
+        .first()
+    )
+    if _session_check and _session_check.status == PhaserGameSession.STATUS_ACTIVE:
+        _grace = timedelta(seconds=QUIZ_SUBMIT_GRACE_SECONDS)
+        _deadline_passed = _now > _session_check.ends_at + _grace
+        _timed_out_request = (
+            payload.get("timed_out") is True
+            and _now >= _session_check.ends_at - timedelta(seconds=5)
+        )
+        if _deadline_passed or _timed_out_request:
+            _saved = _session_check.answers_json if isinstance(_session_check.answers_json, dict) else {}
+            _effective = _phaser_clean_answers(activity, _saved)
+            if not _deadline_passed:
+                _post = _phaser_clean_answers(activity, payload)
+                for _key, _value in _post.items():
+                    if isinstance(_value, dict) and isinstance(_effective.get(_key), dict):
+                        _effective[_key] = {**_effective[_key], **_value}
+                    else:
+                        _effective[_key] = _value
+            _t_score, _t_total, _t_results, _t_answers, _t_answered, _t_error = _grade_phaser_answers(
+                activity, _effective, allow_partial=True
+            )
+            if _t_error or _t_total < 1:
+                _session_check.status = PhaserGameSession.STATUS_EXPIRED
+                _session_check.save(update_fields=["status"])
+                return JsonResponse({
+                    "ok": False,
+                    "error": "expired",
+                    "timed_out": True,
+                    "status": PhaserGameSession.STATUS_EXPIRED,
+                    "remaining_seconds": 0,
+                    "score": 0,
+                    "total": _t_total,
+                    "lives_remaining": _session_check.lives_remaining,
+                }, status=410)
+            _outcome = _finalize_phaser_session(
+                profile, activity, _session_check, timed_out=True,
+                score=_t_score, total=_t_total, results=_t_results,
+                submitted_answers=_t_answers, answered_count=_t_answered,
+            )
+            return JsonResponse({
+                "ok": True,
+                "timed_out": True,
+                "score": _outcome["score"],
+                "total": _outcome["total"],
+                "results": _outcome["results"],
+                "completed": True,
+                "xp_awarded": _outcome["xp_awarded"],
+                "message": (
+                    "Time's up! Your answered questions were recorded and submitted "
+                    f"to your faculty. Score: {_outcome['score']}/{_outcome['total']}."
+                    + (f" You earned {_outcome['xp_awarded']} XP." if _outcome["xp_awarded"] else "")
+                ),
+                "remaining_seconds": 0,
+                "lives_remaining": _session_check.lives_remaining,
+                "status": PhaserGameSession.STATUS_EXPIRED,
+            })
 
     config = activity.activity_config if isinstance(activity.activity_config, dict) else {}
     if activity.activity_type == "WORD_SCRAMBLE":
@@ -5238,7 +6359,7 @@ def student_phaser_game_submit(request, activity_id):
                 "chosen": chosen,
                 "correct": is_correct,
             })
-    else:
+    elif activity.activity_type == "SCENARIO_CHALLENGE":
         choice = str(payload.get("choice") or "").strip().upper()
         options = config.get("options") or []
         valid_options = {str(option.get("id") or "").upper() for option in options}
@@ -5251,13 +6372,116 @@ def student_phaser_game_submit(request, activity_id):
             "scenario": str(config.get("scenario") or ""),
             "choice": choice,
         }
+    elif activity.activity_type == "EQUATION_PUZZLE":
+        submitted = payload.get("answers")
+        if not isinstance(submitted, dict):
+            return JsonResponse({"ok": False, "error": "invalid_answers"}, status=400)
+        questions = config.get("questions") or []
+        results, submitted_answers, score, total = {}, [], 0, 0
+        for question in questions:
+            if not isinstance(question, dict):
+                continue
+            question_id = str(question.get("id") or "")
+            answer = str(submitted.get(question_id) or "").strip()
+            choices = [str(choice) for choice in (question.get("choices") or [])]
+            if not answer or answer not in choices:
+                return JsonResponse({"ok": False, "error": "incomplete_answers"}, status=400)
+            is_correct = _normalize_match_text(answer) == _normalize_match_text(question.get("answer"))
+            points = max(1, int(question.get("points", 1)))
+            total += points
+            score += points if is_correct else 0
+            results[question_id] = is_correct
+            submitted_answers.append({"question": question.get("prompt"), "answer": answer, "correct": is_correct})
+    elif activity.activity_type == "NUMBER_PATTERN":
+        submitted = payload.get("answers")
+        if not isinstance(submitted, dict):
+            return JsonResponse({"ok": False, "error": "invalid_answers"}, status=400)
+        questions = config.get("questions") or []
+        results, submitted_answers, score, total = {}, [], 0, 0
+        for question in questions:
+            if not isinstance(question, dict):
+                continue
+            question_id = str(question.get("id") or "")
+            answer = str(submitted.get(question_id) or "").strip()
+            choices = [str(choice) for choice in (question.get("choices") or [])]
+            if not answer or (choices and answer not in choices):
+                return JsonResponse({"ok": False, "error": "incomplete_answers"}, status=400)
+            is_correct = _normalize_match_text(answer) == _normalize_match_text(question.get("answer"))
+            points = max(1, int(question.get("points", 1)))
+            total += points
+            score += points if is_correct else 0
+            results[question_id] = is_correct
+            submitted_answers.append({
+                "sequence": question.get("sequence"),
+                "answer": answer,
+                "correct": is_correct,
+                "explanation": question.get("explanation") or "",
+            })
+    elif activity.activity_type == "LABEL_DIAGRAM":
+        submitted = payload.get("placements")
+        if not isinstance(submitted, dict):
+            return JsonResponse({"ok": False, "error": "invalid_answers"}, status=400)
+        targets = config.get("targets") or []
+        results, submitted_answers, score, total = {}, [], 0, 0
+        for target in targets:
+            if not isinstance(target, dict):
+                continue
+            target_id = str(target.get("id") or "")
+            placed_label = str(submitted.get(target_id) or "").strip()
+            points = max(1, int(target.get("points", 1)))
+            total += points
+            is_correct = placed_label == target_id
+            score += points if is_correct else 0
+            results[target_id] = is_correct
+            submitted_answers.append({"label": target.get("label"), "placed_label": placed_label, "correct": is_correct})
+    elif activity.activity_type == "SCIENTIFIC_CLASSIFICATION":
+        submitted = payload.get("assignments")
+        if not isinstance(submitted, dict):
+            return JsonResponse({"ok": False, "error": "invalid_answers"}, status=400)
+        items = config.get("items") or []
+        categories = {
+            _normalize_match_text(category)
+            for category in (config.get("categories") or [])
+        }
+        results, submitted_answers, score, total = {}, [], 0, 0
+        for item in items:
+            item_id = str(item.get("id") or "")
+            chosen = str(submitted.get(item_id) or "").strip()
+            if not chosen or _normalize_match_text(chosen) not in categories:
+                return JsonResponse({"ok": False, "error": "incomplete_answers"}, status=400)
+            is_correct = _normalize_match_text(chosen) == _normalize_match_text(item.get("category"))
+            total += 1
+            score += int(is_correct)
+            results[item_id] = is_correct
+            submitted_answers.append({"item": item.get("text"), "chosen": chosen, "correct": is_correct})
+    elif activity.activity_type == "GRAPH_INTERPRETATION":
+        submitted = payload.get("answers")
+        if not isinstance(submitted, dict):
+            return JsonResponse({"ok": False, "error": "invalid_answers"}, status=400)
+        questions = config.get("questions") or []
+        results, submitted_answers, score, total = {}, [], 0, 0
+        for question in questions:
+            question_id = str(question.get("id") or "")
+            answer = str(submitted.get(question_id) or "").strip()
+            choices = [str(choice) for choice in (question.get("choices") or [])]
+            if not answer or (choices and answer not in choices):
+                return JsonResponse({"ok": False, "error": "incomplete_answers"}, status=400)
+            is_correct = _normalize_match_text(answer) == _normalize_match_text(question.get("answer"))
+            points = max(1, int(question.get("points", 1)))
+            total += points
+            score += points if is_correct else 0
+            results[question_id] = is_correct
+            submitted_answers.append({
+                "question": question.get("question"),
+                "answer": answer,
+                "correct": is_correct,
+                "explanation": question.get("explanation") or "",
+            })
 
     if total < 1:
         return JsonResponse({"ok": False, "error": "invalid_game_config"}, status=400)
     now = timezone.now()
     xp_awarded = 0
-    xp_for_score = int(activity.xp_reward * (score / max(total, 1)))
-    notify_submission = False
     with transaction.atomic():
         session = (
             PhaserGameSession.objects.select_for_update()
@@ -5272,8 +6496,25 @@ def student_phaser_game_submit(request, activity_id):
                 "status": session.status if session else "NONE",
             }, status=409)
         if session.ends_at <= now:
-            session.status = PhaserGameSession.STATUS_EXPIRED
-            session.save(update_fields=["status"])
+            outcome = _expire_phaser_session(profile, activity, session)
+            if outcome:
+                return JsonResponse({
+                    "ok": True,
+                    "timed_out": True,
+                    "score": outcome["score"],
+                    "total": outcome["total"],
+                    "results": outcome["results"],
+                    "completed": True,
+                    "xp_awarded": outcome["xp_awarded"],
+                    "message": (
+                        "Time's up! Your answered questions were recorded and submitted "
+                        f"to your faculty. Score: {outcome['score']}/{outcome['total']}."
+                        + (f" You earned {outcome['xp_awarded']} XP." if outcome["xp_awarded"] else "")
+                    ),
+                    "remaining_seconds": 0,
+                    "lives_remaining": session.lives_remaining,
+                    "status": PhaserGameSession.STATUS_EXPIRED,
+                })
             return JsonResponse({
                 "ok": False,
                 "error": "expired",
@@ -5282,50 +6523,16 @@ def student_phaser_game_submit(request, activity_id):
                 "lives_remaining": session.lives_remaining,
             }, status=410)
 
-        submission, _created = (
-            ActivitySubmission.objects.select_for_update().get_or_create(
-                student=profile,
-                activity=activity,
-                defaults={"response_text": "", "xp_awarded": 0},
-            )
-        )
-        submission.answers_json = {
-            "game_type": activity.activity_type,
-            "answers": submitted_answers,
-            "results": results,
-            "score": score,
-            "total": total,
-        }
-        submission.score = score
-        submission.max_score = total
-        submission.response_text = (
-            f"Submitted {activity.get_activity_type_display()}: {score}/{total}."
-        )
-        if xp_for_score > 0 and submission.xp_awarded == 0:
-            profile.xp = (profile.xp or 0) + xp_for_score
-            profile.save(update_fields=["xp"])
-            _sync_student_progression(profile)
-            submission.xp_awarded = xp_for_score
-            xp_awarded = xp_for_score
-        submission.save()
-        if not PhaserGameSession.objects.filter(submission=submission).exclude(pk=session.pk).exists():
-            session.submission = submission
-        session.status = PhaserGameSession.STATUS_COMPLETED
-        session.completed_at = now
-        session.save(update_fields=["submission", "status", "completed_at"])
-        notify_submission = True
-
-    if notify_submission:
-        _notify_faculty_for_student_work(
-            activity.faculty,
-            "Activity submitted",
-            (
-                f"{profile.user.get_full_name() or profile.user.username} submitted "
-                f"{activity.title} ({score}/{total})."
-            ),
-            _faculty_subject_url("faculty_submissions", activity.subject),
-            "bi-file-earmark-check-fill",
-        )
+    answered_count = (
+        len(submitted_answers) if isinstance(submitted_answers, list)
+        else (1 if submitted_answers else 0)
+    )
+    outcome = _finalize_phaser_session(
+        profile, activity, session, timed_out=False,
+        score=score, total=total, results=results,
+        submitted_answers=submitted_answers, answered_count=answered_count,
+    )
+    xp_awarded = outcome["xp_awarded"]
 
     return JsonResponse({
         "ok": True,
@@ -5380,127 +6587,97 @@ def student_activity_match(request, activity_id):
     )
     if not session or session.status != MatchingSession.STATUS_ACTIVE:
         return JsonResponse({"ok": False, "error": "session_not_active", "status": session.status if session else "NONE"}, status=409)
-    if session.ends_at <= now:
-        session.status = MatchingSession.STATUS_EXPIRED
-        session.save(update_fields=["status"])
-        return JsonResponse({
-            "ok": False,
-            "error": "expired",
-            "status": MatchingSession.STATUS_EXPIRED,
-            "remaining_seconds": 0,
-            "lives_remaining": session.lives_remaining,
-        }, status=410)
-    if session.lives_remaining <= 0:
-        session.status = MatchingSession.STATUS_FAILED
-        session.save(update_fields=["status"])
-        return JsonResponse({"ok": False, "error": "out_of_lives", "status": MatchingSession.STATUS_FAILED}, status=409)
 
     try:
         payload = json.loads(request.body.decode("utf-8"))
     except (json.JSONDecodeError, UnicodeDecodeError):
         return JsonResponse({"ok": False, "error": "invalid_json"}, status=400)
+    if not isinstance(payload, dict):
+        return JsonResponse({"ok": False, "error": "invalid_matches"}, status=400)
+
+    grace = timedelta(seconds=QUIZ_SUBMIT_GRACE_SECONDS)
+    deadline_passed = now > session.ends_at + grace
+    timed_out_request = (
+        payload.get("timed_out") is True
+        and now >= session.ends_at - timedelta(seconds=5)
+    )
+    if deadline_passed or timed_out_request:
+        saved = session.answers_json if isinstance(session.answers_json, dict) else {}
+        answered, _inv = _extract_matching_answers(activity, saved.get("matches"))
+        if not deadline_passed:
+            post_answered, _inv = _extract_matching_answers(activity, payload.get("matches"))
+            answered = {**answered, **post_answered}
+        score, total, results, matched_rows = _grade_matching_answers(activity, answered)
+        xp_awarded = 0
+        submitted_to_faculty = False
+        if total >= 1:
+            outcome = _finalize_matching_session(
+                profile, activity, session, timed_out=True,
+                score=score, total=total, results=results, matched_rows=matched_rows,
+            )
+            score = outcome["score"]
+            total = outcome["total"]
+            results = outcome["results"]
+            xp_awarded = outcome["xp_awarded"]
+            submitted_to_faculty = outcome["created_submission"]
+        else:
+            session.status = MatchingSession.STATUS_EXPIRED
+            session.save(update_fields=["status"])
+        if submitted_to_faculty:
+            message = (
+                "Time's up! Your answered questions were recorded and submitted "
+                f"to your faculty. Score: {score}/{total}."
+                + (f" You earned {xp_awarded} XP." if xp_awarded else "")
+            )
+        else:
+            message = (
+                "Time's up! This practice session has ended; "
+                "your submitted answers remain unchanged."
+            )
+        return JsonResponse({
+            "ok": True,
+            "timed_out": True,
+            "score": score,
+            "total": total,
+            "results": results,
+            "completed": True,
+            "submitted": submitted_to_faculty,
+            "xp_awarded": xp_awarded,
+            "message": message,
+            "remaining_seconds": 0,
+            "lives_remaining": session.lives_remaining,
+            "status": MatchingSession.STATUS_EXPIRED,
+        })
+
+    if session.lives_remaining <= 0:
+        session.status = MatchingSession.STATUS_FAILED
+        session.save(update_fields=["status"])
+        return JsonResponse({"ok": False, "error": "out_of_lives", "status": MatchingSession.STATUS_FAILED}, status=409)
 
     submitted = payload.get("matches")
-    submitted_items = []
-    if isinstance(submitted, dict):
-        submitted_items = list(submitted.items())
-    elif isinstance(submitted, list):
-        for item in submitted:
-            if isinstance(item, dict):
-                submitted_items.append((item.get("left_id"), item.get("right")))
-    else:
+    if not isinstance(submitted, (dict, list)):
         return JsonResponse({"ok": False, "error": "invalid_matches"}, status=400)
 
     pairs = _matching_pairs_from_config(activity)
     if len(pairs) < MATCHING_MIN_PAIRS:
         return JsonResponse({"ok": False, "error": "no_pairs"}, status=400)
 
-    correct_by_id = {pair["id"]: pair for pair in pairs}
-    valid_rights = {
-        _normalize_match_text(pair["right"])
-        for pair in pairs
-    }
-    answered = {}
-    for left_id, right in submitted_items:
-        left_id = str(left_id or "").strip()
-        if left_id not in correct_by_id:
-            continue
-        right = str(right or "")
-        if not _normalize_match_text(right):
-            continue
-        if _normalize_match_text(right) not in valid_rights:
-            return JsonResponse({"ok": False, "error": "invalid_matches"}, status=400)
-        answered[left_id] = right
+    answered, invalid = _extract_matching_answers(activity, submitted)
+    if invalid:
+        return JsonResponse({"ok": False, "error": "invalid_matches"}, status=400)
 
     if any(pair["id"] not in answered for pair in pairs):
         return JsonResponse({"ok": False, "error": "incomplete_matches"}, status=400)
 
-    results = {}
-    matched_rows = []
-    score = 0
-    for pair in pairs:
-        chosen = answered.get(pair["id"])
-        is_correct = bool(chosen) and (
-            _normalize_match_text(chosen) == _normalize_match_text(pair["right"])
-        )
-        results[pair["id"]] = is_correct
-        if is_correct:
-            score += 1
-        matched_rows.append(
-            {
-                "left": pair["left"],
-                "right": pair["right"],
-                "chosen": chosen or "",
-                "correct": is_correct,
-            }
-        )
+    score, total, results, matched_rows = _grade_matching_answers(activity, answered)
 
-    total = len(pairs)
     completed = True
-    xp_for_score = int(activity.xp_reward * (score / max(total, 1)))
-    xp_awarded = 0
-    submitted_to_faculty = False
-    with transaction.atomic():
-        sub, submitted_to_faculty = (
-            ActivitySubmission.objects.select_for_update().get_or_create(
-                student=profile,
-                activity=activity,
-                defaults={"response_text": "", "xp_awarded": 0},
-            )
-        )
-        if submitted_to_faculty:
-            sub.answers_json = {
-                "matches": matched_rows,
-                "score": score,
-                "total": total,
-            }
-            sub.score = score
-            sub.max_score = total
-            sub.response_text = f"Submitted Matching: {score}/{total} pairs correct."
-            if xp_for_score > 0 and sub.xp_awarded == 0:
-                profile.xp = (profile.xp or 0) + xp_for_score
-                profile.save(update_fields=["xp"])
-                _sync_student_progression(profile)
-                sub.xp_awarded = xp_for_score
-                xp_awarded = xp_for_score
-            sub.save()
-        if not MatchingSession.objects.filter(submission=sub).exclude(pk=session.pk).exists():
-            session.submission = sub
-        session.status = MatchingSession.STATUS_COMPLETED
-        session.completed_at = now
-        session.save(update_fields=["status", "completed_at", "submission"])
-
-    if submitted_to_faculty:
-        _notify_faculty_for_student_work(
-            activity.faculty,
-            "Activity submitted",
-            (
-                f"{profile.user.get_full_name() or profile.user.username} submitted "
-                f"{activity.title} ({score}/{total})."
-            ),
-            _faculty_subject_url("faculty_submissions", activity.subject),
-            "bi-file-earmark-check-fill",
-        )
+    outcome = _finalize_matching_session(
+        profile, activity, session, timed_out=False,
+        score=score, total=total, results=results, matched_rows=matched_rows,
+    )
+    xp_awarded = outcome["xp_awarded"]
+    submitted_to_faculty = outcome["created_submission"]
 
     if submitted_to_faculty:
         message = (
@@ -7204,8 +8381,23 @@ def faculty_activities(request):
         )
         if selected_subject:
             ctx["activities"] = ctx["activities"].filter(subject=selected_subject)
+            ctx["ai_pdf_modules"] = (
+                Lesson.objects.filter(
+                    faculty=fp,
+                    subject=selected_subject,
+                    lesson_type="PDF",
+                    file_attachment__isnull=False,
+                )
+                .exclude(file_attachment="")
+                .order_by("-created_at")
+            )
         else:
             ctx["activities"] = InteractiveActivity.objects.none()
+            ctx["ai_pdf_modules"] = Lesson.objects.none()
+        ctx["ai_activity_configured"] = bool(getattr(settings, "OPENROUTER_API_KEY", ""))
+        ctx["ai_humss_subject"] = bool(
+            selected_subject and getattr(selected_subject, "strand", None) == STRAND_HUMSS
+        )
         for activity in ctx["activities"]:
             activity_config = (
                 activity.activity_config
@@ -7236,6 +8428,9 @@ def faculty_activities(request):
         _add_curriculum_context(ctx, subjects, activities=ctx["activities"])
     else:
         ctx["activities"] = InteractiveActivity.objects.none()
+        ctx["ai_pdf_modules"] = Lesson.objects.none()
+        ctx["ai_activity_configured"] = False
+        ctx["ai_humss_subject"] = False
         ctx["curriculum_subjects"] = SubjectContainer.objects.none()
         ctx["subject_workspace_groups"] = []
     return render(request, "core/faculty_activities.html", ctx)
@@ -7263,6 +8458,7 @@ def faculty_activity_create(request):
     if activity_type not in dict(InteractiveActivity.TYPE_CHOICES):
         activity_type = "CREATIVE_WRITING"
     quiz_file = request.FILES.get("quiz_file")
+    diagram_file = None
     if activity_type == "FILE_QUIZ":
         err = _validate_activity_quiz_file_upload(quiz_file)
         if err:
@@ -7271,6 +8467,9 @@ def faculty_activity_create(request):
     subject = _get_subject_for_faculty_post(request, fp)
     if not subject:
         messages.error(request, "Please choose a subject container first.")
+        return _redirect_back(request, "faculty_activities")
+    if activity_type in STEM_ACTIVITY_TYPES and getattr(subject, "strand", None) != STRAND_STEM:
+        messages.error(request, "This activity type is available for STEM subjects only.")
         return _redirect_back(request, "faculty_activities")
 
     activity_config = {}
@@ -7297,6 +8496,36 @@ def faculty_activity_create(request):
             return _redirect_back(request, "faculty_activities")
     elif activity_type == "SCENARIO_CHALLENGE":
         activity_config, err = _parse_scenario_config(request.POST)
+        if err:
+            messages.error(request, err)
+            return _redirect_back(request, "faculty_activities")
+    elif activity_type == "EQUATION_PUZZLE":
+        activity_config, err = _parse_equation_puzzle(request.POST)
+        if err:
+            messages.error(request, err)
+            return _redirect_back(request, "faculty_activities")
+    elif activity_type == "NUMBER_PATTERN":
+        activity_config, err = _parse_number_pattern(request.POST)
+        if err:
+            messages.error(request, err)
+            return _redirect_back(request, "faculty_activities")
+    elif activity_type == "LABEL_DIAGRAM":
+        activity_config, err = _parse_label_diagram(request.POST)
+        if err:
+            messages.error(request, err)
+            return _redirect_back(request, "faculty_activities")
+        diagram_file = request.FILES.get("diagram_file")
+        err = _validate_activity_image_upload(diagram_file)
+        if err:
+            messages.error(request, err)
+            return _redirect_back(request, "faculty_activities")
+    elif activity_type == "SCIENTIFIC_CLASSIFICATION":
+        activity_config, err = _parse_scientific_classification(request.POST)
+        if err:
+            messages.error(request, err)
+            return _redirect_back(request, "faculty_activities")
+    elif activity_type == "GRAPH_INTERPRETATION":
+        activity_config, err = _parse_graph_interpretation(request.POST)
         if err:
             messages.error(request, err)
             return _redirect_back(request, "faculty_activities")
@@ -7329,6 +8558,7 @@ def faculty_activity_create(request):
         instructions=instructions,
         activity_type=activity_type,
         quiz_file=quiz_file if activity_type == "FILE_QUIZ" else None,
+        diagram_file=diagram_file if activity_type == "LABEL_DIAGRAM" else None,
         activity_config=activity_config,
         target_year_level=year_level,
         subject=subject,
@@ -7390,6 +8620,11 @@ def faculty_activity_edit(request, activity_id):
     if subject:
         act.subject = subject
         act.target_year_level = subject.year_level
+    if act.activity_type in STEM_ACTIVITY_TYPES:
+        strand = getattr(act.subject, "strand", None) if act.subject_id else get_request_working_strand(request)
+        if strand != STRAND_STEM:
+            messages.error(request, "This activity type is available for STEM subjects only.")
+            return _redirect_back(request, "faculty_activities")
 
     matching_pairs = None
     if act.activity_type == "MATCHING":
@@ -7420,6 +8655,41 @@ def faculty_activity_edit(request, activity_id):
             return _redirect_back(request, "faculty_activities")
     elif act.activity_type == "SCENARIO_CHALLENGE":
         act.activity_config, err = _parse_scenario_config(request.POST)
+        if err:
+            messages.error(request, err)
+            return _redirect_back(request, "faculty_activities")
+    elif act.activity_type == "EQUATION_PUZZLE":
+        act.activity_config, err = _parse_equation_puzzle(request.POST)
+        if err:
+            messages.error(request, err)
+            return _redirect_back(request, "faculty_activities")
+    elif act.activity_type == "NUMBER_PATTERN":
+        act.activity_config, err = _parse_number_pattern(request.POST)
+        if err:
+            messages.error(request, err)
+            return _redirect_back(request, "faculty_activities")
+    elif act.activity_type == "LABEL_DIAGRAM":
+        act.activity_config, err = _parse_label_diagram(request.POST)
+        if err:
+            messages.error(request, err)
+            return _redirect_back(request, "faculty_activities")
+        incoming_diagram = request.FILES.get("diagram_file")
+        if incoming_diagram:
+            err = _validate_activity_image_upload(incoming_diagram)
+            if err:
+                messages.error(request, err)
+                return _redirect_back(request, "faculty_activities")
+            act.diagram_file = incoming_diagram
+        elif not act.diagram_file:
+            messages.error(request, "Please upload a diagram image.")
+            return _redirect_back(request, "faculty_activities")
+    elif act.activity_type == "SCIENTIFIC_CLASSIFICATION":
+        act.activity_config, err = _parse_scientific_classification(request.POST)
+        if err:
+            messages.error(request, err)
+            return _redirect_back(request, "faculty_activities")
+    elif act.activity_type == "GRAPH_INTERPRETATION":
+        act.activity_config, err = _parse_graph_interpretation(request.POST)
         if err:
             messages.error(request, err)
             return _redirect_back(request, "faculty_activities")
@@ -7514,6 +8784,113 @@ def faculty_activity_toggle(request, activity_id):
         )
     messages.success(request, f'Activity "{act.title}" {label}.')
     return _redirect_back(request, "faculty_activities")
+
+
+@require_POST
+def faculty_ai_activity_generate(request):
+    """Generate an editable HUMSS activity preview from a faculty-owned PDF module."""
+    if not request.user.is_authenticated:
+        return JsonResponse(
+            {"ok": False, "error": "Your faculty session expired. Please log in again."},
+            status=401,
+        )
+    if not (request.user.is_faculty or request.user.is_superuser):
+        return JsonResponse(
+            {"ok": False, "error": "Faculty access is required."},
+            status=403,
+        )
+
+    fp = _get_faculty_profile(request)
+    if not fp:
+        return JsonResponse(
+            {"ok": False, "error": "Faculty profile not found."},
+            status=400,
+        )
+
+    lesson_id = request.POST.get("lesson_id")
+    subject_id = request.POST.get("subject_id")
+    difficulty = normalize_difficulty(request.POST.get("difficulty"))
+    topic = request.POST.get("topic") or ""
+
+    subject = _curriculum_subjects_for_faculty(fp, academic_year=get_request_academic_year(request), strand=get_request_working_strand(request)).filter(id=subject_id).first()
+    if not subject:
+        return JsonResponse(
+            {"ok": False, "error": "Please choose a valid subject first."},
+            status=400,
+        )
+    if getattr(subject, "strand", None) != STRAND_HUMSS:
+        return JsonResponse(
+            {"ok": False, "error": "AI activity generation is available for HUMSS subjects only."},
+            status=400,
+        )
+
+    try:
+        activity_type = normalize_ai_activity_type(request.POST.get("activity_type"))
+        item_count = request.POST.get("item_count")
+    except AiActivityGenerationError as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+
+    lesson = Lesson.objects.filter(
+        id=lesson_id,
+        faculty=fp,
+        subject=subject,
+        lesson_type="PDF",
+    ).first()
+    if not lesson:
+        return JsonResponse(
+            {"ok": False, "error": "Please choose a valid PDF module."},
+            status=400,
+        )
+    if not lesson.file_attachment:
+        return JsonResponse(
+            {"ok": False, "error": "The selected module does not have a PDF file."},
+            status=400,
+        )
+
+    try:
+        extracted = extract_text_from_pdf(lesson.file_attachment.path)
+        generated = generate_activity_from_text(
+            lesson.title,
+            extracted.text,
+            activity_type,
+            item_count,
+            difficulty,
+            subject.year_level,
+            category_count=request.POST.get("category_count"),
+            topic=topic,
+        )
+    except (PdfTextExtractionError, AiActivityGenerationError) as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+    except Exception:
+        import traceback
+
+        traceback.print_exc()
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": "AI activity generation failed due to a server error. Check the Django terminal for details.",
+            },
+            status=500,
+        )
+
+    data = {
+        "ok": True,
+        "title": generated.title,
+        "description": generated.description,
+        "instructions": generated.instructions,
+        "activity_type": generated.activity_type,
+        "difficulty": generated.difficulty,
+        "year_level": subject.year_level,
+        "item_count": generated.item_count,
+        "source": {
+            "id": lesson.id,
+            "title": lesson.title,
+            "page_count": extracted.page_count,
+            "character_count": extracted.character_count,
+        },
+    }
+    data.update(generated.payload)
+    return JsonResponse(data)
 
 
 @login_required(login_url="faculty_login")

@@ -37,6 +37,9 @@
   const state = {
     answerSlots: scrambleWords.map((word) => word.letters.map(() => null)),
     assignments: {},
+    stemAnswers: {},
+    placements: {},
+    selectedLabel: '',
     currentItem: 0,
     currentWord: 0,
     choice: '',
@@ -46,6 +49,80 @@
   function csrfToken() {
     const field = configEl.querySelector('input[name="csrfmiddlewaretoken"]');
     return field ? field.value : '';
+  }
+
+  let saveChain = Promise.resolve();
+  let lastSavedSnapshot = null;
+  let autoSaveSuppressed = false;
+  let timeUpHandled = false;
+
+  function queueSaveAnswers(force) {
+    const saveUrl = configEl.dataset.saveUrl;
+    if (!saveUrl || autoSaveSuppressed || (!active && !force) || (locked && !force)) return saveChain;
+    const snapshot = JSON.stringify(answerPayload());
+    if (snapshot === lastSavedSnapshot) return saveChain;
+    lastSavedSnapshot = snapshot;
+    saveChain = saveChain.then(async () => {
+      try {
+        await fetch(saveUrl, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken() },
+          body: snapshot,
+        });
+      } catch (error) {
+        lastSavedSnapshot = null;
+      }
+    });
+    return saveChain;
+  }
+
+  function showSubmittedOverlay(message, timedOut) {
+    if (timer) {
+      window.clearInterval(timer);
+      timer = null;
+    }
+    locked = true;
+    active = false;
+    overlayTitle.textContent = timedOut ? "Time's Up" : 'Answers submitted';
+    overlayCopy.classList.add('d-none');
+    submittedCopy.classList.remove('d-none');
+    if (message) submittedCopy.textContent = message;
+    startButton.classList.add('d-none');
+    returnButton.classList.remove('d-none');
+    overlay.classList.add('is-visible');
+    updateControls();
+  }
+
+  async function handleTimeUp() {
+    if (timeUpHandled) return;
+    timeUpHandled = true;
+    locked = true;
+    updateControls();
+    await queueSaveAnswers(true);
+    try {
+      const response = await fetch(configEl.dataset.submitUrl, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrfToken(),
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+        body: JSON.stringify({ ...answerPayload(), timed_out: true }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.ok && data.ok) {
+        showSubmittedOverlay(data.message, true);
+        setStatus(data.message);
+        return;
+      }
+    } catch (error) {
+      // Fall through: server finalizes from progressively saved answers.
+    }
+    setStatus("Time's up. Your answered questions have been recorded.");
+    updateControls();
+    if (scene) scene.drawBoard();
   }
 
   function formatTime(seconds) {
@@ -74,6 +151,17 @@
     if (gameData.type === 'CATEGORIZATION') {
       return { assignments: state.assignments };
     }
+    if (gameData.type === 'SCIENTIFIC_CLASSIFICATION') {
+      return { assignments: state.assignments };
+    }
+    if (gameData.type === 'LABEL_DIAGRAM') {
+      return { placements: state.placements };
+    }
+    if (gameData.type === 'EQUATION_PUZZLE'
+      || gameData.type === 'NUMBER_PATTERN'
+      || gameData.type === 'GRAPH_INTERPRETATION') {
+      return { answers: state.stemAnswers };
+    }
     return { choice: state.choice };
   }
 
@@ -86,6 +174,18 @@
     if (gameData.type === 'CATEGORIZATION') {
       return gameData.items.length > 0 && gameData.items.every((item) => Boolean(state.assignments[item.id]));
     }
+    if (gameData.type === 'SCIENTIFIC_CLASSIFICATION') {
+      return gameData.items.length > 0 && gameData.items.every((item) => Boolean(state.assignments[item.id]));
+    }
+    if (gameData.type === 'LABEL_DIAGRAM') {
+      return gameData.targets.length > 0 && gameData.targets.every((target) => Boolean(state.placements[target.id]));
+    }
+    if (gameData.type === 'EQUATION_PUZZLE'
+      || gameData.type === 'NUMBER_PATTERN'
+      || gameData.type === 'GRAPH_INTERPRETATION') {
+      const items = gameData.questions || [];
+      return items.length > 0 && items.every((item) => Boolean(state.stemAnswers[item.id]));
+    }
     return Boolean(state.choice);
   }
 
@@ -95,6 +195,9 @@
     resetButton.textContent = resetUsed ? 'Reset used' : 'Reset (1 left)';
     livesEl.textContent = String(lives);
     timeEl.textContent = formatTime(remaining);
+    // Most answer mutations funnel through here; the snapshot dedupe inside
+    // queueSaveAnswers keeps timer ticks and navigation from re-posting.
+    queueSaveAnswers();
   }
 
   function startTimer() {
@@ -104,10 +207,8 @@
       updateControls();
       if (remaining === 0) {
         window.clearInterval(timer);
-        locked = true;
-        setStatus("Time's up. The mission has ended.");
-        updateControls();
-        if (scene) scene.drawBoard();
+        timer = null;
+        handleTimeUp();
       }
     }, 1000);
   }
@@ -115,6 +216,9 @@
   function resetBoard() {
     state.answerSlots = scrambleWords.map((word) => word.letters.map(() => null));
     state.assignments = {};
+    state.stemAnswers = {};
+    state.placements = {};
+    state.selectedLabel = '';
     state.currentItem = 0;
     state.currentWord = 0;
     state.choice = '';
@@ -145,10 +249,19 @@
         this.boardObjects = [];
         this.slotCenters = [];
         this.categoryBounds = [];
+        this.patternSlotBounds = null;
+        this.patternTrayBounds = null;
         this.input.on('dragstart', (_pointer, object) => {
           if (!canInteract()) return;
           this.children.bringToTop(object);
           object.setAlpha(0.75);
+          object.setData('wasDragged', true);
+          if (object.getData('kind') === 'pattern-choice') {
+            object.setData('originAnswer', state.stemAnswers[object.getData('questionId')] || '');
+            if (object.getData('fromSlot')) {
+              delete state.stemAnswers[object.getData('questionId')];
+            }
+          }
           if (object.getData('kind') === 'letter' && object.getData('slot') !== null) {
             state.answerSlots[state.currentWord][object.getData('slot')] = null;
             object.setData('originSlot', object.getData('slot'));
@@ -171,6 +284,7 @@
           const kind = object.getData('kind');
           if (kind === 'letter') this.finishLetterDrag(pointer, object);
           if (kind === 'category-item') this.finishCategoryDrag(pointer, object);
+          if (kind === 'pattern-choice') this.finishPatternChoice(pointer, object);
           this.drawBoard();
           updateControls();
         });
@@ -204,6 +318,27 @@
         const bounds = this.categoryBounds.find((bound) =>
           Phaser.Geom.Rectangle.Contains(bound.rect, pointer.x, pointer.y));
         if (bounds) assignCategory(object.getData('itemId'), bounds.category);
+      }
+
+      finishPatternChoice(pointer, object) {
+        const questionId = object.getData('questionId');
+        const droppedOnSlot = this.patternSlotBounds
+          && Phaser.Geom.Rectangle.Contains(this.patternSlotBounds, pointer.x, pointer.y);
+        const droppedInTray = this.patternTrayBounds
+          && Phaser.Geom.Rectangle.Contains(this.patternTrayBounds, pointer.x, pointer.y);
+        if (droppedOnSlot) {
+          state.stemAnswers[questionId] = object.getData('choice');
+          setStatus('Answer placed! You can change it before submitting.');
+          return;
+        }
+        if (object.getData('fromSlot') && droppedInTray) {
+          delete state.stemAnswers[questionId];
+          setStatus('Answer removed. Drag a tile into the answer slot.');
+          return;
+        }
+        if (object.getData('originAnswer')) {
+          state.stemAnswers[questionId] = object.getData('originAnswer');
+        }
       }
 
       drawBoard() {
@@ -240,10 +375,21 @@
           ? 'DRAG LETTERS INTO THE SLOTS'
           : gameData.type === 'CATEGORIZATION'
             ? `SORT THE ITEMS · ${Object.keys(state.assignments).length}/${gameData.items.length}`
+            : gameData.type === 'SCIENTIFIC_CLASSIFICATION'
+              ? `CLASSIFY THE ITEMS · ${Object.keys(state.assignments).length}/${gameData.items.length}`
+            : ['EQUATION_PUZZLE', 'NUMBER_PATTERN', 'GRAPH_INTERPRETATION'].includes(gameData.type)
+              ? 'CHOOSE YOUR ANSWERS'
+            : gameData.type === 'LABEL_DIAGRAM'
+              ? 'LABEL THE DIAGRAM'
             : 'CHOOSE THE BEST RESPONSE';
-        addText(title, width / 2, 34, Math.max(16, Math.min(24, width * 0.035)), '#d7c6ff', { fontStyle: 'bold' });
+        if (gameData.type !== 'GRAPH_INTERPRETATION') {
+          addText(title, width / 2, 34, Math.max(16, Math.min(24, width * 0.035)), '#d7c6ff', { fontStyle: 'bold' });
+        }
         if (gameData.type === 'WORD_SCRAMBLE') this.drawWordBoard(width, height, addText, addBox, addDraggable);
         else if (gameData.type === 'CATEGORIZATION') this.drawCategoryBoard(width, height, addText, addBox, addDraggable);
+        else if (gameData.type === 'SCIENTIFIC_CLASSIFICATION') this.drawCategoryBoard(width, height, addText, addBox, addDraggable);
+        else if (gameData.type === 'LABEL_DIAGRAM') this.drawLabelBoard(width, height, addText, addBox);
+        else if (['EQUATION_PUZZLE', 'NUMBER_PATTERN', 'GRAPH_INTERPRETATION'].includes(gameData.type)) this.drawStemQuestionBoard(width, height, addText, addBox);
         else this.drawScenarioBoard(width, height, addText, addBox);
       }
 
@@ -375,6 +521,389 @@
         this.boardObjects.push(previous, next);
       }
 
+      drawStemQuestionBoard(width, height, addText, addBox) {
+        const questions = gameData.questions || [];
+        if (!questions.length) return;
+        const question = questions[state.currentItem];
+        if (gameData.type === 'NUMBER_PATTERN') {
+          this.drawNumberPatternBoard(width, height, question, addText, addBox, width < 600);
+          return;
+        }
+        if (gameData.type === 'GRAPH_INTERPRETATION') {
+          this.drawGraphQuestionBoard(width, height, question, addText, addBox, width < 600);
+          return;
+        }
+        const prompt = gameData.type === 'NUMBER_PATTERN'
+          ? `${question.sequence} — Missing position: ${question.missing_position}`
+          : question.prompt;
+        addText(prompt, width / 2, 82, Math.max(14, Math.min(21, width * 0.035)), '#ffffff', { fontStyle: 'bold' });
+        let choices = question.choices || [];
+        if (!choices.length) {
+          choices = ['Enter answer'];
+        }
+        const columns = width < 600 ? 1 : 2;
+        const boxWidth = Math.min(width - 48, (width - 56) / columns);
+        const boxHeight = 58;
+        choices.forEach((choice, index) => {
+          const x = (width - (columns * boxWidth + (columns - 1) * 12)) / 2 + boxWidth / 2 + (index % columns) * (boxWidth + 12);
+          const y = 210 + Math.floor(index / columns) * 68;
+          const selected = state.stemAnswers[question.id] === choice;
+          const box = addBox(x, y, boxWidth, boxHeight, selected ? 0x4c358e : 0x29233e, selected ? 0xc3a7ff : 0x655b7e, 12)
+            .setInteractive({ useHandCursor: true });
+          box.on('pointerup', () => {
+            if (!canInteract()) return;
+            if (choice === 'Enter answer') {
+              const entered = window.prompt('Enter your answer');
+              if (entered !== null && entered.trim()) state.stemAnswers[question.id] = entered.trim();
+            } else {
+              state.stemAnswers[question.id] = choice;
+            }
+            this.drawBoard();
+            updateControls();
+          });
+          addText(choice, x, y, 15, '#ffffff');
+        });
+        const navY = height - 34;
+        const previous = this.add.text(width * 0.2, navY, '‹ Previous', { fontFamily: 'Arial, sans-serif', fontSize: '16px', color: '#d7c6ff' }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+        const next = this.add.text(width * 0.8, navY, 'Next ›', { fontFamily: 'Arial, sans-serif', fontSize: '16px', color: '#d7c6ff' }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+        previous.on('pointerup', () => { if (canInteract()) { state.currentItem = (state.currentItem - 1 + questions.length) % questions.length; this.drawBoard(); } });
+        next.on('pointerup', () => { if (canInteract()) { state.currentItem = (state.currentItem + 1) % questions.length; this.drawBoard(); } });
+        this.boardObjects.push(previous, next);
+      }
+
+      drawGraphQuestionBoard(width, height, question, addText, addBox, compact) {
+        const questions = gameData.questions || [];
+        const data = (gameData.dataset || [])
+          .map((point) => ({ x: String(point.x), y: Number.parseFloat(point.y) }))
+          .filter((point) => Number.isFinite(point.y));
+        if (!data.length) {
+          addText('This graph has no numeric data to display.', width / 2, height / 2, 16, '#ffb2b2');
+          return;
+        }
+
+        addText(`QUESTION ${state.currentItem + 1} OF ${questions.length}`, width / 2, 34, 13, '#d7c6ff', { fontStyle: 'bold' });
+        addText(gameData.title || 'Graph Interpretation', width / 2, 57, compact ? 15 : 17, '#ffffff', { fontStyle: 'bold' });
+
+        const plotLeft = compact ? 56 : 72;
+        const plotRight = width - (compact ? 18 : 32);
+        const plotTop = 90;
+        const plotBottom = compact ? 330 : 350;
+        const plotWidth = plotRight - plotLeft;
+        const plotHeight = plotBottom - plotTop;
+        const yValues = data.map((point) => point.y);
+        const minValue = Math.min(0, ...yValues);
+        let maxValue = Math.max(0, ...yValues);
+        if (minValue === maxValue) maxValue = minValue + 1;
+        const yFor = (value) => plotBottom - ((value - minValue) / (maxValue - minValue)) * plotHeight;
+        const xFor = (index) => data.length === 1
+          ? plotLeft + plotWidth / 2
+          : plotLeft + (index / (data.length - 1)) * plotWidth;
+        const graph = this.add.graphics();
+        graph.lineStyle(1, 0x4c4560, 0.8);
+        for (let tick = 0; tick <= 4; tick += 1) {
+          const value = minValue + ((maxValue - minValue) * tick / 4);
+          const y = yFor(value);
+          graph.beginPath();
+          graph.moveTo(plotLeft, y);
+          graph.lineTo(plotRight, y);
+          graph.strokePath();
+          addText(Number(value.toFixed(2)).toString(), plotLeft - 27, y, compact ? 9 : 11, '#aaa2be');
+        }
+        graph.lineStyle(2, 0x9686b8, 1);
+        graph.beginPath();
+        graph.moveTo(plotLeft, plotTop);
+        graph.lineTo(plotLeft, plotBottom);
+        graph.lineTo(plotRight, plotBottom);
+        graph.strokePath();
+
+        const graphType = String(gameData.graph_type || 'LINE').toUpperCase();
+        if (graphType === 'BAR') {
+          const slotWidth = plotWidth / data.length;
+          const zeroY = yFor(0);
+          data.forEach((point, index) => {
+            const x = data.length === 1
+              ? plotLeft + plotWidth / 2
+              : plotLeft + slotWidth * (index + 0.5);
+            const y = yFor(point.y);
+            const barWidth = Math.max(8, Math.min(42, slotWidth * 0.62));
+            const bar = this.add.rectangle(
+              x,
+              (y + zeroY) / 2,
+              barWidth,
+              Math.max(2, Math.abs(zeroY - y)),
+              0x55c7a2,
+              0.95,
+            ).setOrigin(0.5);
+            this.boardObjects.push(bar);
+          });
+        } else {
+          if (graphType === 'LINE' && data.length > 1) {
+            graph.lineStyle(3, 0x55c7a2, 1);
+            graph.beginPath();
+            graph.moveTo(xFor(0), yFor(data[0].y));
+            for (let index = 1; index < data.length; index += 1) {
+              graph.lineTo(xFor(index), yFor(data[index].y));
+            }
+            graph.strokePath();
+          }
+          data.forEach((point, index) => {
+            graph.fillStyle(0x71e5b6, 1);
+            graph.fillCircle(xFor(index), yFor(point.y), compact ? 5 : 7);
+          });
+        }
+        this.boardObjects.push(graph);
+
+        const maxLabels = compact ? 4 : 7;
+        const labelStep = Math.max(1, Math.ceil(data.length / maxLabels));
+        data.forEach((point, index) => {
+          if (index % labelStep !== 0 && index !== data.length - 1) return;
+          const label = point.x.length > 10 ? `${point.x.slice(0, 9)}…` : point.x;
+          const labelX = graphType === 'BAR'
+            ? plotLeft + (plotWidth / data.length) * (index + 0.5)
+            : xFor(index);
+          addText(label, labelX, plotBottom + 13, compact ? 9 : 11, '#c9c1d9');
+        });
+        const xAxis = addText(gameData.x_label || 'X', (plotLeft + plotRight) / 2, plotBottom + 31, compact ? 10 : 12, '#d7c6ff');
+        const yAxis = addText(gameData.y_label || 'Y', 17, (plotTop + plotBottom) / 2, compact ? 10 : 12, '#d7c6ff');
+        yAxis.setAngle(-90);
+        this.boardObjects.push(xAxis, yAxis);
+
+        const promptY = plotBottom + 62;
+        addText(question.question, width / 2, promptY, compact ? 13 : 15, '#ffffff', { fontStyle: 'bold' });
+        const choices = question.choices && question.choices.length
+          ? question.choices
+          : ['Enter answer'];
+        const columns = 2;
+        const boxWidth = Math.min(width - 48, (width - 56) / columns);
+        const boxHeight = compact ? 42 : 46;
+        const gapY = 8;
+        const startY = promptY + 45;
+        choices.forEach((choice, index) => {
+          const x = columns === 1
+            ? width / 2
+            : (width - (columns * boxWidth + 12)) / 2 + boxWidth / 2 + (index % columns) * (boxWidth + 12);
+          const y = startY + Math.floor(index / columns) * (boxHeight + gapY);
+          const selected = state.stemAnswers[question.id] === choice;
+          const box = addBox(x, y, boxWidth, boxHeight, selected ? 0x4c358e : 0x29233e, selected ? 0xc3a7ff : 0x655b7e, 10)
+            .setInteractive({ useHandCursor: true });
+          box.on('pointerup', () => {
+            if (!canInteract()) return;
+            let answer = String(choice);
+            if (choice === 'Enter answer') {
+              const entered = window.prompt('Enter your graph interpretation answer');
+              if (!entered || !entered.trim()) return;
+              answer = entered.trim();
+            }
+            state.stemAnswers[question.id] = answer;
+            this.drawBoard();
+            updateControls();
+            setStatus('Answer selected. Choose another option to change it.');
+          });
+          addText(String(choice), x, y, compact ? 12 : 14, '#ffffff');
+        });
+        const progressY = height - 58;
+        const progressWidth = Math.min(width - 48, 360);
+        addBox(width / 2, progressY, progressWidth, 9, 0x29233e, 0x655b7e, 6);
+        const answered = questions.filter((item) => Boolean(state.stemAnswers[item.id])).length;
+        if (answered) {
+          const fillWidth = progressWidth * answered / questions.length;
+          const progress = this.add.rectangle(
+            (width - progressWidth) / 2 + fillWidth / 2,
+            progressY,
+            fillWidth,
+            7,
+            0x50d890,
+            1,
+          ).setOrigin(0.5);
+          this.boardObjects.push(progress);
+        }
+        addText(`${answered}/${questions.length} answered`, width / 2, progressY + 15, 11, '#aaa2be');
+        const navY = height - 17;
+        const previous = this.add.text(width * 0.2, navY, '‹ Previous', { fontFamily: 'Arial, sans-serif', fontSize: '13px', color: '#d7c6ff' }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+        const next = this.add.text(width * 0.8, navY, 'Next ›', { fontFamily: 'Arial, sans-serif', fontSize: '13px', color: '#d7c6ff' }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+        previous.on('pointerup', () => { if (canInteract()) { state.currentItem = (state.currentItem - 1 + questions.length) % questions.length; this.drawBoard(); } });
+        next.on('pointerup', () => { if (canInteract()) { state.currentItem = (state.currentItem + 1) % questions.length; this.drawBoard(); } });
+        this.boardObjects.push(previous, next);
+      }
+
+      drawNumberPatternBoard(width, height, question, addText, addBox, compact) {
+        const questions = gameData.questions || [];
+        const choices = question.choices && question.choices.length
+          ? question.choices
+          : ['Enter answer'];
+        const questionId = question.id;
+        const selectedAnswer = state.stemAnswers[questionId] || '';
+        const sequenceParts = String(question.sequence || '').split(/[,;]+/).map((part) => part.trim());
+        const missingIndex = Math.max(0, Math.min(
+          sequenceParts.length - 1,
+          (Number.parseInt(question.missing_position, 10) || sequenceParts.length) - 1,
+        ));
+        const top = 138;
+        const cellGap = 7;
+        const cellWidth = Math.max(44, Math.min(82, (width - 32 - cellGap * Math.max(0, sequenceParts.length - 1)) / Math.max(1, sequenceParts.length)));
+        const sequenceWidth = sequenceParts.length * cellWidth + Math.max(0, sequenceParts.length - 1) * cellGap;
+        const startX = (width - sequenceWidth) / 2 + cellWidth / 2;
+        const cellHeight = compact ? 48 : 56;
+        const answerText = selectedAnswer || '?';
+
+        addText(`QUESTION ${state.currentItem + 1} OF ${questions.length}`, width / 2, 60, 13, '#d7c6ff', { fontStyle: 'bold' });
+        addText('Complete the sequence. Drag a number tile into the empty space.', width / 2, 82, compact ? 12 : 14, '#c9c1d9');
+        sequenceParts.forEach((part, index) => {
+          const x = startX + index * (cellWidth + cellGap);
+          const isMissing = index === missingIndex;
+          if (isMissing) {
+            const slot = addBox(x, top, cellWidth, cellHeight, selectedAnswer ? 0x254338 : 0x211d32, selectedAnswer ? 0x50d890 : 0x8d7ab7, 12);
+            this.patternSlotBounds = new Phaser.Geom.Rectangle(
+              x - cellWidth / 2,
+              top - cellHeight / 2,
+              cellWidth,
+              cellHeight,
+            );
+            slot.setInteractive({ useHandCursor: true });
+            slot.on('pointerup', () => {
+              if (!canInteract() || !state.stemAnswers[questionId]) return;
+              delete state.stemAnswers[questionId];
+              this.drawBoard();
+              updateControls();
+              setStatus('Answer cleared. Choose another tile.');
+            });
+            if (selectedAnswer) {
+              const answerTile = addBox(x, top, cellWidth - 8, cellHeight - 8, 0x287a61, 0x71e5b6, 10);
+              answerTile.setData('kind', 'pattern-choice');
+              answerTile.setData('questionId', questionId);
+              answerTile.setData('choice', selectedAnswer);
+              answerTile.setData('fromSlot', true);
+              answerTile.setInteractive({ useHandCursor: true });
+              this.input.setDraggable(answerTile);
+              addText(selectedAnswer, x, top, compact ? 17 : 20, '#ffffff', { fontStyle: 'bold' });
+            } else {
+              addText(answerText, x, top, compact ? 17 : 20, '#c9c1d9', { fontStyle: 'bold' });
+            }
+          } else {
+            const box = addBox(x, top, cellWidth, cellHeight, 0x29233e, 0x655b7e, 12);
+            addText(part || '—', x, top, compact ? 16 : 20, '#ffffff', { fontStyle: 'bold' });
+          }
+        });
+
+        const trayY = compact ? 245 : 265;
+        const columns = compact ? Math.min(3, Math.max(1, choices.length)) : Math.min(4, Math.max(1, choices.length));
+        const tileGap = 10;
+        const tileWidth = Math.min(100, (width - 40 - tileGap * (columns - 1)) / columns);
+        const tileHeight = compact ? 50 : 58;
+        const rows = Math.ceil(choices.length / columns);
+        const trayWidth = columns * tileWidth + (columns - 1) * tileGap;
+        const trayLeft = (width - trayWidth) / 2 + tileWidth / 2;
+        this.patternTrayBounds = new Phaser.Geom.Rectangle(
+          (width - trayWidth) / 2 - 8,
+          trayY - tileHeight / 2 - 8,
+          trayWidth + 16,
+          rows * (tileHeight + tileGap),
+        );
+        addText('NUMBER TILES', width / 2, trayY - tileHeight / 2 - 24, 12, '#aaa2be', { fontStyle: 'bold' });
+        choices.forEach((choice, index) => {
+          const x = trayLeft + (index % columns) * (tileWidth + tileGap);
+          const y = trayY + Math.floor(index / columns) * (tileHeight + tileGap);
+          const isSelected = selectedAnswer === String(choice);
+          const tile = addBox(x, y, tileWidth, tileHeight, isSelected ? 0x3c315e : 0x6d4bd0, isSelected ? 0xc3a7ff : 0xc3a7ff, 12);
+          tile.setData('kind', 'pattern-choice');
+          tile.setData('questionId', questionId);
+          tile.setData('choice', String(choice));
+          tile.setData('fromSlot', false);
+          tile.setInteractive({ useHandCursor: true });
+          if (choice !== 'Enter answer') this.input.setDraggable(tile);
+          tile.on('pointerup', () => {
+            if (!canInteract()) return;
+            if (tile.getData('wasDragged')) {
+              tile.setData('wasDragged', false);
+              return;
+            }
+            if (choice === 'Enter answer') {
+              const answer = window.prompt('Enter the missing number');
+              if (!answer || !answer.trim()) return;
+              state.stemAnswers[questionId] = answer.trim();
+              this.drawBoard();
+              updateControls();
+              return;
+            }
+            state.stemAnswers[questionId] = String(choice);
+            this.drawBoard();
+            updateControls();
+            setStatus('Great choice! Drag another tile onto the slot to change your answer.');
+          });
+          addText(String(choice), x, y, compact ? 17 : 19, '#ffffff', { fontStyle: 'bold' });
+          tile.on('pointerover', () => tile.setStrokeStyle(3, 0x71e5b6));
+          tile.on('pointerout', () => tile.setStrokeStyle(2, isSelected ? 0xc3a7ff : 0xc3a7ff));
+        });
+
+        const progressWidth = Math.min(width - 48, 360);
+        const progressX = (width - progressWidth) / 2;
+        const progressY = height - 68;
+        const answered = Object.keys(state.stemAnswers).filter((id) =>
+          questions.some((item) => item.id === id && state.stemAnswers[id]),
+        ).length;
+        addBox(width / 2, progressY, progressWidth, 10, 0x29233e, 0x655b7e, 6);
+        if (answered) {
+          const fillWidth = progressWidth * answered / questions.length;
+          const progress = this.add.rectangle(
+            progressX + fillWidth / 2,
+            progressY,
+            fillWidth,
+            8,
+            0x50d890,
+            1,
+          ).setOrigin(0.5);
+          this.boardObjects.push(progress);
+        }
+        addText(`${answered}/${questions.length} answered`, width / 2, progressY + 18, 12, '#aaa2be');
+
+        const navY = height - 28;
+        const previous = this.add.text(width * 0.2, navY, '‹ Previous', { fontFamily: 'Arial, sans-serif', fontSize: '15px', color: '#d7c6ff' }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+        const next = this.add.text(width * 0.8, navY, 'Next ›', { fontFamily: 'Arial, sans-serif', fontSize: '15px', color: '#d7c6ff' }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+        previous.on('pointerup', () => { if (canInteract()) { state.currentItem = (state.currentItem - 1 + questions.length) % questions.length; this.drawBoard(); } });
+        next.on('pointerup', () => { if (canInteract()) { state.currentItem = (state.currentItem + 1) % questions.length; this.drawBoard(); } });
+        this.boardObjects.push(previous, next);
+      }
+
+      drawLabelBoard(width, height, addText, addBox) {
+        const targets = gameData.targets || [];
+        const labels = gameData.labels || [];
+        if (!targets.length) return;
+        const stageElement = document.querySelector('[data-phaser-stage]');
+        if (stageElement && gameData.image_url) {
+          stageElement.style.backgroundImage = `linear-gradient(rgba(23,20,38,.72), rgba(23,20,38,.72)), url("${gameData.image_url}")`;
+          stageElement.style.backgroundSize = 'contain';
+          stageElement.style.backgroundPosition = 'center';
+          stageElement.style.backgroundRepeat = 'no-repeat';
+        }
+        addText('Select a label, then select its diagram target', width / 2, 64, 14, '#c9c1d9');
+        targets.forEach((target, index) => {
+          const x = target.x * width;
+          const y = target.y * height;
+          const selected = state.placements[target.id];
+          const targetBox = addBox(x, y, 86, 42, selected ? 0x4c358e : 0x29233e, selected ? 0xc3a7ff : 0x655b7e, 10)
+            .setInteractive({ useHandCursor: true });
+          targetBox.on('pointerup', () => {
+            if (!canInteract() || !state.selectedLabel) return;
+            state.placements[target.id] = state.selectedLabel;
+            this.drawBoard();
+            updateControls();
+          });
+          addText(`Target ${index + 1}`, x, y, 12, '#ffffff');
+        });
+        labels.forEach((label, index) => {
+          const x = 70 + (index % 3) * Math.min(150, (width - 140) / Math.max(1, Math.min(3, labels.length)));
+          const y = height - 36 - Math.floor(index / 3) * 50;
+          const labelBox = addBox(x, y, 62, 38, state.selectedLabel === label.id ? 0x6d4bd0 : 0x29233e, 0xc3a7ff, 10)
+            .setInteractive({ useHandCursor: true });
+          labelBox.on('pointerup', () => {
+            if (!canInteract()) return;
+            state.selectedLabel = label.id;
+            this.drawBoard();
+          });
+          addText(label.label, x, y, 11, '#ffffff');
+        });
+      }
+
       drawScenarioBoard(width, height, addText, addBox) {
         addText(gameData.scenario, width / 2, height * 0.16, Math.max(16, Math.min(23, width * 0.04)), '#ffffff', { fontStyle: 'bold' });
         addText(gameData.question, width / 2, height * 0.35, Math.max(14, Math.min(19, width * 0.032)), '#c9c1d9');
@@ -440,9 +969,15 @@
       resetUsed = data.reset_used;
       active = true;
       locked = false;
+      timeUpHandled = false;
       overlay.classList.remove('is-visible');
+      // Suppress the auto-save while clearing the board so resuming a
+      // session does not wipe answers already saved on the server.
+      autoSaveSuppressed = true;
       resetBoard();
       updateControls();
+      autoSaveSuppressed = false;
+      lastSavedSnapshot = JSON.stringify(answerPayload());
       startTimer();
       setStatus(data.resume ? 'Mission resumed. Complete the challenge and submit your answers.' : 'Mission started. Good luck!');
     } catch (error) {
@@ -484,6 +1019,7 @@
     if (!canInteract() || !isAnswerReady()) return;
     busy = true;
     updateControls();
+    await queueSaveAnswers(true);
     try {
       const response = await fetch(configEl.dataset.submitUrl, {
         method: 'POST',
@@ -501,9 +1037,9 @@
           window.location.replace(configEl.dataset.backUrl);
           return;
         }
-        if (data.error === 'expired') {
-          locked = true;
-          remaining = 0;
+        if (data.timed_out || data.error === 'expired') {
+          showSubmittedOverlay("Time's up! Your answered questions were recorded and submitted to your faculty.", true);
+          return;
         }
         throw new Error(data.error === 'out_of_lives' ? 'No lives remain. This mission has ended.' : data.error === 'expired' ? "Time's up. This mission has ended." : 'Unable to submit answers. Please try again.');
       }
@@ -514,9 +1050,10 @@
           window.clearInterval(timer);
           timer = null;
         }
-        overlayTitle.textContent = 'Answers submitted';
+        overlayTitle.textContent = data.timed_out ? "Time's Up" : 'Answers submitted';
         overlayCopy.classList.add('d-none');
         submittedCopy.classList.remove('d-none');
+        if (data.message) submittedCopy.textContent = data.message;
         startButton.classList.add('d-none');
         returnButton.classList.remove('d-none');
         overlay.classList.add('is-visible');

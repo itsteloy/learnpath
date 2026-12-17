@@ -873,6 +873,11 @@ class InteractiveActivity(models.Model):
         ("WORD_SCRAMBLE", "Word Scramble"),
         ("CATEGORIZATION", "Categorization"),
         ("SCENARIO_CHALLENGE", "Scenario Challenge"),
+        ("EQUATION_PUZZLE", "Equation Puzzle"),
+        ("NUMBER_PATTERN", "Number Pattern"),
+        ("LABEL_DIAGRAM", "Label the Diagram"),
+        ("SCIENTIFIC_CLASSIFICATION", "Scientific Classification"),
+        ("GRAPH_INTERPRETATION", "Graph Interpretation"),
     ]
 
     faculty = models.ForeignKey(
@@ -907,6 +912,12 @@ class InteractiveActivity(models.Model):
         blank=True,
         null=True,
         help_text="PDF quiz file shown to students for file quiz activities.",
+    )
+    diagram_file = models.FileField(
+        upload_to="activities/diagrams/",
+        blank=True,
+        null=True,
+        help_text="Diagram image used by Label the Diagram activities.",
     )
     activity_config = models.JSONField(
         default=dict,
@@ -985,6 +996,7 @@ class MatchingSession(models.Model):
     ends_at = models.DateTimeField()
     lives_remaining = models.PositiveIntegerField(default=5)
     reset_used = models.BooleanField(default=False)
+    answers_json = models.JSONField(default=dict, blank=True)
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=STATUS_ACTIVE)
     attempt_number = models.PositiveIntegerField(default=1)
     completed_at = models.DateTimeField(null=True, blank=True)
@@ -1031,6 +1043,7 @@ class PhaserGameSession(models.Model):
     ends_at = models.DateTimeField()
     lives_remaining = models.PositiveIntegerField(default=5)
     reset_used = models.BooleanField(default=False)
+    answers_json = models.JSONField(default=dict, blank=True)
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=STATUS_ACTIVE)
     attempt_number = models.PositiveIntegerField(default=1)
     completed_at = models.DateTimeField(null=True, blank=True)

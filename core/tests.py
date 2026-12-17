@@ -1,20 +1,32 @@
 import json
+from datetime import timedelta
+from unittest.mock import patch
 
 from django.contrib.messages import get_messages
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from core.models import (
     AcademicYear,
     ActivitySubmission,
     FacultyProfile,
     InteractiveActivity,
+    Lesson,
+    MatchingSession,
     PhaserGameSession,
     Section,
     StudentProfile,
     SubjectContainer,
     User,
 )
+from core.services.activity_ai import (
+    AiActivityGenerationError,
+    GeneratedActivity,
+    normalize_generated_activity,
+    normalize_item_count,
+)
+from core.services.pdf_text import ExtractedPdfText
 
 
 class FacultyStrandSelectionTests(TestCase):
@@ -553,7 +565,7 @@ class MatchingActivityTests(TestCase):
             "You're done answering. Your activity has been submitted to your faculty.",
             html,
         )
-        self.assertIn("matching-game.js?v=3", html)
+        self.assertIn("matching-game.js?v=4", html)
         self.assertNotIn("First letter</button>", html)
 
         start = self.client.post(
@@ -625,6 +637,121 @@ class MatchingActivityTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()["ok"])
+
+    def _start_and_save_matching(self, matches):
+        self.client.force_login(self.student_user)
+        start = self.client.post(
+            reverse("student_matching_session_start", args=[self.activity.id])
+        )
+        self.assertEqual(start.status_code, 200)
+        saved = self.client.post(
+            reverse("student_matching_session_save", args=[self.activity.id]),
+            data=json.dumps({"matches": matches}),
+            content_type="application/json",
+        )
+        self.assertEqual(saved.status_code, 200)
+        self.assertTrue(saved.json()["ok"])
+        return MatchingSession.objects.get(student=self.student, activity=self.activity)
+
+    def _expire_matching(self, session, seconds_ago=1):
+        session.ends_at = timezone.now() - timedelta(seconds=seconds_ago)
+        session.save(update_fields=["ends_at"])
+
+    def test_expired_matching_session_records_only_answered_pairs(self):
+        answered = {"pair-1": "First letter", "pair-2": "Third letter"}
+        session = self._start_and_save_matching(answered)
+        session.refresh_from_db()
+        self.assertEqual(session.answers_json, {"matches": answered})
+
+        self._expire_matching(session)
+        response = self.client.post(
+            reverse("student_activity_match", args=[self.activity.id]),
+            data=json.dumps({"matches": answered, "timed_out": True}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data["ok"])
+        self.assertTrue(data["timed_out"])
+        self.assertTrue(data["submitted"])
+        self.assertEqual(data["score"], 1)
+        self.assertEqual(data["total"], 3)
+        self.assertEqual(data["xp_awarded"], 16)
+        self.assertEqual(data["status"], "EXPIRED")
+
+        submission = ActivitySubmission.objects.get(activity=self.activity)
+        self.assertEqual(submission.score, 1)
+        self.assertEqual(submission.max_score, 3)
+        self.assertTrue(submission.answers_json["timed_out"])
+        self.assertEqual(submission.answers_json["answered_count"], 2)
+        self.assertEqual(len(submission.answers_json["matches"]), 2)
+
+        session.refresh_from_db()
+        self.assertEqual(session.status, MatchingSession.STATUS_EXPIRED)
+        self.assertEqual(session.submission, submission)
+
+        # A timed-out submission is final: no new session may be started.
+        restart = self.client.post(
+            reverse("student_matching_session_start", args=[self.activity.id])
+        )
+        self.assertEqual(restart.status_code, 409)
+        self.assertEqual(restart.json()["error"], "already_submitted")
+
+    def test_expired_matching_ignores_tampered_post_answers(self):
+        session = self._start_and_save_matching({"pair-1": "First letter"})
+        # Past the submit grace window: only server-saved answers count.
+        self._expire_matching(session, seconds_ago=120)
+
+        tampered = {pair["id"]: pair["right"] for pair in self.pairs}
+        response = self.client.post(
+            reverse("student_activity_match", args=[self.activity.id]),
+            data=json.dumps({"matches": tampered}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data["timed_out"])
+        self.assertEqual(data["score"], 1)
+        self.assertEqual(data["total"], 3)
+
+        submission = ActivitySubmission.objects.get(activity=self.activity)
+        self.assertEqual(submission.score, 1)
+        self.assertEqual(submission.answers_json["answered_count"], 1)
+
+    def test_zero_answered_matching_expiry_records_zero_submission(self):
+        self.client.force_login(self.student_user)
+        start = self.client.post(
+            reverse("student_matching_session_start", args=[self.activity.id])
+        )
+        self.assertEqual(start.status_code, 200)
+        session = MatchingSession.objects.get(student=self.student, activity=self.activity)
+        self._expire_matching(session)
+
+        # Revisiting the play page lazily finalizes the expired session.
+        response = self.client.get(
+            reverse("student_activity_play", args=[self.activity.id])
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["matching_timed_out"])
+
+        submission = ActivitySubmission.objects.get(activity=self.activity)
+        self.assertEqual(submission.score, 0)
+        self.assertEqual(submission.max_score, 3)
+        self.assertEqual(submission.answers_json["answered_count"], 0)
+        self.assertTrue(submission.answers_json["timed_out"])
+        session.refresh_from_db()
+        self.assertEqual(session.status, MatchingSession.STATUS_EXPIRED)
+
+    def test_incomplete_matching_submit_before_deadline_still_rejected(self):
+        self._start_and_save_matching({"pair-1": "First letter"})
+        response = self.client.post(
+            reverse("student_activity_match", args=[self.activity.id]),
+            data=json.dumps({"matches": {"pair-1": "First letter"}}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["error"], "incomplete_matches")
+        self.assertFalse(ActivitySubmission.objects.filter(activity=self.activity).exists())
 
     def test_student_page_reinitializes_after_live_refresh(self):
         self.client.force_login(self.student_user)
@@ -715,7 +842,7 @@ class PhaserActivityTests(TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertNotContains(page, '"answer":"ecosystem"')
         self.assertContains(page, "phaser.min.js")
-        self.assertContains(page, "phaser-activity-game.js?v=5")
+        self.assertContains(page, "phaser-activity-game.js?v=10")
         self.assertContains(page, "realtime-sync.js?v=2")
         self.assertContains(
             page,
@@ -735,6 +862,131 @@ class PhaserActivityTests(TestCase):
         self.assertEqual(second_reset.status_code, 409)
         self.assertEqual(second_reset.json()["error"], "reset_already_used")
         self.assertTrue(PhaserGameSession.objects.filter(activity=self.activity).exists())
+
+    def _start_and_save_phaser(self, activity, payload):
+        start = self.client.post(
+            reverse("student_phaser_game_session_start", args=[activity.id])
+        )
+        self.assertEqual(start.status_code, 200)
+        saved = self.client.post(
+            reverse("student_phaser_game_session_save", args=[activity.id]),
+            data=json.dumps(payload),
+            content_type="application/json",
+        )
+        self.assertEqual(saved.status_code, 200)
+        self.assertTrue(saved.json()["ok"])
+        return PhaserGameSession.objects.get(student=self.student, activity=activity)
+
+    def _expire_phaser(self, session, seconds_ago=1):
+        session.ends_at = timezone.now() - timedelta(seconds=seconds_ago)
+        session.save(update_fields=["ends_at"])
+
+    def test_expired_word_scramble_records_only_answered_and_ignores_tamper(self):
+        activity = self._create_activity(
+            "WORD_SCRAMBLE",
+            {
+                "words": [
+                    {"id": "word-1", "answer": "solid", "hint": "Hard."},
+                    {"id": "word-2", "answer": "liquid", "hint": "Flows."},
+                ]
+            },
+        )
+        session = self._start_and_save_phaser(activity, {"answers": {"word-1": "solid"}})
+        session.refresh_from_db()
+        self.assertEqual(session.answers_json, {"answers": {"word-1": "solid"}})
+
+        # Past the submit grace window: only server-saved answers count.
+        self._expire_phaser(session, seconds_ago=120)
+        response = self._submit(
+            activity, {"answers": {"word-1": "solid", "word-2": "liquid"}}
+        )
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data["ok"])
+        self.assertTrue(data["timed_out"])
+        self.assertEqual(data["score"], 1)
+        self.assertEqual(data["total"], 2)
+        self.assertEqual(data["xp_awarded"], 25)
+        self.assertEqual(data["status"], "EXPIRED")
+
+        submission = ActivitySubmission.objects.get(activity=activity)
+        self.assertEqual(submission.score, 1)
+        self.assertEqual(submission.max_score, 2)
+        self.assertTrue(submission.answers_json["timed_out"])
+        self.assertEqual(submission.answers_json["answered_count"], 1)
+        self.assertEqual(len(submission.answers_json["answers"]), 1)
+
+        session.refresh_from_db()
+        self.assertEqual(session.status, PhaserGameSession.STATUS_EXPIRED)
+        self.assertEqual(session.submission, submission)
+
+        restart = self.client.post(
+            reverse("student_phaser_game_session_start", args=[activity.id])
+        )
+        self.assertEqual(restart.status_code, 409)
+        self.assertEqual(restart.json()["error"], "already_submitted")
+
+    def test_expired_categorization_records_only_answered(self):
+        activity = self._create_activity(
+            "CATEGORIZATION",
+            {
+                "items": [
+                    {"id": "item-1", "text": "Apple", "category": "Fruit"},
+                    {"id": "item-2", "text": "Carrot", "category": "Vegetable"},
+                ],
+                "categories": ["Fruit", "Vegetable"],
+            },
+        )
+        session = self._start_and_save_phaser(
+            activity, {"assignments": {"item-1": "Fruit"}}
+        )
+        self._expire_phaser(session)
+        response = self._submit(
+            activity,
+            {"assignments": {"item-1": "Fruit"}, "timed_out": True},
+        )
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data["timed_out"])
+        self.assertEqual(data["score"], 1)
+        self.assertEqual(data["total"], 2)
+
+        submission = ActivitySubmission.objects.get(activity=activity)
+        self.assertEqual(submission.answers_json["answered_count"], 1)
+        self.assertEqual(len(submission.answers_json["answers"]), 1)
+
+    def test_zero_answered_phaser_expiry_records_zero_submission(self):
+        start = self.client.post(
+            reverse("student_phaser_game_session_start", args=[self.activity.id])
+        )
+        self.assertEqual(start.status_code, 200)
+        session = PhaserGameSession.objects.get(
+            student=self.student, activity=self.activity
+        )
+        self._expire_phaser(session)
+
+        # Revisiting the play page lazily finalizes and redirects back.
+        response = self.client.get(
+            reverse("student_phaser_game_play", args=[self.activity.id])
+        )
+        self.assertEqual(response.status_code, 302)
+
+        submission = ActivitySubmission.objects.get(activity=self.activity)
+        self.assertEqual(submission.score, 0)
+        self.assertEqual(submission.max_score, 1)
+        self.assertEqual(submission.answers_json["answered_count"], 0)
+        self.assertTrue(submission.answers_json["timed_out"])
+        session.refresh_from_db()
+        self.assertEqual(session.status, PhaserGameSession.STATUS_EXPIRED)
+
+    def test_incomplete_phaser_submit_before_deadline_still_rejected(self):
+        self._start_and_save_phaser(self.activity, {"answers": {"word-1": "eco"}})
+        response = self._submit(self.activity, {"answers": {"word-1": ""}})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["error"], "incomplete_answers")
+        self.assertFalse(
+            ActivitySubmission.objects.filter(activity=self.activity).exists()
+        )
 
     def test_faculty_can_create_word_scramble_with_multiple_words(self):
         self.client.force_login(self.faculty_user)
@@ -768,6 +1020,85 @@ class PhaserActivityTests(TestCase):
             [word["answer"] for word in created.activity_config["words"]],
             ["solid", "liquid"],
         )
+
+    def test_faculty_can_create_multiple_number_patterns(self):
+        self.client.force_login(self.faculty_user)
+        session = self.client.session
+        session["selected_working_strand"] = "STEM"
+        session.save()
+        response = self.client.post(
+            reverse("faculty_activity_create"),
+            {
+                "title": "Multiple Number Patterns",
+                "activity_type": "NUMBER_PATTERN",
+                "subject_id": str(self.subject.id),
+                "section_ids": [str(self.section.id)],
+                "status": "DRAFT",
+                "xp_reward": "50",
+                "required_xp_to_unlock": "0",
+                "pattern_sequence": ["2, 4, 6, ?", "3, 6, 12, ?"],
+                "pattern_missing": ["4", "4"],
+                "pattern_answer": ["8", "24"],
+                "pattern_choices": ["6, 8, 10", "18, 24, 30"],
+                "pattern_explanation": ["Add 2.", "Multiply by 2."],
+                "pattern_points": ["1", "2"],
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        created = InteractiveActivity.objects.get(title="Multiple Number Patterns")
+        self.assertEqual(len(created.activity_config["questions"]), 2)
+        self.assertEqual(
+            [question["answer"] for question in created.activity_config["questions"]],
+            ["8", "24"],
+        )
+
+    def test_faculty_can_create_graph_activity_from_repeatable_rows(self):
+        self.client.force_login(self.faculty_user)
+        session = self.client.session
+        session["selected_working_strand"] = "STEM"
+        session.save()
+        response = self.client.post(
+            reverse("faculty_activity_create"),
+            {
+                "title": "Plant Growth Graph",
+                "activity_type": "GRAPH_INTERPRETATION",
+                "subject_id": str(self.subject.id),
+                "section_ids": [str(self.section.id)],
+                "status": "DRAFT",
+                "xp_reward": "50",
+                "required_xp_to_unlock": "0",
+                "graph_type": "LINE",
+                "graph_title": "Plant Height",
+                "graph_x_label": "Week",
+                "graph_y_label": "Height",
+                "graph_x_value": ["Week 1", "Week 2", "Week 3"],
+                "graph_y_value": ["2", "4", "7"],
+                "graph_question": [
+                    "What was the height in Week 3?",
+                    "What is the overall trend?",
+                ],
+                "graph_answer": ["7 cm", "The plant grew taller"],
+                "graph_choices": ["4 cm\n7 cm\n11 cm", "The plant grew taller\nThe plant shrank"],
+                "graph_explanation": ["Week 3 is 7 cm.", "Height increases each week."],
+                "graph_points": ["1", "2"],
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        activity = InteractiveActivity.objects.get(title="Plant Growth Graph")
+        self.assertEqual(
+            activity.activity_config["dataset"],
+            [
+                {"x": "Week 1", "y": "2"},
+                {"x": "Week 2", "y": "4"},
+                {"x": "Week 3", "y": "7"},
+            ],
+        )
+        self.assertEqual(len(activity.activity_config["questions"]), 2)
+        self.assertEqual(
+            activity.activity_config["questions"][0]["choices"],
+            ["4 cm", "7 cm", "11 cm"],
+        )
+        self.assertEqual(activity.activity_config["questions"][1]["points"], 2)
 
     def test_faculty_can_create_categorization_with_structured_rows(self):
         self.client.force_login(self.faculty_user)
@@ -967,3 +1298,381 @@ class PhaserActivityTests(TestCase):
         response = self._submit(activity, {"choice": "B"})
         self.assertTrue(response.json()["completed"])
         self.assertEqual(response.json()["score"], 1)
+
+    def test_equation_puzzle_grades_answers_server_side(self):
+        activity = self._create_activity(
+            "EQUATION_PUZZLE",
+            {
+                "questions": [{
+                    "id": "equation-1",
+                    "prompt": "6 + ? = 10",
+                    "answer": "4",
+                    "choices": ["2", "4", "6"],
+                    "points": 2,
+                }],
+            },
+        )
+        page = self.client.get(reverse("student_phaser_game_play", args=[activity.id]))
+        self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, '"answer":"4"')
+        self.client.post(reverse("student_phaser_game_session_start", args=[activity.id]))
+        response = self._submit(activity, {"answers": {"equation-1": "4"}})
+        self.assertEqual(response.json()["score"], 2)
+        self.assertEqual(response.json()["xp_awarded"], 50)
+
+    def test_number_pattern_grades_answers_without_exposing_answer(self):
+        activity = self._create_activity(
+            "NUMBER_PATTERN",
+            {
+                "questions": [{
+                    "id": "pattern-1",
+                    "sequence": "3, 6, 12, ?",
+                    "missing_position": "4",
+                    "answer": "24",
+                    "choices": ["18", "24", "30"],
+                    "explanation": "Each term doubles.",
+                    "points": 1,
+                }],
+            },
+        )
+        page = self.client.get(reverse("student_phaser_game_play", args=[activity.id]))
+        self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, '"answer":"24"')
+        self.client.post(reverse("student_phaser_game_session_start", args=[activity.id]))
+        response = self._submit(activity, {"answers": {"pattern-1": "24"}})
+        self.assertEqual(response.json()["score"], 1)
+
+    def test_scientific_classification_grades_categories_server_side(self):
+        activity = self._create_activity(
+            "SCIENTIFIC_CLASSIFICATION",
+            {
+                "categories": ["Plant", "Animal"],
+                "items": [
+                    {"id": "item-1", "text": "Oak", "category": "Plant"},
+                    {"id": "item-2", "text": "Cat", "category": "Animal"},
+                    {"id": "item-3", "text": "Rose", "category": "Plant"},
+                    {"id": "item-4", "text": "Dog", "category": "Animal"},
+                ],
+            },
+        )
+        page = self.client.get(reverse("student_phaser_game_play", args=[activity.id]))
+        self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, '"category":"Plant"')
+        self.client.post(reverse("student_phaser_game_session_start", args=[activity.id]))
+        response = self._submit(activity, {"assignments": {
+            "item-1": "Plant",
+            "item-2": "Animal",
+            "item-3": "Plant",
+            "item-4": "Animal",
+        }})
+        self.assertEqual(response.json()["score"], 4)
+
+    def test_graph_interpretation_grades_server_side(self):
+        activity = self._create_activity(
+            "GRAPH_INTERPRETATION",
+            {
+                "graph_type": "LINE",
+                "title": "Growth",
+                "x_label": "Day",
+                "y_label": "Height",
+                "dataset": [{"x": "1", "y": "10"}, {"x": "2", "y": "20"}],
+                "questions": [{
+                    "id": "graph-1",
+                    "question": "What is the height on Day 2?",
+                    "answer": "20",
+                    "choices": ["10", "20"],
+                    "explanation": "The Day 2 point is 20.",
+                    "points": 1,
+                }],
+            },
+        )
+        page = self.client.get(reverse("student_phaser_game_play", args=[activity.id]))
+        self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, '"answer":"20"')
+        self.client.post(reverse("student_phaser_game_session_start", args=[activity.id]))
+        response = self._submit(activity, {"answers": {"graph-1": "20"}})
+        self.assertEqual(response.json()["score"], 1)
+
+    def test_label_diagram_grades_normalized_placements_server_side(self):
+        activity = self._create_activity(
+            "LABEL_DIAGRAM",
+            {
+                "targets": [
+                    {"id": "target-1", "label": "Nucleus", "x": 0.5, "y": 0.5, "points": 1},
+                    {"id": "target-2", "label": "Membrane", "x": 0.8, "y": 0.8, "points": 1},
+                ],
+            },
+        )
+        page = self.client.get(reverse("student_phaser_game_play", args=[activity.id]))
+        self.assertEqual(page.status_code, 200)
+        self.client.post(reverse("student_phaser_game_session_start", args=[activity.id]))
+        response = self._submit(activity, {"placements": {
+            "target-1": "target-1",
+            "target-2": "target-2",
+        }})
+        self.assertEqual(response.json()["score"], 2)
+
+
+class AiActivityNormalizerTests(TestCase):
+    def test_matching_normalizer_dedupes_and_caps(self):
+        payload = {
+            "title": "Terms",
+            "pairs": [
+                {"left": "Alpha", "right": "First", "source_snippet": "Alpha is first."},
+                {"left": "alpha", "right": "Duplicate left"},
+                {"left": "Beta", "right": "First"},
+                {"left": "Gamma", "right": "Third"},
+                {"left": "Delta", "right": "Fourth"},
+            ],
+        }
+        normalized = normalize_generated_activity(payload, "MATCHING", 3)
+        self.assertEqual(normalized["item_count"], 3)
+        self.assertEqual(
+            [pair["left"] for pair in normalized["payload"]["pairs"]],
+            ["Alpha", "Gamma", "Delta"],
+        )
+
+    def test_matching_normalizer_rejects_too_few_valid_pairs(self):
+        with self.assertRaises(AiActivityGenerationError):
+            normalize_generated_activity(
+                {"pairs": [{"left": "Only", "right": "One"}]}, "MATCHING", 8
+            )
+
+    def test_word_scramble_normalizer_requires_single_alpha_words(self):
+        payload = {
+            "words": [
+                {"answer": "democracy", "hint": "Rule by the people"},
+                {"answer": "civil-rights", "hint": "Hyphenated answers are dropped"},
+                {"answer": "DEMOCRACY", "hint": "Duplicate"},
+                {"answer": "freedom", "hint": "Liberty"},
+                {"answer": "justice", "hint": "Fairness"},
+            ]
+        }
+        normalized = normalize_generated_activity(payload, "WORD_SCRAMBLE", 8)
+        self.assertEqual(
+            [word["answer"] for word in normalized["payload"]["words"]],
+            ["democracy", "freedom", "justice"],
+        )
+
+    def test_categorization_normalizer_canonicalizes_categories_and_drops_singletons(self):
+        payload = {
+            "categories": ["Democracy", "Authoritarianism", "Monarchy"],
+            "items": [
+                {"text": "Free elections", "category": "democracy"},
+                {"text": "Separation of powers", "category": "Democracy"},
+                {"text": "One-party rule", "category": "Authoritarianism"},
+                {"text": "Suppressed opposition", "category": "authoritarianism"},
+                {"text": "Power seized by a junta", "category": "Monarchy"},
+            ],
+        }
+        normalized = normalize_generated_activity(payload, "CATEGORIZATION", 12, 3)
+        self.assertEqual(normalized["payload"]["categories"], ["Democracy", "Authoritarianism"])
+        self.assertEqual(len(normalized["payload"]["items"]), 4)
+        self.assertTrue(
+            all(item["category"] in {"Democracy", "Authoritarianism"} for item in normalized["payload"]["items"])
+        )
+
+    def test_scenario_normalizer_requires_exactly_four_options(self):
+        payload = {
+            "scenario": "A student leader notices voter registration is low.",
+            "question": "What is the best first step?",
+            "options": [
+                {"id": "A", "text": "Ignore the issue."},
+                {"id": "B", "text": "Organize a registration drive."},
+                {"id": "C", "text": "Blame classmates."},
+                {"id": "D", "text": "Cancel future elections."},
+            ],
+            "correct_option": "b",
+            "source_snippet": "Registration drives increase participation.",
+        }
+        normalized = normalize_generated_activity(payload, "SCENARIO_CHALLENGE", 1)
+        self.assertEqual(normalized["payload"]["correct_option"], "B")
+        self.assertEqual(len(normalized["payload"]["options"]), 4)
+
+        payload["options"] = payload["options"][:3]
+        with self.assertRaises(AiActivityGenerationError):
+            normalize_generated_activity(payload, "SCENARIO_CHALLENGE", 1)
+
+    def test_item_counts_are_clamped_per_type_and_stem_types_rejected(self):
+        self.assertEqual(normalize_item_count("MATCHING", 99), 15)
+        self.assertEqual(normalize_item_count("WORD_SCRAMBLE", 0), 3)
+        self.assertEqual(normalize_item_count("CATEGORIZATION", 99), 20)
+        self.assertEqual(normalize_item_count("SCENARIO_CHALLENGE", 9), 1)
+        with self.assertRaises(AiActivityGenerationError):
+            normalize_generated_activity({"questions": []}, "EQUATION_PUZZLE", 5)
+
+
+class FacultyAiActivityGenerateTests(TestCase):
+    def setUp(self):
+        self.academic_year = AcademicYear.get_active()
+        self.faculty_user = User.objects.create_user(
+            username="ai-activity-faculty",
+            password="test-pass-123",
+            is_faculty=True,
+        )
+        self.faculty = FacultyProfile.objects.create(
+            user=self.faculty_user,
+            employee_id="AI-ACT-EMP-1",
+            department="HUMSS",
+        )
+        self.section = Section.objects.create(
+            strand="HUMSS",
+            year_level="11",
+            name="AI-ACT-TEST",
+        )
+        self.section.subject_teachers.add(self.faculty)
+        self.subject = SubjectContainer.objects.create(
+            academic_year=self.academic_year,
+            strand="HUMSS",
+            year_level="11",
+            quarter=SubjectContainer.QUARTER_FIRST,
+            name="AI Activity Test Subject",
+        )
+        self.subject.assigned_faculty.add(self.faculty)
+        self.lesson = Lesson.objects.create(
+            faculty=self.faculty,
+            academic_year=self.academic_year,
+            subject=self.subject,
+            title="Civics Module",
+            lesson_type="PDF",
+            file_attachment="lessons/files/civics.pdf",
+        )
+        self.generated = GeneratedActivity(
+            title="Civics Matching",
+            description="Match the terms.",
+            instructions="Match each term with its definition.",
+            activity_type="MATCHING",
+            difficulty="MEDIUM",
+            year_level="11",
+            item_count=3,
+            payload={
+                "pairs": [
+                    {"left": "Democracy", "right": "Rule by the people", "source_snippet": "Democracy is rule by the people."},
+                    {"left": "Freedom", "right": "Liberty", "source_snippet": "Freedom means liberty."},
+                    {"left": "Justice", "right": "Fairness", "source_snippet": "Justice is fairness."},
+                ]
+            },
+        )
+
+    def _post_generate(self, **overrides):
+        data = {
+            "subject_id": str(self.subject.id),
+            "lesson_id": str(self.lesson.id),
+            "activity_type": "MATCHING",
+            "item_count": "3",
+            "category_count": "3",
+            "difficulty": "MEDIUM",
+            "topic": "civics",
+        }
+        data.update(overrides)
+        extracted = ExtractedPdfText(text="Module text about democracy.", page_count=4, character_count=1200)
+        with patch("core.views.extract_text_from_pdf", return_value=extracted), patch(
+            "core.views.generate_activity_from_text", return_value=self.generated
+        ) as mock_generate:
+            response = self.client.post(reverse("faculty_ai_activity_generate"), data)
+        return response, mock_generate
+
+    def test_activities_page_shows_ai_panel_for_selected_humss_subject(self):
+        self.client.force_login(self.faculty_user)
+        session = self.client.session
+        session["selected_working_strand"] = "HUMSS"
+        session.save()
+        url = (
+            reverse("faculty_activities")
+            + f"?grade=11&quarter=FIRST&subject={self.subject.id}&open=create"
+        )
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["ai_humss_subject"])
+        self.assertIn(self.lesson, list(response.context["ai_pdf_modules"]))
+        self.assertContains(response, 'id="ai-activity-panel"')
+        self.assertContains(response, "Generate Activity From Uploaded Modules")
+        self.assertContains(response, "generateAiActivity()")
+
+    def test_anonymous_request_is_rejected(self):
+        response = self.client.post(reverse("faculty_ai_activity_generate"), {})
+        self.assertEqual(response.status_code, 401)
+
+    def test_student_request_is_rejected(self):
+        student_user = User.objects.create_user(username="ai-activity-student", is_student=True)
+        self.client.force_login(student_user)
+        response = self.client.post(reverse("faculty_ai_activity_generate"), {})
+        self.assertEqual(response.status_code, 403)
+
+    def test_faculty_can_generate_matching_preview_from_owned_module(self):
+        self.client.force_login(self.faculty_user)
+        session = self.client.session
+        session["selected_working_strand"] = "HUMSS"
+        session.save()
+        response, mock_generate = self._post_generate()
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["activity_type"], "MATCHING")
+        self.assertEqual(data["year_level"], "11")
+        self.assertEqual(len(data["pairs"]), 3)
+        self.assertEqual(data["source"]["page_count"], 4)
+        mock_generate.assert_called_once()
+        self.assertEqual(mock_generate.call_args.kwargs["topic"], "civics")
+
+    def test_stem_activity_type_is_rejected_for_ai_generation(self):
+        self.client.force_login(self.faculty_user)
+        session = self.client.session
+        session["selected_working_strand"] = "HUMSS"
+        session.save()
+        response, _ = self._post_generate(activity_type="EQUATION_PUZZLE")
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(response.json()["ok"])
+
+    def test_other_faculty_module_is_rejected(self):
+        other_user = User.objects.create_user(username="ai-activity-other", is_faculty=True)
+        other_faculty = FacultyProfile.objects.create(
+            user=other_user, employee_id="AI-ACT-EMP-2", department="HUMSS"
+        )
+        other_lesson = Lesson.objects.create(
+            faculty=other_faculty,
+            academic_year=self.academic_year,
+            subject=self.subject,
+            title="Other Module",
+            lesson_type="PDF",
+            file_attachment="lessons/files/other.pdf",
+        )
+        self.client.force_login(self.faculty_user)
+        session = self.client.session
+        session["selected_working_strand"] = "HUMSS"
+        session.save()
+        response, _ = self._post_generate(lesson_id=str(other_lesson.id))
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(response.json()["ok"])
+
+    def test_generated_payload_saves_as_draft_through_existing_create_flow(self):
+        self.client.force_login(self.faculty_user)
+        session = self.client.session
+        session["selected_working_strand"] = "HUMSS"
+        session.save()
+        response, _ = self._post_generate()
+        self.assertEqual(response.status_code, 200)
+        pairs = response.json()["pairs"]
+
+        create_response = self.client.post(
+            reverse("faculty_activity_create"),
+            {
+                "title": "Civics Matching",
+                "description": "Match the terms.",
+                "instructions": "Match each term with its definition.",
+                "activity_type": "MATCHING",
+                "subject_id": str(self.subject.id),
+                "section_ids": [str(self.section.id)],
+                "xp_reward": "50",
+                "required_xp_to_unlock": "0",
+                "status": "DRAFT",
+                "matching_left": [pair["left"] for pair in pairs],
+                "matching_right": [pair["right"] for pair in pairs],
+            },
+        )
+        self.assertEqual(create_response.status_code, 302)
+        created = InteractiveActivity.objects.get(title="Civics Matching")
+        self.assertEqual(created.status, "DRAFT")
+        self.assertEqual(created.activity_type, "MATCHING")
+        self.assertEqual(len(created.activity_config["pairs"]), 3)
+        self.assertTrue(all(pair.get("id") for pair in created.activity_config["pairs"]))

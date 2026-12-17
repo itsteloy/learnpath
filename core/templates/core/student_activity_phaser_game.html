@@ -16,6 +16,7 @@
   .phaser-mission { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); border-radius: 18px; margin: 1rem 0; padding: .85rem 1rem; }
   .phaser-stage { background: #171426; border: 1px solid rgba(255,255,255,.1); border-radius: 18px; height: 580px; max-height: 72vh; min-height: 500px; overflow: hidden; position: relative; }
   .phaser-stage canvas { display: block; height: 100% !important; width: 100% !important; }
+  .phaser-arena[data-activity-type="GRAPH_INTERPRETATION"] .phaser-stage { height: 680px; max-height: none; min-height: 600px; }
   .phaser-actions { align-items: center; display: flex; flex-wrap: wrap; gap: .75rem; justify-content: center; margin-top: 1rem; }
   .phaser-live { min-height: 1.5rem; text-align: center; }
   .phaser-overlay { align-items: center; background: rgba(10,8,20,.88); border-radius: 24px; display: none; inset: 0; justify-content: center; padding: 1rem; position: absolute; z-index: 20; }
@@ -25,6 +26,7 @@
     .matching-focus .main-content { padding: .5rem; }
     .phaser-arena { border-radius: 16px; padding: .75rem; }
     .phaser-stage { min-height: 420px; }
+    .phaser-arena[data-activity-type="GRAPH_INTERPRETATION"] .phaser-stage { height: 620px; min-height: 620px; }
     .phaser-title { order: 2; width: 100%; }
   }
 </style>
@@ -37,6 +39,7 @@
 <div id="phaser-config"
   data-start-url="{{ game_start_url }}"
   data-reset-url="{{ game_reset_url }}"
+  data-save-url="{{ game_save_url }}"
   data-submit-url="{{ game_submit_url }}"
   data-back-url="{{ game_back_url }}"
   data-remaining="{{ game_remaining_seconds }}"
@@ -48,7 +51,7 @@
 </div>
 {{ game_config|json_script:"phaser-game-data" }}
 
-<section class="phaser-arena phaser-grid" data-phaser-game>
+<section class="phaser-arena phaser-grid" data-phaser-game data-activity-type="{{ activity.activity_type }}">
   <header class="phaser-header">
     <a href="{{ game_back_url }}" class="btn btn-outline-light rounded-pill">
       <i class="bi bi-arrow-left me-1"></i>Back
@@ -92,5 +95,5 @@
 
 {% block extra_js %}
 <script src="{% static 'core/vendor/phaser.min.js' %}"></script>
-<script src="{% static 'core/js/phaser-activity-game.js' %}?v=5"></script>
+<script src="{% static 'core/js/phaser-activity-game.js' %}?v=10"></script>
 {% endblock %}

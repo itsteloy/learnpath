@@ -148,6 +148,134 @@
 </div>
 {% endif %}
 
+{% if selected_subject and ai_humss_subject %}
+<section id="ai-activity-panel" class="card border-0 shadow-sm rounded-4 p-3 p-md-4 mb-4">
+  <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-3">
+    <div>
+      <div class="small fw-bold text-success text-uppercase">AI-Based Mode · HUMSS</div>
+      <h3 class="fw-bold mb-1">Generate Activity From Uploaded Modules</h3>
+      <p class="mb-0 text-muted small">Use a text-based PDF lesson module as the only source. The optional topic only steers which part of the PDF to use.</p>
+    </div>
+    <span class="badge {% if ai_activity_configured %}bg-success{% else %}bg-warning text-dark{% endif %} rounded-pill px-3 py-2">
+      <i class="bi bi-magic me-1"></i>{% if ai_activity_configured %}Ready{% else %}Needs API Key{% endif %}
+    </span>
+  </div>
+  <div class="row g-4">
+    <div class="col-xl-4">
+      <div class="border rounded-4 p-3 h-100">
+        <div class="small fw-bold text-success text-uppercase mb-2">Step 1</div>
+        <h4 class="h6 fw-bold mb-3">Choose Module Source</h4>
+        {% if ai_pdf_modules %}
+        <div class="d-flex flex-column gap-2" id="ai-act-module-options">
+          {% for module in ai_pdf_modules %}
+          <div class="border rounded-3 p-2 ai-act-module-option {% if forloop.first %}border-success bg-light{% endif %}" style="cursor:pointer"
+               data-module-id="{{ module.id }}" data-module-title="{{ module.title|escape }}"
+               onclick="selectAiActivityModule(this)">
+            <div class="d-flex justify-content-between gap-2">
+              <strong class="small">{{ module.title }}</strong>
+              <span class="badge bg-info text-dark">PDF</span>
+            </div>
+            <div class="small text-muted mt-1">{{ module.file_attachment.name|default:"Uploaded PDF module" }}</div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center text-muted py-4">
+          <i class="bi bi-file-earmark-pdf display-6 d-block mb-2 opacity-25"></i>
+          No uploaded PDF modules found for this subject.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    <div class="col-xl-4">
+      <div class="border rounded-4 p-3 h-100">
+        <div class="small fw-bold text-success text-uppercase mb-2">Step 2</div>
+        <h4 class="h6 fw-bold mb-3">Generation Settings</h4>
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label small fw-bold" for="ai-act-type">Activity Type</label>
+            <select class="form-select" id="ai-act-type" onchange="syncAiActivitySettings()">
+              <option value="MATCHING" selected>Matching Type</option>
+              <option value="WORD_SCRAMBLE">Word Scramble</option>
+              <option value="CATEGORIZATION">Categorization</option>
+              <option value="SCENARIO_CHALLENGE">Scenario Challenge</option>
+            </select>
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-bold" for="ai-act-topic">Topic / Focus (optional)</label>
+            <input type="text" class="form-control" id="ai-act-topic" maxlength="200" placeholder="e.g. civil rights movements">
+          </div>
+          <div class="col-6" id="ai-act-count-wrap">
+            <label class="form-label small fw-bold" for="ai-act-count" id="ai-act-count-label">Pairs</label>
+            <input type="number" class="form-control" id="ai-act-count" value="8" min="3" max="15">
+          </div>
+          <div class="col-6 d-none" id="ai-act-category-wrap">
+            <label class="form-label small fw-bold" for="ai-act-category-count">Categories</label>
+            <input type="number" class="form-control" id="ai-act-category-count" value="3" min="2" max="6">
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-bold" for="ai-act-difficulty">Difficulty</label>
+            <select class="form-select" id="ai-act-difficulty">
+              <option value="EASY">Easy</option>
+              <option value="MEDIUM" selected>Medium</option>
+              <option value="HARD">Hard</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-bold">Target Grade</label>
+            <input type="text" class="form-control" value="Grade {{ selected_subject.year_level }}" readonly>
+          </div>
+        </div>
+        <button type="button" class="btn btn-faculty rounded-pill w-100 mt-4" id="ai-act-generate-btn" onclick="generateAiActivity()" {% if not ai_pdf_modules or not ai_activity_configured %}disabled{% endif %}>
+          <i class="bi bi-stars me-2"></i><span id="ai-act-generate-label">Generate Preview</span>
+        </button>
+        <div class="alert alert-warning mt-3 mb-0 {% if ai_activity_configured %}d-none{% endif %}">
+          AI activity generation is not configured yet. Please set the API key.
+        </div>
+        <div class="alert alert-danger mt-3 mb-0 d-none" id="ai-act-error"></div>
+        <div class="alert alert-success mt-3 mb-0 d-none" id="ai-act-success"></div>
+        <div class="mt-3 d-none" id="ai-act-progress-wrap">
+          <div class="d-flex justify-content-between small mb-1"><span class="fw-bold">Generation Progress</span><span id="ai-act-progress-label">Working...</span></div>
+          <div class="progress" style="height:8px;"><div class="progress-bar bg-success" id="ai-act-progress-bar" style="width:45%"></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="col-xl-4">
+      <div class="border rounded-4 p-3 h-100">
+        <div class="small fw-bold text-success text-uppercase mb-2">Step 3</div>
+        <h4 class="h6 fw-bold mb-3">Generated Activity Summary</h4>
+        <div class="bg-light rounded-3 p-3 mb-3">
+          <div class="small text-muted">Source Module</div>
+          <div class="fw-bold" id="ai-act-selected-module">{% if ai_pdf_modules %}{{ ai_pdf_modules.0.title }}{% else %}No PDF selected{% endif %}</div>
+        </div>
+        <div class="d-flex justify-content-between border-bottom pb-2 mb-2"><span class="text-muted">Type</span><strong id="ai-act-summary-type">Matching Type</strong></div>
+        <div class="d-flex justify-content-between border-bottom pb-2 mb-2"><span class="text-muted">Generated Items</span><strong id="ai-act-generated-count">0</strong></div>
+        <div class="d-flex justify-content-between border-bottom pb-2 mb-2"><span class="text-muted">Extracted Pages</span><strong id="ai-act-source-pages">-</strong></div>
+        <div class="d-flex justify-content-between"><span class="text-muted">Status</span><span class="badge bg-secondary" id="ai-act-status-badge">Not Generated</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="border rounded-4 p-3 p-md-4 mt-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <div>
+        <div class="small fw-bold text-success text-uppercase">Generated Preview</div>
+        <h4 class="h6 fw-bold mb-0">AI-Created Activity Preview</h4>
+      </div>
+      <button type="button" class="btn btn-outline-primary rounded-pill px-4" id="ai-act-load-btn" onclick="loadAiActivityIntoCreateForm()" disabled>
+        <i class="bi bi-pencil-square me-1"></i>Load into Create Activity
+      </button>
+    </div>
+    <div class="small text-muted mb-3">This loads the generated preview into the Create Activity form as a draft. Review and edit it there before creating or publishing.</div>
+    <div class="row g-3" id="ai-act-preview">
+      <div class="col-12 text-center text-muted py-4">
+        <i class="bi bi-stars display-6 d-block mb-2 opacity-25"></i>
+        Generated activity items will appear here for review.
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
+
 {% if activities %}
 <div class="row g-4">
   {% for act in activities %}
@@ -238,6 +366,13 @@
                   <option value="OTHER" {% if act.activity_type == 'OTHER' %}selected{% endif %}>Open response (text and/or image)</option>
                   {% if working_strand == 'HUMSS' or act.activity_type == 'MATCHING' %}
                   <option value="MATCHING" {% if act.activity_type == 'MATCHING' %}selected{% endif %}>Matching type</option>
+                  {% endif %}
+                  {% if working_strand == 'STEM' or act.activity_type == 'EQUATION_PUZZLE' or act.activity_type == 'NUMBER_PATTERN' or act.activity_type == 'LABEL_DIAGRAM' or act.activity_type == 'SCIENTIFIC_CLASSIFICATION' or act.activity_type == 'GRAPH_INTERPRETATION' %}
+                  <option value="EQUATION_PUZZLE" {% if act.activity_type == 'EQUATION_PUZZLE' %}selected{% endif %}>Equation Puzzle (STEM)</option>
+                  <option value="NUMBER_PATTERN" {% if act.activity_type == 'NUMBER_PATTERN' %}selected{% endif %}>Number Pattern (STEM)</option>
+                  <option value="LABEL_DIAGRAM" {% if act.activity_type == 'LABEL_DIAGRAM' %}selected{% endif %}>Label the Diagram (STEM)</option>
+                  <option value="SCIENTIFIC_CLASSIFICATION" {% if act.activity_type == 'SCIENTIFIC_CLASSIFICATION' %}selected{% endif %}>Scientific Classification (STEM)</option>
+                  <option value="GRAPH_INTERPRETATION" {% if act.activity_type == 'GRAPH_INTERPRETATION' %}selected{% endif %}>Graph Interpretation (STEM)</option>
                   {% endif %}
                   <option value="WORD_SCRAMBLE" {% if act.activity_type == 'WORD_SCRAMBLE' %}selected{% endif %}>Word Scramble (Phaser)</option>
                   <option value="CATEGORIZATION" {% if act.activity_type == 'CATEGORIZATION' %}selected{% endif %}>Categorization (Phaser)</option>
@@ -349,6 +484,199 @@
                   <option value="C" {% if act.activity_config.correct_option == 'C' %}selected{% endif %}>Option C</option>
                   <option value="D" {% if act.activity_config.correct_option == 'D' %}selected{% endif %}>Option D</option>
                 </select>
+              </div>
+              <div class="col-12 activity-game-field" data-game-type="EQUATION_PUZZLE">
+                <label class="form-label fw-bold">EQUATION PUZZLE QUESTIONS</label>
+                {% for question in act.activity_config.questions|default:'' %}
+                <div class="row g-2 mb-2">
+                  <div class="col-md-4"><input type="text" class="form-control" name="equation_prompt" value="{{ question.prompt }}"></div>
+                  <div class="col-md-2"><input type="text" class="form-control" name="equation_answer" value="{{ question.answer }}"></div>
+                  <div class="col-md-4"><input type="text" class="form-control" name="equation_choices" value="{{ question.choices|join:', ' }}"></div>
+                  <div class="col-md-2"><input type="number" class="form-control" name="equation_points" value="{{ question.points|default:1 }}" min="1"></div>
+                </div>
+                {% empty %}
+                <div class="row g-2 mb-2">
+                  <div class="col-md-4"><input type="text" class="form-control" name="equation_prompt" placeholder="e.g. 6 + ? = 10"></div>
+                  <div class="col-md-2"><input type="text" class="form-control" name="equation_answer" placeholder="Answer"></div>
+                  <div class="col-md-4"><input type="text" class="form-control" name="equation_choices" placeholder="Choices separated by commas"></div>
+                  <div class="col-md-2"><input type="number" class="form-control" name="equation_points" value="1" min="1"></div>
+                </div>
+                {% endfor %}
+              </div>
+              <div class="col-12 activity-game-field activity-pattern-field" data-game-type="NUMBER_PATTERN">
+                <label class="form-label fw-bold">NUMBER PATTERN QUESTIONS</label>
+                <div data-pattern-rows>
+                {% for question in act.activity_config.questions|default:'' %}
+                <div class="row g-2 mb-2 pattern-question-row">
+                  <div class="col-md-3"><input type="text" class="form-control" name="pattern_sequence" value="{{ question.sequence }}"></div>
+                  <div class="col-md-2"><input type="text" class="form-control" name="pattern_missing" value="{{ question.missing_position }}"></div>
+                  <div class="col-md-2"><input type="text" class="form-control" name="pattern_answer" value="{{ question.answer }}"></div>
+                  <div class="col-md-3"><input type="text" class="form-control" name="pattern_choices" value="{{ question.choices|join:', ' }}"></div>
+                  <div class="col-md-2"><input type="number" class="form-control" name="pattern_points" value="{{ question.points|default:1 }}" min="1"></div>
+                  <div class="col-12"><input type="text" class="form-control" name="pattern_explanation" value="{{ question.explanation|default:'' }}"></div>
+                </div>
+                {% empty %}
+                <div class="row g-2 mb-2 pattern-question-row">
+                  <div class="col-md-3"><input type="text" class="form-control" name="pattern_sequence" placeholder="2, 4, 6, ?"></div>
+                  <div class="col-md-2"><input type="text" class="form-control" name="pattern_missing" placeholder="Missing position"></div>
+                  <div class="col-md-2"><input type="text" class="form-control" name="pattern_answer" placeholder="Answer"></div>
+                  <div class="col-md-3"><input type="text" class="form-control" name="pattern_choices" placeholder="Choices"></div>
+                  <div class="col-md-2"><input type="number" class="form-control" name="pattern_points" value="1" min="1"></div>
+                  <div class="col-12"><input type="text" class="form-control" name="pattern_explanation" placeholder="Explanation of the pattern"></div>
+                </div>
+                {% endfor %}
+                </div>
+                <div class="d-flex justify-content-between align-items-center gap-2">
+                  <div class="form-text mb-0">Add one row for each Number Pattern question.</div>
+                  <button type="button" class="btn btn-sm btn-outline-primary rounded-pill pattern-add-btn"><i class="bi bi-plus-lg me-1"></i>Add question</button>
+                </div>
+                <template class="pattern-question-template">
+                  <div class="row g-2 mb-2 pattern-question-row">
+                    <div class="col-md-3"><input type="text" class="form-control" name="pattern_sequence" placeholder="2, 4, 6, ?"></div>
+                    <div class="col-md-2"><input type="text" class="form-control" name="pattern_missing" placeholder="Missing position"></div>
+                    <div class="col-md-2"><input type="text" class="form-control" name="pattern_answer" placeholder="Answer"></div>
+                    <div class="col-md-3"><input type="text" class="form-control" name="pattern_choices" placeholder="Choices separated by commas"></div>
+                    <div class="col-md-2"><input type="number" class="form-control" name="pattern_points" value="1" min="1"></div>
+                    <div class="col-12 d-flex gap-2">
+                      <input type="text" class="form-control" name="pattern_explanation" placeholder="Explanation of the pattern">
+                      <button type="button" class="btn btn-outline-danger pattern-remove-btn" aria-label="Remove question"><i class="bi bi-x-lg"></i></button>
+                    </div>
+                  </div>
+                </template>
+              </div>
+              <div class="col-12 activity-game-field" data-game-type="LABEL_DIAGRAM">
+                <label class="form-label fw-bold">DIAGRAM IMAGE</label>
+                {% if act.diagram_file %}<p class="small">Current: <a href="{{ act.diagram_file.url }}" target="_blank">View diagram</a></p>{% endif %}
+                <input type="file" class="form-control mb-3" name="diagram_file" accept="image/jpeg,image/png,image/gif,image/webp">
+                <label class="form-label fw-bold">LABEL TARGETS</label>
+                {% for target in act.activity_config.targets|default:'' %}
+                <div class="row g-2 mb-2">
+                  <div class="col-md-5"><input type="text" class="form-control" name="diagram_label" value="{{ target.label }}"></div>
+                  <div class="col-md-2"><input type="number" class="form-control" name="diagram_x" value="{{ target.x }}" min="0" max="1" step="0.01"></div>
+                  <div class="col-md-2"><input type="number" class="form-control" name="diagram_y" value="{{ target.y }}" min="0" max="1" step="0.01"></div>
+                  <div class="col-md-3"><input type="number" class="form-control" name="diagram_points" value="{{ target.points|default:1 }}" min="1"></div>
+                </div>
+                {% empty %}
+                <div class="row g-2 mb-2">
+                  <div class="col-md-5"><input type="text" class="form-control" name="diagram_label" placeholder="Label name"></div>
+                  <div class="col-md-2"><input type="number" class="form-control" name="diagram_x" min="0" max="1" step="0.01"></div>
+                  <div class="col-md-2"><input type="number" class="form-control" name="diagram_y" min="0" max="1" step="0.01"></div>
+                  <div class="col-md-3"><input type="number" class="form-control" name="diagram_points" value="1" min="1"></div>
+                </div>
+                {% endfor %}
+              </div>
+              <div class="col-12 activity-game-field" data-game-type="SCIENTIFIC_CLASSIFICATION">
+                <label class="form-label fw-bold">SCIENTIFIC CLASSIFICATION ITEMS</label>
+                {% for item in act.activity_config.items|default:'' %}
+                <div class="row g-2 mb-2">
+                  <div class="col-5"><input type="text" class="form-control" name="category_item" value="{{ item.text }}"></div>
+                  <div class="col-5"><input type="text" class="form-control" name="category_category" value="{{ item.category }}"></div>
+                  <div class="col-2 d-grid"><button type="button" class="btn btn-outline-secondary" disabled>-</button></div>
+                </div>
+                {% empty %}
+                {% for _ in "1234" %}
+                <div class="row g-2 mb-2">
+                  <div class="col-5"><input type="text" class="form-control" name="category_item"></div>
+                  <div class="col-5"><input type="text" class="form-control" name="category_category"></div>
+                  <div class="col-2 d-grid"><button type="button" class="btn btn-outline-secondary" disabled>-</button></div>
+                </div>
+                {% endfor %}
+                {% endfor %}
+              </div>
+              <div class="col-12 activity-game-field" data-game-type="GRAPH_INTERPRETATION">
+                <label class="form-label fw-bold">GRAPH CONFIGURATION</label>
+                <div class="row g-2 mb-3">
+                  <div class="col-md-3">
+                    <select class="form-select" name="graph_type">
+                      <option value="LINE" {% if act.activity_config.graph_type == 'LINE' %}selected{% endif %}>Line graph</option>
+                      <option value="BAR" {% if act.activity_config.graph_type == 'BAR' %}selected{% endif %}>Bar graph</option>
+                      <option value="SCATTER" {% if act.activity_config.graph_type == 'SCATTER' %}selected{% endif %}>Scatter graph</option>
+                    </select>
+                  </div>
+                  <div class="col-md-9"><input type="text" class="form-control" name="graph_title" value="{{ act.activity_config.title|default:'' }}"></div>
+                  <div class="col-md-6"><input type="text" class="form-control" name="graph_x_label" value="{{ act.activity_config.x_label|default:'' }}"></div>
+                  <div class="col-md-6"><input type="text" class="form-control" name="graph_y_label" value="{{ act.activity_config.y_label|default:'' }}"></div>
+                </div>
+                <label class="form-label fw-bold">GRAPH DATA POINTS</label>
+                <div data-graph-points>
+                  {% for point in act.activity_config.dataset %}
+                  <div class="row g-2 align-items-center mb-2 graph-point-row">
+                    <div class="col-md-5"><input type="text" class="form-control" name="graph_x_value" value="{{ point.x }}" placeholder="X value (e.g. Week 1)"></div>
+                    <div class="col-md-5"><input type="number" class="form-control" name="graph_y_value" value="{{ point.y }}" step="any" placeholder="Y value (e.g. 2)"></div>
+                    <div class="col-md-2 d-grid"><button type="button" class="btn btn-outline-danger graph-point-remove" aria-label="Remove data point"><i class="bi bi-x-lg"></i></button></div>
+                  </div>
+                  {% empty %}
+                  {% for _ in "123" %}
+                  <div class="row g-2 align-items-center mb-2 graph-point-row">
+                    <div class="col-md-5"><input type="text" class="form-control" name="graph_x_value" placeholder="X value (e.g. Week 1)"></div>
+                    <div class="col-md-5"><input type="number" class="form-control" name="graph_y_value" step="any" placeholder="Y value (e.g. 2)"></div>
+                    <div class="col-md-2 d-grid"><button type="button" class="btn btn-outline-danger graph-point-remove" aria-label="Remove data point"><i class="bi bi-x-lg"></i></button></div>
+                  </div>
+                  {% endfor %}
+                  {% endfor %}
+                </div>
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+                  <div class="form-text">Enter one X label and numeric Y value per point.</div>
+                  <button type="button" class="btn btn-sm btn-outline-primary rounded-pill graph-point-add"><i class="bi bi-plus-lg me-1"></i>Add point</button>
+                </div>
+                <template class="graph-point-template">
+                  <div class="row g-2 align-items-center mb-2 graph-point-row">
+                    <div class="col-md-5"><input type="text" class="form-control" name="graph_x_value" placeholder="X value (e.g. Week 1)"></div>
+                    <div class="col-md-5"><input type="number" class="form-control" name="graph_y_value" step="any" placeholder="Y value (e.g. 2)"></div>
+                    <div class="col-md-2 d-grid"><button type="button" class="btn btn-outline-danger graph-point-remove" aria-label="Remove data point"><i class="bi bi-x-lg"></i></button></div>
+                  </div>
+                </template>
+                <label class="form-label fw-bold">QUESTIONS</label>
+                <div data-graph-questions>
+                  {% for question in act.activity_config.questions %}
+                  <div class="border rounded-3 p-3 mb-3 graph-question-row">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                      <strong>Question {{ forloop.counter }}</strong>
+                      <button type="button" class="btn btn-sm btn-outline-danger graph-question-remove">Remove</button>
+                    </div>
+                    <input type="text" class="form-control mb-2" name="graph_question" value="{{ question.question }}" placeholder="Question">
+                    <div class="row g-2 mb-2">
+                      <div class="col-md-8"><input type="text" class="form-control" name="graph_answer" value="{{ question.answer }}" placeholder="Correct answer"></div>
+                      <div class="col-md-4"><input type="number" class="form-control" name="graph_points" value="{{ question.points|default:1 }}" min="1" step="1" placeholder="Points"></div>
+                    </div>
+                    <textarea class="form-control mb-2" name="graph_choices" rows="3" placeholder="Optional choices, one per line">{% for choice in question.choices %}{{ choice }}{% if not forloop.last %}&#10;{% endif %}{% endfor %}</textarea>
+                    <textarea class="form-control" name="graph_explanation" rows="2" placeholder="Explanation (optional)">{{ question.explanation|default:'' }}</textarea>
+                  </div>
+                  {% empty %}
+                  <div class="border rounded-3 p-3 mb-3 graph-question-row">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                      <strong>Question</strong>
+                      <button type="button" class="btn btn-sm btn-outline-danger graph-question-remove">Remove</button>
+                    </div>
+                    <input type="text" class="form-control mb-2" name="graph_question" placeholder="Question">
+                    <div class="row g-2 mb-2">
+                      <div class="col-md-8"><input type="text" class="form-control" name="graph_answer" placeholder="Correct answer"></div>
+                      <div class="col-md-4"><input type="number" class="form-control" name="graph_points" value="1" min="1" step="1" placeholder="Points"></div>
+                    </div>
+                    <textarea class="form-control mb-2" name="graph_choices" rows="3" placeholder="Optional choices, one per line"></textarea>
+                    <textarea class="form-control" name="graph_explanation" rows="2" placeholder="Explanation (optional)"></textarea>
+                  </div>
+                  {% endfor %}
+                </div>
+                <div class="d-flex justify-content-between align-items-center gap-2">
+                  <div class="form-text">Choices are optional; enter each on a separate line.</div>
+                  <button type="button" class="btn btn-sm btn-outline-primary rounded-pill graph-question-add"><i class="bi bi-plus-lg me-1"></i>Add question</button>
+                </div>
+                <template class="graph-question-template">
+                  <div class="border rounded-3 p-3 mb-3 graph-question-row">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                      <strong>Question</strong>
+                      <button type="button" class="btn btn-sm btn-outline-danger graph-question-remove">Remove</button>
+                    </div>
+                    <input type="text" class="form-control mb-2" name="graph_question" placeholder="Question">
+                    <div class="row g-2 mb-2">
+                      <div class="col-md-8"><input type="text" class="form-control" name="graph_answer" placeholder="Correct answer"></div>
+                      <div class="col-md-4"><input type="number" class="form-control" name="graph_points" value="1" min="1" step="1" placeholder="Points"></div>
+                    </div>
+                    <textarea class="form-control mb-2" name="graph_choices" rows="3" placeholder="Optional choices, one per line"></textarea>
+                    <textarea class="form-control" name="graph_explanation" rows="2" placeholder="Explanation (optional)"></textarea>
+                  </div>
+                </template>
               </div>
               <div class="col-md-3">
                 <label class="form-label fw-bold">TARGET YEAR</label>
@@ -473,6 +801,13 @@
               {% if working_strand == 'HUMSS' %}
               <option value="MATCHING">Matching type</option>
               {% endif %}
+              {% if working_strand == 'STEM' %}
+              <option value="EQUATION_PUZZLE">Equation Puzzle (STEM)</option>
+              <option value="NUMBER_PATTERN">Number Pattern (STEM)</option>
+              <option value="LABEL_DIAGRAM">Label the Diagram (STEM)</option>
+              <option value="SCIENTIFIC_CLASSIFICATION">Scientific Classification (STEM)</option>
+              <option value="GRAPH_INTERPRETATION">Graph Interpretation (STEM)</option>
+              {% endif %}
               <option value="WORD_SCRAMBLE">Word Scramble (Phaser)</option>
               <option value="CATEGORIZATION">Categorization (Phaser)</option>
               <option value="SCENARIO_CHALLENGE">Scenario Challenge (Phaser)</option>
@@ -568,6 +903,138 @@
               <option value="A">Option A</option><option value="B">Option B</option>
               <option value="C">Option C</option><option value="D">Option D</option>
             </select>
+          </div>
+          <div class="col-12 activity-game-field" data-game-type="EQUATION_PUZZLE">
+            <label class="form-label fw-bold">EQUATION PUZZLE QUESTIONS</label>
+            <div class="row g-2 mb-2 equation-row">
+              <div class="col-md-4"><input type="text" class="form-control" name="equation_prompt" placeholder="e.g. 6 + ? = 10"></div>
+              <div class="col-md-2"><input type="text" class="form-control" name="equation_answer" placeholder="Correct answer"></div>
+              <div class="col-md-4"><input type="text" class="form-control" name="equation_choices" placeholder="Choices separated by commas"></div>
+              <div class="col-md-2"><input type="number" class="form-control" name="equation_points" value="1" min="1"></div>
+            </div>
+            <div class="form-text">Add one question per row. Missing values and operators may be entered in the prompt.</div>
+          </div>
+          <div class="col-12 activity-game-field activity-pattern-field" data-game-type="NUMBER_PATTERN">
+            <label class="form-label fw-bold">NUMBER PATTERN QUESTIONS</label>
+            <div data-pattern-rows>
+            <div class="row g-2 mb-2 pattern-question-row">
+              <div class="col-md-3"><input type="text" class="form-control" name="pattern_sequence" placeholder="2, 4, 6, ?"></div>
+              <div class="col-md-2"><input type="text" class="form-control" name="pattern_missing" placeholder="Missing position"></div>
+              <div class="col-md-2"><input type="text" class="form-control" name="pattern_answer" placeholder="Answer"></div>
+              <div class="col-md-3"><input type="text" class="form-control" name="pattern_choices" placeholder="Choices separated by commas"></div>
+              <div class="col-md-2"><input type="number" class="form-control" name="pattern_points" value="1" min="1"></div>
+              <div class="col-12"><input type="text" class="form-control" name="pattern_explanation" placeholder="Explanation of the pattern"></div>
+            </div>
+            </div>
+            <div class="d-flex justify-content-between align-items-center gap-2">
+              <div class="form-text mb-0">Add one row for each Number Pattern question.</div>
+              <button type="button" class="btn btn-sm btn-outline-primary rounded-pill pattern-add-btn"><i class="bi bi-plus-lg me-1"></i>Add question</button>
+            </div>
+            <template class="pattern-question-template">
+              <div class="row g-2 mb-2 pattern-question-row">
+                <div class="col-md-3"><input type="text" class="form-control" name="pattern_sequence" placeholder="2, 4, 6, ?"></div>
+                <div class="col-md-2"><input type="text" class="form-control" name="pattern_missing" placeholder="Missing position"></div>
+                <div class="col-md-2"><input type="text" class="form-control" name="pattern_answer" placeholder="Answer"></div>
+                <div class="col-md-3"><input type="text" class="form-control" name="pattern_choices" placeholder="Choices separated by commas"></div>
+                <div class="col-md-2"><input type="number" class="form-control" name="pattern_points" value="1" min="1"></div>
+                <div class="col-12 d-flex gap-2">
+                  <input type="text" class="form-control" name="pattern_explanation" placeholder="Explanation of the pattern">
+                  <button type="button" class="btn btn-outline-danger pattern-remove-btn" aria-label="Remove question"><i class="bi bi-x-lg"></i></button>
+                </div>
+              </div>
+            </template>
+          </div>
+          <div class="col-12 activity-game-field" data-game-type="LABEL_DIAGRAM">
+            <label class="form-label fw-bold">DIAGRAM IMAGE</label>
+            <input type="file" class="form-control mb-3" name="diagram_file" accept="image/jpeg,image/png,image/gif,image/webp">
+            <label class="form-label fw-bold">LABEL TARGETS</label>
+            <div class="row g-2 mb-2">
+              <div class="col-md-5"><input type="text" class="form-control" name="diagram_label" placeholder="Label name"></div>
+              <div class="col-md-2"><input type="number" class="form-control" name="diagram_x" min="0" max="1" step="0.01" placeholder="X 0–1"></div>
+              <div class="col-md-2"><input type="number" class="form-control" name="diagram_y" min="0" max="1" step="0.01" placeholder="Y 0–1"></div>
+              <div class="col-md-3"><input type="number" class="form-control" name="diagram_points" value="1" min="1"></div>
+            </div>
+            <div class="form-text">Use normalized coordinates: top-left is 0,0 and bottom-right is 1,1.</div>
+          </div>
+          <div class="col-12 activity-game-field" data-game-type="SCIENTIFIC_CLASSIFICATION">
+            <label class="form-label fw-bold">SCIENTIFIC CLASSIFICATION ITEMS</label>
+            <div class="row g-2 small text-muted fw-bold mb-1 px-1">
+              <div class="col-5">ITEM / TERM</div><div class="col-5">CORRECT CATEGORY</div><div class="col-2">REMOVE</div>
+            </div>
+            {% for _ in "1234" %}
+            <div class="row g-2 mb-2">
+              <div class="col-5"><input type="text" class="form-control" name="category_item" maxlength="160" placeholder="e.g. Oak"></div>
+              <div class="col-5"><input type="text" class="form-control" name="category_category" maxlength="60" placeholder="e.g. Angiosperm"></div>
+              <div class="col-2 d-grid"><button type="button" class="btn btn-outline-secondary" disabled>-</button></div>
+            </div>
+            {% endfor %}
+          </div>
+          <div class="col-12 activity-game-field" data-game-type="GRAPH_INTERPRETATION">
+            <label class="form-label fw-bold">GRAPH CONFIGURATION</label>
+            <div class="row g-2 mb-3">
+              <div class="col-md-3">
+                <select class="form-select" name="graph_type"><option value="LINE">Line graph</option><option value="BAR">Bar graph</option><option value="SCATTER">Scatter graph</option></select>
+              </div>
+              <div class="col-md-9"><input type="text" class="form-control" name="graph_title" placeholder="Graph title"></div>
+              <div class="col-md-6"><input type="text" class="form-control" name="graph_x_label" placeholder="X-axis label"></div>
+              <div class="col-md-6"><input type="text" class="form-control" name="graph_y_label" placeholder="Y-axis label"></div>
+            </div>
+            <label class="form-label fw-bold">GRAPH DATA POINTS</label>
+            <div data-graph-points>
+              {% for _ in "123" %}
+              <div class="row g-2 align-items-center mb-2 graph-point-row">
+                <div class="col-md-5"><input type="text" class="form-control" name="graph_x_value" placeholder="X value (e.g. Week 1)"></div>
+                <div class="col-md-5"><input type="number" class="form-control" name="graph_y_value" step="any" placeholder="Y value (e.g. 2)"></div>
+                <div class="col-md-2 d-grid"><button type="button" class="btn btn-outline-danger graph-point-remove" aria-label="Remove data point"><i class="bi bi-x-lg"></i></button></div>
+              </div>
+              {% endfor %}
+            </div>
+            <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+              <div class="form-text">Enter one X label and numeric Y value per point.</div>
+              <button type="button" class="btn btn-sm btn-outline-primary rounded-pill graph-point-add"><i class="bi bi-plus-lg me-1"></i>Add point</button>
+            </div>
+            <template class="graph-point-template">
+              <div class="row g-2 align-items-center mb-2 graph-point-row">
+                <div class="col-md-5"><input type="text" class="form-control" name="graph_x_value" placeholder="X value (e.g. Week 1)"></div>
+                <div class="col-md-5"><input type="number" class="form-control" name="graph_y_value" step="any" placeholder="Y value (e.g. 2)"></div>
+                <div class="col-md-2 d-grid"><button type="button" class="btn btn-outline-danger graph-point-remove" aria-label="Remove data point"><i class="bi bi-x-lg"></i></button></div>
+              </div>
+            </template>
+            <label class="form-label fw-bold">QUESTIONS</label>
+            <div data-graph-questions>
+              <div class="border rounded-3 p-3 mb-3 graph-question-row">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <strong>Question</strong>
+                  <button type="button" class="btn btn-sm btn-outline-danger graph-question-remove">Remove</button>
+                </div>
+                <input type="text" class="form-control mb-2" name="graph_question" placeholder="Question">
+                <div class="row g-2 mb-2">
+                  <div class="col-md-8"><input type="text" class="form-control" name="graph_answer" placeholder="Correct answer"></div>
+                  <div class="col-md-4"><input type="number" class="form-control" name="graph_points" value="1" min="1" step="1" placeholder="Points"></div>
+                </div>
+                <textarea class="form-control mb-2" name="graph_choices" rows="3" placeholder="Optional choices, one per line"></textarea>
+                <textarea class="form-control" name="graph_explanation" rows="2" placeholder="Explanation (optional)"></textarea>
+              </div>
+            </div>
+            <div class="d-flex justify-content-between align-items-center gap-2">
+              <div class="form-text">Choices are optional; enter each on a separate line.</div>
+              <button type="button" class="btn btn-sm btn-outline-primary rounded-pill graph-question-add"><i class="bi bi-plus-lg me-1"></i>Add question</button>
+            </div>
+            <template class="graph-question-template">
+              <div class="border rounded-3 p-3 mb-3 graph-question-row">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <strong>Question</strong>
+                  <button type="button" class="btn btn-sm btn-outline-danger graph-question-remove">Remove</button>
+                </div>
+                <input type="text" class="form-control mb-2" name="graph_question" placeholder="Question">
+                <div class="row g-2 mb-2">
+                  <div class="col-md-8"><input type="text" class="form-control" name="graph_answer" placeholder="Correct answer"></div>
+                  <div class="col-md-4"><input type="number" class="form-control" name="graph_points" value="1" min="1" step="1" placeholder="Points"></div>
+                </div>
+                <textarea class="form-control mb-2" name="graph_choices" rows="3" placeholder="Optional choices, one per line"></textarea>
+                <textarea class="form-control" name="graph_explanation" rows="2" placeholder="Explanation (optional)"></textarea>
+              </div>
+            </template>
           </div>
           <div class="col-md-3">
             <label class="form-label fw-bold">TARGET YEAR</label>
@@ -819,6 +1286,126 @@ function bindCategoryBuilder(container) {
 
 document.querySelectorAll('.activity-category-field').forEach(bindCategoryBuilder);
 
+function bindPatternBuilder(container) {
+  const rows = container.querySelector('[data-pattern-rows]');
+  const template = container.querySelector('template.pattern-question-template');
+  const addButton = container.querySelector('.pattern-add-btn');
+  const form = container.closest('form');
+  const select = form && form.querySelector('[data-activity-game-select]');
+  if (!rows || !template || !addButton || !select) return;
+
+  const maxRows = 30;
+
+  function syncPatternInputs() {
+    const enabled = select.value === 'NUMBER_PATTERN';
+    rows.querySelectorAll('input, button').forEach((control) => {
+      control.disabled = !enabled;
+    });
+    addButton.disabled = !enabled || rows.querySelectorAll('.pattern-question-row').length >= maxRows;
+  }
+
+  addButton.addEventListener('click', () => {
+    if (rows.querySelectorAll('.pattern-question-row').length >= maxRows) return;
+    rows.appendChild(template.content.cloneNode(true));
+    syncPatternInputs();
+  });
+
+  rows.addEventListener('click', (event) => {
+    const removeButton = event.target.closest('.pattern-remove-btn');
+    if (!removeButton) return;
+    const row = removeButton.closest('.pattern-question-row');
+    if (!row) return;
+    if (rows.querySelectorAll('.pattern-question-row').length <= 1) {
+      row.querySelectorAll('input').forEach((input) => { input.value = ''; });
+    } else {
+      row.remove();
+    }
+    syncPatternInputs();
+  });
+
+  select.addEventListener('change', syncPatternInputs);
+  syncPatternInputs();
+}
+
+document.querySelectorAll('.activity-pattern-field').forEach(bindPatternBuilder);
+
+function bindGraphBuilder(container) {
+  const form = container.closest('form');
+  const typeSelect = form && form.querySelector('[data-activity-game-select]');
+  const pointRows = container.querySelector('[data-graph-points]');
+  const pointTemplate = container.querySelector('template.graph-point-template');
+  const pointAdd = container.querySelector('.graph-point-add');
+  const questionRows = container.querySelector('[data-graph-questions]');
+  const questionTemplate = container.querySelector('template.graph-question-template');
+  const questionAdd = container.querySelector('.graph-question-add');
+  if (!typeSelect || !pointRows || !pointTemplate || !pointAdd
+    || !questionRows || !questionTemplate || !questionAdd) return;
+
+  const maxRows = 30;
+
+  function syncGraphInputs() {
+    const enabled = typeSelect.value === 'GRAPH_INTERPRETATION';
+    const pointCount = pointRows.querySelectorAll('.graph-point-row').length;
+    const questionCount = questionRows.querySelectorAll('.graph-question-row').length;
+    container.querySelectorAll('input, textarea, select, .graph-point-remove, .graph-question-remove').forEach((control) => {
+      control.disabled = !enabled;
+    });
+    pointRows.querySelectorAll('.graph-point-remove').forEach((button) => {
+      button.disabled = !enabled || pointCount <= 1;
+    });
+    questionRows.querySelectorAll('.graph-question-remove').forEach((button) => {
+      button.disabled = !enabled || questionCount <= 1;
+    });
+    pointAdd.disabled = !enabled || pointCount >= maxRows;
+    questionAdd.disabled = !enabled || questionCount >= maxRows;
+  }
+
+  pointAdd.addEventListener('click', () => {
+    if (pointRows.querySelectorAll('.graph-point-row').length >= maxRows) return;
+    pointRows.appendChild(pointTemplate.content.cloneNode(true));
+    syncGraphInputs();
+  });
+
+  questionAdd.addEventListener('click', () => {
+    if (questionRows.querySelectorAll('.graph-question-row').length >= maxRows) return;
+    questionRows.appendChild(questionTemplate.content.cloneNode(true));
+    syncGraphInputs();
+  });
+
+  pointRows.addEventListener('click', (event) => {
+    const removeButton = event.target.closest('.graph-point-remove');
+    if (!removeButton) return;
+    const row = removeButton.closest('.graph-point-row');
+    if (!row) return;
+    if (pointRows.querySelectorAll('.graph-point-row').length <= 1) {
+      row.querySelectorAll('input').forEach((input) => { input.value = ''; });
+    } else {
+      row.remove();
+    }
+    syncGraphInputs();
+  });
+
+  questionRows.addEventListener('click', (event) => {
+    const removeButton = event.target.closest('.graph-question-remove');
+    if (!removeButton) return;
+    const row = removeButton.closest('.graph-question-row');
+    if (!row) return;
+    if (questionRows.querySelectorAll('.graph-question-row').length <= 1) {
+      row.querySelectorAll('input, textarea').forEach((input) => { input.value = ''; });
+      const points = row.querySelector('[name="graph_points"]');
+      if (points) points.value = '1';
+    } else {
+      row.remove();
+    }
+    syncGraphInputs();
+  });
+
+  typeSelect.addEventListener('change', syncGraphInputs);
+  syncGraphInputs();
+}
+
+document.querySelectorAll('[data-game-type="GRAPH_INTERPRETATION"]').forEach(bindGraphBuilder);
+
 function createSectionAssignmentManager(config) {
   const yearSelect = document.getElementById(config.yearSelectId);
   const sectionSelect = document.getElementById(config.sectionSelectId);
@@ -936,6 +1523,255 @@ createSectionAssignmentManager({
   placeholderId: 'edit-assigned-sections-placeholder-{{ act.id }}',
 });
 {% endfor %}
+
+let aiGeneratedActivity = null;
+const AI_ACTIVITY_SPECS = {
+  MATCHING: { label: 'Matching Type', countLabel: 'Pairs', def: 8, min: 3, max: 15 },
+  WORD_SCRAMBLE: { label: 'Word Scramble', countLabel: 'Words', def: 8, min: 3, max: 20 },
+  CATEGORIZATION: { label: 'Categorization', countLabel: 'Items', def: 12, min: 4, max: 20 },
+  SCENARIO_CHALLENGE: { label: 'Scenario Challenge', countLabel: '', def: 1, min: 1, max: 1 },
+};
+
+function aiActEscapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+function aiActGetCookie(name) {
+  const value = `; ${document.cookie}`;
+  const parts = value.split(`; ${name}=`);
+  if (parts.length === 2) return parts.pop().split(';').shift();
+  return '';
+}
+
+function selectAiActivityModule(el) {
+  document.querySelectorAll('.ai-act-module-option').forEach((item) => {
+    item.classList.remove('ai-act-selected', 'border-success', 'bg-light');
+  });
+  el.classList.add('ai-act-selected', 'border-success', 'bg-light');
+  document.getElementById('ai-act-selected-module').textContent = el.dataset.moduleTitle || el.textContent.trim();
+}
+
+function syncAiActivitySettings(keepCount) {
+  const typeSelect = document.getElementById('ai-act-type');
+  if (!typeSelect) return;
+  const spec = AI_ACTIVITY_SPECS[typeSelect.value] || AI_ACTIVITY_SPECS.MATCHING;
+  const countWrap = document.getElementById('ai-act-count-wrap');
+  const countInput = document.getElementById('ai-act-count');
+  const countLabel = document.getElementById('ai-act-count-label');
+  const categoryWrap = document.getElementById('ai-act-category-wrap');
+  document.getElementById('ai-act-summary-type').textContent = spec.label;
+  const isScenario = typeSelect.value === 'SCENARIO_CHALLENGE';
+  countWrap.classList.toggle('d-none', isScenario);
+  categoryWrap.classList.toggle('d-none', typeSelect.value !== 'CATEGORIZATION');
+  countLabel.textContent = spec.countLabel;
+  countInput.min = spec.min;
+  countInput.max = spec.max;
+  if (!keepCount) countInput.value = spec.def;
+  aiGeneratedActivity = null;
+  const loadBtn = document.getElementById('ai-act-load-btn');
+  if (loadBtn) loadBtn.disabled = true;
+  const badge = document.getElementById('ai-act-status-badge');
+  if (badge && !document.getElementById('ai-act-progress-wrap')?.classList.contains('d-none')) return;
+  if (badge) { badge.textContent = 'Not Generated'; badge.className = 'badge bg-secondary'; }
+  const countEl = document.getElementById('ai-act-generated-count');
+  if (countEl) countEl.textContent = '0';
+}
+
+function setAiActLoading(isLoading) {
+  const btn = document.getElementById('ai-act-generate-btn');
+  if (!btn) return;
+  btn.disabled = isLoading;
+  document.getElementById('ai-act-generate-label').textContent = isLoading ? 'Generating...' : 'Generate Preview';
+  document.getElementById('ai-act-progress-wrap').classList.toggle('d-none', !isLoading);
+  if (isLoading) document.getElementById('ai-act-progress-bar').style.width = '45%';
+}
+
+function showAiActMessage(kind, message) {
+  const errorBox = document.getElementById('ai-act-error');
+  const successBox = document.getElementById('ai-act-success');
+  if (!errorBox || !successBox) return;
+  errorBox.classList.add('d-none');
+  successBox.classList.add('d-none');
+  if (!message) return;
+  const box = kind === 'error' ? errorBox : successBox;
+  box.textContent = message;
+  box.classList.remove('d-none');
+}
+
+function aiActSourceSnippet(item) {
+  return item && item.source_snippet ? `<div class="small text-muted mt-2"><strong>Source:</strong> ${aiActEscapeHtml(item.source_snippet)}</div>` : '';
+}
+
+function renderAiActivityPreview(data) {
+  const container = document.getElementById('ai-act-preview');
+  container.innerHTML = '';
+  const addCard = (html) => {
+    const div = document.createElement('div');
+    div.className = 'col-lg-6';
+    div.innerHTML = `<div class="border rounded-4 p-3 h-100">${html}</div>`;
+    container.appendChild(div);
+  };
+  if (data.activity_type === 'MATCHING') {
+    (data.pairs || []).forEach((pair, idx) => addCard(`
+      <div class="small fw-bold text-success text-uppercase mb-2">Pair ${idx + 1}</div>
+      <div class="fw-bold">${aiActEscapeHtml(pair.left)}</div>
+      <div class="text-muted my-1"><i class="bi bi-arrow-right"></i></div>
+      <div>${aiActEscapeHtml(pair.right)}</div>
+      ${aiActSourceSnippet(pair)}`));
+  } else if (data.activity_type === 'WORD_SCRAMBLE') {
+    (data.words || []).forEach((word, idx) => addCard(`
+      <div class="small fw-bold text-success text-uppercase mb-2">Word ${idx + 1}</div>
+      <div class="fw-bold fs-5">${aiActEscapeHtml(word.answer)}</div>
+      <div class="text-muted small mt-1">${aiActEscapeHtml(word.hint)}</div>
+      ${aiActSourceSnippet(word)}`));
+  } else if (data.activity_type === 'CATEGORIZATION') {
+    (data.categories || []).forEach((category) => {
+      const items = (data.items || []).filter((item) => item.category === category);
+      const div = document.createElement('div');
+      div.className = 'col-12';
+      div.innerHTML = `<div class="border rounded-4 p-3">
+        <span class="badge bg-success mb-2">${aiActEscapeHtml(category)}</span>
+        <div class="d-flex flex-wrap gap-2">${items.map((item) => `<span class="badge bg-light text-dark border px-3 py-2">${aiActEscapeHtml(item.text)}</span>`).join('')}</div>
+        ${items.map(aiActSourceSnippet).join('')}
+      </div>`;
+      container.appendChild(div);
+    });
+  } else if (data.activity_type === 'SCENARIO_CHALLENGE') {
+    addCard(`
+      <div class="small fw-bold text-success text-uppercase mb-2">Scenario</div>
+      <p class="mb-2">${aiActEscapeHtml(data.scenario)}</p>
+      <p class="fw-bold mb-2">${aiActEscapeHtml(data.question)}</p>
+      <div class="d-grid gap-1 small">
+        ${(data.options || []).map((option) => `<span>${aiActEscapeHtml(option.id)}. ${aiActEscapeHtml(option.text)} ${option.id === data.correct_option ? '<span class="badge bg-success ms-1">Correct</span>' : ''}</span>`).join('')}
+      </div>
+      ${aiActSourceSnippet(data)}`);
+  }
+}
+
+async function generateAiActivity() {
+  const panel = document.getElementById('ai-activity-panel');
+  if (!panel) return;
+  const selected = document.querySelector('.ai-act-module-option.ai-act-selected') || document.querySelector('.ai-act-module-option.border-success');
+  if (!selected) { showAiActMessage('error', 'Please select a PDF module first.'); return; }
+  const formData = new FormData();
+  formData.append('lesson_id', selected.dataset.moduleId || '');
+  formData.append('subject_id', '{{ selected_subject.id|default:"" }}');
+  formData.append('activity_type', document.getElementById('ai-act-type').value);
+  formData.append('item_count', document.getElementById('ai-act-count').value || '8');
+  formData.append('category_count', document.getElementById('ai-act-category-count').value || '3');
+  formData.append('difficulty', document.getElementById('ai-act-difficulty').value || 'MEDIUM');
+  formData.append('topic', document.getElementById('ai-act-topic').value || '');
+
+  setAiActLoading(true);
+  showAiActMessage('', '');
+  document.getElementById('ai-act-load-btn').disabled = true;
+  const badge = document.getElementById('ai-act-status-badge');
+  badge.textContent = 'Generating';
+  badge.className = 'badge bg-info text-dark';
+
+  try {
+    const response = await fetch("{% url 'faculty_ai_activity_generate' %}", {
+      method: 'POST',
+      headers: { 'X-CSRFToken': aiActGetCookie('csrftoken') },
+      body: formData,
+    });
+    const rawBody = await response.text();
+    let data;
+    try {
+      data = JSON.parse(rawBody);
+    } catch (parseError) {
+      throw new Error(response.status === 403
+        ? 'Request was blocked by Django security. Refresh the page and try again.'
+        : 'The server returned an HTML error page instead of JSON. Refresh the page and check the Django terminal for details.');
+    }
+    if (!response.ok || !data.ok) throw new Error(data.error || 'AI activity generation failed.');
+    aiGeneratedActivity = data;
+    renderAiActivityPreview(data);
+    document.getElementById('ai-act-generated-count').textContent = data.item_count || 0;
+    document.getElementById('ai-act-source-pages').textContent = data.source?.page_count || '-';
+    document.getElementById('ai-act-summary-type').textContent = (AI_ACTIVITY_SPECS[data.activity_type] || {}).label || data.activity_type;
+    badge.textContent = 'Draft Preview';
+    badge.className = 'badge bg-success';
+    document.getElementById('ai-act-load-btn').disabled = false;
+    showAiActMessage('success', 'Generated activity is ready. Load it into the Create Activity form to review and edit.');
+  } catch (err) {
+    aiGeneratedActivity = null;
+    badge.textContent = 'Failed';
+    badge.className = 'badge bg-danger';
+    showAiActMessage('error', err.message || 'AI activity generation failed.');
+  } finally {
+    setAiActLoading(false);
+  }
+}
+
+function aiActSetField(form, name, value) {
+  const el = form.querySelector(`[name="${name}"]`);
+  if (el) el.value = value ?? '';
+}
+
+function aiActBuildRows(form, rowsSelector, templateSelector, values, fillFn) {
+  const rows = form.querySelector(rowsSelector);
+  const template = form.querySelector(templateSelector);
+  if (!rows || !template) return;
+  rows.innerHTML = '';
+  values.forEach((value) => {
+    const node = template.content.cloneNode(true);
+    fillFn(node, value);
+    rows.appendChild(node);
+  });
+}
+
+function loadAiActivityIntoCreateForm() {
+  const data = aiGeneratedActivity;
+  const modalEl = document.getElementById('createActivityModal');
+  if (!data || !modalEl) return;
+  const form = modalEl.querySelector('form');
+  if (!form) return;
+
+  const typeSelect = form.querySelector('[data-activity-game-select]');
+  if (typeSelect) {
+    typeSelect.value = data.activity_type;
+    typeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  aiActSetField(form, 'title', data.title);
+  aiActSetField(form, 'description', data.description);
+  aiActSetField(form, 'instructions', data.instructions);
+  aiActSetField(form, 'status', 'DRAFT');
+  const publishToggle = document.getElementById('create-act-publish');
+  if (publishToggle) publishToggle.checked = false;
+
+  if (data.activity_type === 'MATCHING') {
+    aiActBuildRows(form, '[data-matching-rows]', 'template.matching-row-template', data.pairs || [], (node, pair) => {
+      node.querySelector('[name="matching_left"]').value = pair.left;
+      node.querySelector('[name="matching_right"]').value = pair.right;
+    });
+  } else if (data.activity_type === 'WORD_SCRAMBLE') {
+    aiActBuildRows(form, '[data-scramble-rows]', 'template.scramble-word-template', data.words || [], (node, word) => {
+      node.querySelector('[name="scramble_answer"]').value = word.answer;
+      node.querySelector('[name="scramble_hint"]').value = word.hint || '';
+    });
+  } else if (data.activity_type === 'CATEGORIZATION') {
+    aiActBuildRows(form, '[data-category-rows]', 'template.category-item-template', data.items || [], (node, item) => {
+      node.querySelector('[name="category_item"]').value = item.text;
+      node.querySelector('[name="category_category"]').value = item.category;
+    });
+  } else if (data.activity_type === 'SCENARIO_CHALLENGE') {
+    aiActSetField(form, 'scenario_text', data.scenario);
+    aiActSetField(form, 'scenario_question', data.question);
+    (data.options || []).forEach((option) => {
+      aiActSetField(form, `scenario_option_${option.id.toLowerCase()}`, option.text);
+    });
+    aiActSetField(form, 'scenario_correct_option', data.correct_option);
+  }
+
+  if (typeSelect) typeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+  if (window.bootstrap) bootstrap.Modal.getOrCreateInstance(modalEl).show();
+}
+
+document.querySelectorAll('.ai-act-module-option').forEach((item, index) => {
+  if (index === 0) item.classList.add('ai-act-selected');
+});
+syncAiActivitySettings();
 
 {% if auto_open_create_modal %}
 window.addEventListener('load', () => {

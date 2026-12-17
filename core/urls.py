@@ -138,6 +138,11 @@ urlpatterns = [
         name="student_matching_session_reset",
     ),
     path(
+        "student/quizzes/activities/<int:activity_id>/session/save/",
+        views.student_matching_session_save,
+        name="student_matching_session_save",
+    ),
+    path(
         "student/quizzes/activities/<int:activity_id>/game/",
         views.student_phaser_game_play,
         name="student_phaser_game_play",
@@ -151,6 +156,11 @@ urlpatterns = [
         "student/quizzes/activities/<int:activity_id>/game/session/reset/",
         views.student_phaser_game_session_reset,
         name="student_phaser_game_session_reset",
+    ),
+    path(
+        "student/quizzes/activities/<int:activity_id>/game/session/save/",
+        views.student_phaser_game_session_save,
+        name="student_phaser_game_session_save",
     ),
     path(
         "student/quizzes/activities/<int:activity_id>/game/submit/",
@@ -255,6 +265,11 @@ urlpatterns = [
         "faculty/activities/<int:activity_id>/toggle/",
         views.faculty_activity_toggle,
         name="faculty_activity_toggle",
+    ),
+    path(
+        "faculty/activities/ai/generate/",
+        views.faculty_ai_activity_generate,
+        name="faculty_ai_activity_generate",
     ),
     # Student submissions
     path("faculty/submissions/", views.faculty_submissions, name="faculty_submissions"),

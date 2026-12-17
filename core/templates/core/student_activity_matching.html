@@ -47,6 +47,8 @@
 <div id="match-config"
   data-start-url="{{ matching_start_url }}"
   data-reset-url="{{ matching_reset_url }}"
+  data-save-url="{{ matching_save_url }}"
+  data-timed-out="{% if matching_timed_out %}1{% else %}0{% endif %}"
   data-submit-url="{{ matching_submit_url }}"
   data-remaining="{{ matching_remaining_seconds }}"
   data-lives="{{ matching_lives }}"
@@ -118,5 +120,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'core/js/matching-game.js' %}?v=3"></script>
+<script src="{% static 'core/js/matching-game.js' %}?v=4"></script>
 {% endblock %}

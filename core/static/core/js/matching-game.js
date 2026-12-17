@@ -38,6 +38,73 @@
     return input ? input.value : '';
   }
 
+  let saveChain = Promise.resolve();
+  let lastSavedSnapshot = null;
+  let timeUpHandled = false;
+
+  function queueSaveAnswers(force) {
+    const saveUrl = config.dataset.saveUrl;
+    if (!saveUrl || (!active && !force)) return saveChain;
+    const snapshot = JSON.stringify({ matches: { ...pairs } });
+    if (snapshot === lastSavedSnapshot) return saveChain;
+    lastSavedSnapshot = snapshot;
+    saveChain = saveChain.then(async () => {
+      try {
+        await fetch(saveUrl, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken() },
+          body: snapshot,
+        });
+      } catch (error) {
+        lastSavedSnapshot = null;
+      }
+    });
+    return saveChain;
+  }
+
+  function showSubmittedOverlay(message, timedOut) {
+    if (timer) clearInterval(timer);
+    timer = null;
+    locked = true;
+    active = false;
+    leftButtons.concat(rightButtons).forEach(button => button.classList.add('is-locked'));
+    overlayTitle.textContent = timedOut ? "Time's Up" : 'Answers submitted';
+    overlayCopy.classList.add('d-none');
+    submittedCopy.classList.remove('d-none');
+    if (message) submittedCopy.textContent = message;
+    startBtn.classList.add('d-none');
+    returnBtn.classList.remove('d-none');
+    overlay.classList.add('is-visible');
+    updateControls();
+  }
+
+  async function handleTimeUp() {
+    if (timeUpHandled) return;
+    timeUpHandled = true;
+    locked = true;
+    updateControls();
+    await queueSaveAnswers(true);
+    try {
+      const response = await fetch(config.dataset.submitUrl, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken() },
+        body: JSON.stringify({ matches: pairs, timed_out: true }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.ok && data.ok) {
+        showSubmittedOverlay(data.message, true);
+        setStatus(data.message);
+        return;
+      }
+    } catch (error) {
+      // Fall through: server finalizes from progressively saved answers.
+    }
+    lockMission('expired');
+    setStatus("Time's up. Your answered questions have been recorded.");
+  }
+
   function setStatus(text) {
     statusEl.textContent = text;
   }
@@ -146,6 +213,7 @@
     selectedLeft.removeAttribute('aria-pressed');
     selectedLeft = null;
     refresh();
+    queueSaveAnswers();
     setStatus('Paired. Tap another term to keep matching.');
   }
 
@@ -156,6 +224,7 @@
         clearPair(button.dataset.leftId);
         button.classList.remove('is-selected', 'is-paired', 'is-correct', 'is-wrong');
         refresh();
+        queueSaveAnswers();
         setStatus('Match removed. Tap a term to pair it again.');
         return;
       }
@@ -197,6 +266,7 @@
       selectedLeft = null;
       leftButtons.concat(rightButtons).forEach(button => button.classList.remove('is-selected', 'is-paired', 'is-correct', 'is-wrong'));
       refresh();
+      queueSaveAnswers();
       setStatus('Board reset. Your one reset has been used.');
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Unable to reset this mission. Please try again.');
@@ -212,8 +282,8 @@
       if (remaining <= 30) timeEl.parentElement.classList.add('text-danger');
       if (remaining === 0) {
         clearInterval(timer);
-        lockMission('expired');
-        setStatus("Time's up.");
+        timer = null;
+        handleTimeUp();
       }
     }, 1000);
   }
@@ -253,6 +323,10 @@
         throw new Error(`The server returned an unexpected response (HTTP ${response.status}).`);
       }
       if (!response.ok || !data.ok) {
+        if (data.error === 'already_submitted') {
+          showSubmittedOverlay("Time's up! Your answered questions were recorded and submitted to your faculty.", true);
+          return;
+        }
         const messages = {
           locked: 'This activity is locked.',
           not_found: 'This activity is no longer available.',
@@ -268,6 +342,13 @@
       timeEl.textContent = formatTime(remaining);
       active = true;
       locked = false;
+      timeUpHandled = false;
+      if (!data.resume) {
+        Object.keys(pairs).forEach(clearPair);
+        selectedLeft = null;
+        lastSavedSnapshot = null;
+        refresh();
+      }
       leftButtons.concat(rightButtons).forEach(button => button.classList.remove('is-locked'));
       checkBtn.disabled = false;
       updateControls();
@@ -287,6 +368,7 @@
       return;
     }
     checkBtn.disabled = true;
+    await queueSaveAnswers(true);
     const response = await fetch(config.dataset.submitUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken() },
@@ -294,7 +376,9 @@
     });
     const data = await response.json();
     if (!response.ok) {
-      if (data.status === 'EXPIRED') lockMission('expired');
+      if (data.timed_out || data.status === 'EXPIRED') {
+        showSubmittedOverlay("Time's up! Your answered questions were recorded and submitted to your faculty.", true);
+      }
       else if (data.status === 'FAILED') lockMission('failed');
       else setStatus(data.error || 'Unable to check matches.');
       updateControls();
@@ -313,17 +397,8 @@
         right.classList.add(correct ? 'is-correct' : 'is-wrong');
       }
     });
-    if (data.submitted) {
-      if (timer) clearInterval(timer);
-      locked = true;
-      active = false;
-      leftButtons.concat(rightButtons).forEach(button => button.classList.add('is-locked'));
-      overlayTitle.textContent = 'Answers submitted';
-      overlayCopy.classList.add('d-none');
-      submittedCopy.classList.remove('d-none');
-      startBtn.classList.add('d-none');
-      returnBtn.classList.remove('d-none');
-      overlay.classList.add('is-visible');
+    if (data.submitted || data.timed_out) {
+      showSubmittedOverlay(data.message, Boolean(data.timed_out));
       setStatus(data.message);
     } else if (data.completed) {
       if (timer) clearInterval(timer);
@@ -363,6 +438,7 @@
         pairs[button.dataset.leftId] = right.dataset.rightText;
         rightUsage[right.dataset.rightText] = button.dataset.leftId;
         refresh();
+        queueSaveAnswers();
         setStatus('Paired. Drag or tap another term.');
       }
       dragLeft = null;
@@ -377,7 +453,9 @@
   }
   timeEl.textContent = formatTime(remaining);
   livesEl.textContent = lives;
-  if (config.dataset.completed === '1') {
+  if (config.dataset.timedOut === '1') {
+    showSubmittedOverlay("Time's up! Your answered questions were recorded and submitted to your faculty.", true);
+  } else if (config.dataset.completed === '1') {
     startBtn.textContent = 'Start Practice';
   }
   if (overlay.classList.contains('is-visible')) {

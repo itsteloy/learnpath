@@ -1202,7 +1202,7 @@
         <div
           class="path-node activity {% if act.student_submission %}completed{% endif %} {% if act.is_locked %}locked{% endif %}">
           <i
-            class="bi {% if act.is_locked %}bi-lock-fill{% elif act.student_submission %}bi-check-lg{% elif act.activity_type == 'DRAWING' %}bi-brush-fill{% elif act.activity_type == 'CREATIVE_WRITING' %}bi-pencil-square{% elif act.activity_type == 'FILE_QUIZ' %}bi-file-earmark-pdf-fill{% elif act.activity_type == 'MATCHING' %}bi-shuffle{% elif act.activity_type == 'WORD_SCRAMBLE' %}bi-fonts{% elif act.activity_type == 'CATEGORIZATION' %}bi-grid-3x3-gap-fill{% elif act.activity_type == 'SCENARIO_CHALLENGE' %}bi-signpost-split-fill{% else %}bi-star-fill{% endif %}"></i>
+            class="bi {% if act.is_locked %}bi-lock-fill{% elif act.student_submission %}bi-check-lg{% elif act.activity_type == 'DRAWING' %}bi-brush-fill{% elif act.activity_type == 'CREATIVE_WRITING' %}bi-pencil-square{% elif act.activity_type == 'FILE_QUIZ' %}bi-file-earmark-pdf-fill{% elif act.activity_type == 'MATCHING' %}bi-shuffle{% elif act.activity_type == 'WORD_SCRAMBLE' %}bi-fonts{% elif act.activity_type == 'CATEGORIZATION' or act.activity_type == 'SCIENTIFIC_CLASSIFICATION' %}bi-grid-3x3-gap-fill{% elif act.activity_type == 'SCENARIO_CHALLENGE' %}bi-signpost-split-fill{% elif act.activity_type == 'EQUATION_PUZZLE' %}bi-calculator{% elif act.activity_type == 'NUMBER_PATTERN' %}bi-123{% elif act.activity_type == 'LABEL_DIAGRAM' %}bi-map{% elif act.activity_type == 'GRAPH_INTERPRETATION' %}bi-bar-chart-line{% else %}bi-star-fill{% endif %}"></i>
         </div>
         <span class="stop-number">{{ forloop.counter }}</span>
       </div>
@@ -1254,7 +1254,7 @@
         {% endif %}
 
         {% if not act.is_locked %}
-        {% if act.activity_type == 'MATCHING' or act.activity_type == 'WORD_SCRAMBLE' or act.activity_type == 'CATEGORIZATION' or act.activity_type == 'SCENARIO_CHALLENGE' %}
+        {% if act.activity_type == 'MATCHING' or act.activity_type == 'WORD_SCRAMBLE' or act.activity_type == 'CATEGORIZATION' or act.activity_type == 'SCENARIO_CHALLENGE' or act.activity_type == 'EQUATION_PUZZLE' or act.activity_type == 'NUMBER_PATTERN' or act.activity_type == 'LABEL_DIAGRAM' or act.activity_type == 'SCIENTIFIC_CLASSIFICATION' or act.activity_type == 'GRAPH_INTERPRETATION' %}
               <div class="matching-launch-panel border rounded-4 p-3 bg-white">
                 <div class="d-flex align-items-center justify-content-between gap-3">
                   <div>
